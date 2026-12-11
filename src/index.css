@@ -1,0 +1,475 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #0f1624;
+    background-image:
+      radial-gradient(circle at 50% 18%, rgba(245, 179, 86, 0.14), transparent 55%),
+      linear-gradient(180deg, rgba(11, 17, 30, 0.55) 0%, rgba(11, 17, 30, 0.72) 100%),
+      url('/images/tabletop-bg.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    font-family:
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+      ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+}
+
+.font-octo-serif {
+  font-family: "Noto Serif SC", "Cinzel", "Songti SC", "STSong", Georgia, serif;
+}
+
+.font-octo-latin {
+  font-family: "Cinzel", "Noto Serif SC", Georgia, serif;
+}
+
+/* Vintage Illustrated Scroll & Octopath Traveler II Parchment Panels */
+.comic-box {
+  position: relative;
+  background: linear-gradient(180deg, #fcf6e8 0%, #f5ebd4 60%, #efe1c4 100%);
+  border: 2px solid #2b2117;
+  border-top: 4px solid #4a3520;
+  border-bottom: 4px solid #4a3520;
+  box-shadow:
+    inset 0 0 0 1px rgba(206, 162, 86, 0.58),
+    inset 0 12px 24px rgba(176, 134, 72, 0.12),
+    inset 0 -12px 24px rgba(138, 98, 46, 0.14),
+    0 14px 32px rgba(4, 8, 20, 0.52),
+    4px 4px 0px #16110c;
+}
+
+.comic-box::before,
+.comic-box::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(189, 143, 68, 0.72) 20%,
+    rgba(189, 143, 68, 0.72) 80%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.comic-box::before {
+  top: 5px;
+}
+
+.comic-box::after {
+  bottom: 5px;
+}
+
+.comic-box-sm {
+  border: 1.5px solid #2d2319;
+  box-shadow:
+    inset 0 0 0 1px rgba(206, 162, 86, 0.34),
+    0 4px 12px rgba(4, 8, 20, 0.2),
+    2px 2px 0px #19130e;
+}
+
+/* Antique-gold framed Octopath watercolor portraits */
+.octo-portrait-frame {
+  border: 2px solid #3a2a18;
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 214, 138, 0.65),
+    0 3px 10px rgba(8, 12, 24, 0.45),
+    2px 2px 0px #1b140d;
+}
+
+.octo-portrait-fde {
+  border: 2px solid #925c12;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(254, 240, 138, 0.9),
+    0 0 14px rgba(245, 179, 66, 0.65),
+    2px 2px 0px #2b1d09;
+}
+
+/* Vintage scroll hairline divider */
+.scroll-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scroll-divider::before,
+.scroll-divider::after {
+  content: "";
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(138, 99, 44, 0.55),
+    transparent
+  );
+}
+
+.octo-hud {
+  background: linear-gradient(180deg, rgba(15, 22, 38, 0.96) 0%, rgba(19, 27, 45, 0.93) 100%);
+  border-bottom: 2px solid rgba(212, 170, 96, 0.65);
+  box-shadow: 0 8px 26px rgba(3, 6, 16, 0.6);
+}
+
+.octo-metric-card {
+  background: linear-gradient(180deg, rgba(25, 35, 57, 0.92) 0%, rgba(17, 24, 40, 0.96) 100%);
+  border: 1.5px solid rgba(212, 170, 96, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 190, 0.12),
+    0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.comic-btn {
+  border: 2px solid #241d17;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    3px 3px 0px #16120e;
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease, filter 140ms ease;
+}
+
+.comic-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    4px 4px 0px #16120e;
+  filter: brightness(1.03);
+}
+
+.comic-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.comic-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: 1px 1px 0px #52525b;
+}
+
+/* Title screen AAA Octopath-style gold menu buttons */
+.octo-menu-btn {
+  position: relative;
+  border: 1.5px solid rgba(232, 194, 122, 0.78);
+  background: linear-gradient(180deg, rgba(26, 35, 56, 0.86) 0%, rgba(12, 18, 31, 0.94) 100%);
+  box-shadow:
+    inset 0 0 18px rgba(245, 189, 98, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.65);
+  transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.octo-menu-btn:hover {
+  border-color: #fde68a;
+  background: linear-gradient(180deg, rgba(58, 43, 25, 0.92) 0%, rgba(28, 22, 18, 0.96) 100%);
+  box-shadow:
+    inset 0 0 24px rgba(251, 191, 36, 0.28),
+    0 0 24px rgba(245, 179, 86, 0.32),
+    0 12px 30px rgba(0, 0, 0, 0.72);
+  transform: translateY(-2px);
+}
+
+.octo-menu-btn:active {
+  transform: translateY(1px);
+}
+
+/* 3D Card Flip */
+.flip-perspective {
+  perspective: 1100px;
+}
+
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Ornate Octopath midnight-gold card backs */
+.card-back-pattern {
+  background-color: #161d2f;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(245, 184, 86, 0.22), transparent 62%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(218, 174, 96, 0.12) 0px,
+      rgba(218, 174, 96, 0.12) 4px,
+      transparent 4px,
+      transparent 16px
+    );
+}
+
+.card-back-project-pattern {
+  background-color: #122130;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(96, 184, 218, 0.2), transparent 62%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(212, 170, 96, 0.13) 0px,
+      rgba(212, 170, 96, 0.13) 4px,
+      transparent 4px,
+      transparent 16px
+    );
+}
+
+/* Comic / Wax-seal rubber stamp */
+.comic-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-width: 3px;
+  border-style: double;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.25rem;
+  user-select: none;
+}
+
+/* Comic speech bubble tail */
+.speech-bubble {
+  position: relative;
+}
+
+.speech-bubble::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 24px;
+  width: 0;
+  height: 0;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-right: 14px solid #241d17;
+}
+
+.speech-bubble::after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 26px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 12px solid #faf4e6;
+}
+
+/* Subtle halftone / parchment grain */
+.halftone-bg {
+  background-image: radial-gradient(rgba(36, 29, 23, 0.12) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+/* FDE Gold SSR shine */
+.fde-gold-card {
+  background: linear-gradient(135deg, #fef3c7 0%, #f5c85c 48%, #d9912c 100%);
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.24s ease-out forwards;
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.8) rotate(-18deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-7deg);
+  }
+}
+
+.animate-stamp {
+  animation: stampSlam 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes slowKenBurns {
+  0% {
+    transform: scale(1.0);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1.0);
+  }
+}
+
+.animate-ken-burns {
+  animation: slowKenBurns 26s ease-in-out infinite;
+}
+
+@keyframes floatEmber {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-130px) translateX(18px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.ember-particle {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fef08a 0%, #f59e0b 65%, transparent 100%);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+  animation-name: floatEmber;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}
+
+/* Pixel-locked 16:9 stage wrapper (behaves like object-cover while keeping % overlays glued to artwork) */
+.title-stage-16x9 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100vw, 177.7778vh);
+  height: max(100vh, 56.25vw);
+  transform: translate(-50%, -50%);
+}
+
+@keyframes stageKenBurns {
+  0% {
+    transform: translate(-50%, -50%) scale(1.0);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.035);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.0);
+  }
+}
+
+.animate-stage-breathe {
+  animation: stageKenBurns 28s ease-in-out infinite;
+}
+
+/* Ethereal breathing fade (若隐若现) for character profession abbreviations */
+@keyframes etherealRoleFade {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: translate(-50%, 3px);
+    filter: blur(0.6px);
+  }
+  42% {
+    opacity: 0.88;
+    transform: translate(-50%, -2px);
+    filter: blur(0px);
+  }
+  58% {
+    opacity: 0.82;
+    transform: translate(-50%, -2px);
+    filter: blur(0px);
+  }
+}
+
+.role-ethereal-tag {
+  animation-name: etherealRoleFade;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}
+
+/* Intermittent crimson red-eye glint for SEC cybersecurity character */
+@keyframes secEyeGlint {
+  0%,
+  64%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  69% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+  75% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.0);
+  }
+  84% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.65);
+  }
+  90% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+}
+
+@keyframes secRedWisp {
+  0%,
+  65%,
+  100% {
+    opacity: 0;
+    transform: translate(-20%, 0%) rotate(-18deg) scaleY(0.4);
+  }
+  70% {
+    opacity: 0.95;
+    transform: translate(0%, -18%) rotate(-12deg) scaleY(1.05);
+  }
+  80% {
+    opacity: 0.65;
+    transform: translate(16%, -48%) rotate(-4deg) scaleY(1.35);
+  }
+  90% {
+    opacity: 0;
+    transform: translate(32%, -78%) rotate(6deg) scaleY(0.8);
+  }
+}
+
+.sec-eye-glint {
+  animation: secEyeGlint 7.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.sec-red-wisp {
+  animation: secRedWisp 7.6s ease-out infinite;
+  pointer-events: none;
+}
