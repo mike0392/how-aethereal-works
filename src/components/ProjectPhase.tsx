@@ -5,6 +5,7 @@ import {
   Briefcase,
   Check,
   Eye,
+  Link2,
   Lock,
   Package,
   Plus,
@@ -16,6 +17,7 @@ import {
 import {
   BUFF_ITEMS,
   BUFF_ITEM_LIST,
+  MAX_BUFF_STACK,
   PROJECT_CATEGORY_META,
   PROJECT_DELIVERY_META,
   PROJECT_SCALE_META,
@@ -25,14 +27,21 @@ import {
   calculateEffectiveBidWinRate,
   getUnlockedMaxScaleTier,
 } from '../data/projects';
+import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import {
   estimateMonthlyProgress,
   getBudgetTierMonthlyCost,
+  getProjectEstimatedProfit,
   isOutsourcedProject,
   roundMoney,
 } from '../engine/monthlySimulator';
-import type { BudgetTier, BuffItemId, GameState } from '../types/game';
+import type {
+  BudgetTier,
+  BuffItemId,
+  GameState,
+  StaffRole,
+} from '../types/game';
 import { ComicStamp } from './ComicVisuals';
 
 interface ProjectPhaseProps {
@@ -40,36 +49,26 @@ interface ProjectPhaseProps {
   dispatch: React.Dispatch<GameAction>;
 }
 
-const BUDGET_TIERS: {
-  id: BudgetTier;
-  label: string;
-  desc: string;
-  activeClass: string;
-}[] = [
-  {
-    id: 'FRUGAL',
-    label: '抠门省钱',
-    desc: '省2万/月 · 速度-15% · 30%埋隐患',
-    activeClass: 'bg-amber-200 text-zinc-950',
-  },
-  {
-    id: 'STANDARD',
-    label: '标准投入',
-    desc: '按合同常规推进',
-    activeClass: 'bg-zinc-900 text-white',
-  },
-  {
-    id: 'ACCELERATE',
-    label: '砸钱加速',
-    desc: '额外砸钱 · 本月进度+16%',
-    activeClass: 'bg-emerald-400 text-zinc-950',
-  },
+const ROLE_FILTER_ORDER: ('ALL' | StaffRole)[] = [
+  'ALL',
+  'PMO',
+  'BD',
+  'FIN',
+  'DEV',
+  'SI_ENG',
+  'SEC',
+  'FDE',
 ];
 
 export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
   const [toolboxOpen, setToolboxOpen] = useState(false);
+  // 每个在建项目独立维护“按工种筛选页签”（默认 ALL）
+  const [roleTabs, setRoleTabs] = useState<Record<string, 'ALL' | StaffRole>>({});
+
   const {
     projectOpportunities,
+    projectFlipQuota,
+    projectFlipsUsed,
     activeProjects,
     maxActiveProjects,
     staff,
@@ -78,7 +77,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
     turn,
   } = state;
 
-  const hasUnrevealed = projectOpportunities.some((o) => !o.revealed);
+  const flipsRemaining = Math.max(0, projectFlipQuota - projectFlipsUsed);
+  const revealedOpps = projectOpportunities.filter((o) => o.revealed);
   const availableStaff = staff.filter(
     (s) => s.assignedProjectId === null && s.status !== 'LOCKED_OUTSOURCING',
   );
@@ -86,63 +86,55 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
   const totalOwnedBuffs = Object.values(buffInventory).reduce((a, b) => a + b, 0);
   const unlockedTier = getUnlockedMaxScaleTier(metrics.reputation);
 
-  const revealAll = () => {
-    for (const o of projectOpportunities) {
-      if (!o.revealed) {
-        dispatch({ type: 'REVEAL_PROJECT', opportunityId: o.id });
-      }
-    }
-  };
+  const getProjectRoleTab = (projectId: string) => roleTabs[projectId] ?? 'ALL';
 
   return (
     <section className="mx-auto max-w-6xl space-y-5">
-      {/* Zone A: Contract Opportunity Flip Deck */}
-      <div className="comic-box rounded-xl bg-[#FAF4E6] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#241d17] pb-3">
+      {/* Zone A: 10-Card Tabletop Blind-Pick Deck */}
+      <div className="storybook-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-octo-serif text-lg font-black tracking-wide sm:text-xl">
-                📋 阶段 3A：商机合同抽卡区
+              <h1 className="font-storybook text-lg font-black tracking-wide text-[#322318] sm:text-xl">
+                📋 阶段 3A：商机盲抽牌桌（10 选 {projectFlipQuota}）
               </h1>
               <span
-                className={`rounded border border-zinc-900 px-2 py-0.5 text-[11px] font-black ${PROJECT_SCALE_META[unlockedTier].badgeClass}`}
+                className={`rounded-full border border-[#322318] px-2.5 py-0.5 text-[11px] font-black ${PROJECT_SCALE_META[unlockedTier].badgeClass}`}
               >
-                当前口碑 {metrics.reputation} → 已解锁最高：{PROJECT_SCALE_META[unlockedTier].label}
+                口碑 {metrics.reputation} → 最高解锁：{PROJECT_SCALE_META[unlockedTier].label}
+              </span>
+              <span
+                className={`rounded-full border border-[#322318] px-2.5 py-0.5 text-[11px] font-black ${
+                  flipsRemaining > 0
+                    ? 'bg-[#D97724] text-white'
+                    : 'bg-[#E3D5BA] text-[#5C4532]'
+                }`}
+              >
+                已翻牌 {projectFlipsUsed} / {projectFlipQuota} 张
               </span>
             </div>
-            <p className="mt-1 text-xs font-bold text-zinc-600">
-              口碑阶梯：小单(0+) → 中单(25+) → 大单(50+，逾期重罚) → 超级大单(65+) · 口碑 ≥ 60 后大单/超大单出现竞标对手 ·{' '}
-              {turn <= 12
-                ? '第1年外包管理单较常见（免DEV 20%利 / 含DEV 30%-50%利）'
-                : '第2年以高毛利自研项目为主'}
-              （在建上限 {activeProjects.length}/{maxActiveProjects}）
+            <p className="mt-1 text-xs font-bold text-[#664F3B]">
+              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档公司规模本月可翻开 <strong>{projectFlipQuota} 张</strong> 决定是否投标（保底中标率 30% · 在建上限 {activeProjects.length}/{maxActiveProjects}）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className="rounded border-2 border-zinc-900 bg-cyan-100 px-2.5 py-1.5 text-xs font-black text-cyan-950"
-              title="每交付 3 个自研项目，自动获得 1~2 次【自研产品化资产包】消耗品"
+              className="rounded-full border-2 border-[#322318] bg-[#DCECF0] px-3 py-1.5 text-xs font-black text-[#1E4A59]"
+              title="每交付 3 个自研项目，自动获得 1~2 次【自研产品化资产包】（同类库存上限 3）"
             >
               🧩 产品化进度：{state.inHouseProductCounter}/3 单自研
             </span>
-            {hasUnrevealed && (
-              <button
-                type="button"
-                onClick={revealAll}
-                className="comic-btn flex items-center gap-1.5 rounded bg-zinc-100 px-3 py-1.5 text-xs font-black text-zinc-900 hover:bg-zinc-200"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                翻开全部商机
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => setToolboxOpen((v) => !v)}
-              className={`comic-btn flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-black ${
+              onClick={() => {
+                audioEngine.playSfx('tab');
+                setToolboxOpen((v) => !v);
+              }}
+              className={`comic-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black ${
                 toolboxOpen
-                  ? 'bg-zinc-900 text-amber-300'
-                  : 'bg-amber-200 text-zinc-950 hover:bg-amber-300'
+                  ? 'bg-[#322318] text-amber-300'
+                  : 'bg-[#E8C882] text-[#322318] hover:bg-[#DFB76A]'
               }`}
             >
               <Package className="h-3.5 w-3.5" />
@@ -153,15 +145,15 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
 
         {/* Collapsible Company Buff Toolbox */}
         {toolboxOpen && (
-          <div className="comic-box-sm mt-3 rounded-lg bg-[#FAF6EE] p-3.5">
+          <div className="comic-box-sm mt-3 rounded-xl bg-[#FAF3E0] p-3.5">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-black text-zinc-900">
-                🧰 公司道具箱（可提前囤货，也可直接在下方项目卡上现买现贴；道具效果已平衡调低）
+              <span className="text-xs font-black text-[#322318]">
+                🧰 公司道具箱（同类库存上限 {MAX_BUFF_STACK} · 每项目每月最多现购 1 款付费道具 · 人员外包禁用道具）
               </span>
               <button
                 type="button"
                 onClick={() => setToolboxOpen(false)}
-                className="rounded p-0.5 text-zinc-500 hover:text-zinc-900"
+                className="rounded-full p-1 text-[#664F3B] hover:text-[#322318]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -169,25 +161,32 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {BUFF_ITEM_LIST.map((item) => {
                 const count = buffInventory[item.id];
+                const atCap = count >= MAX_BUFF_STACK;
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between rounded-lg border-2 border-zinc-900 bg-white p-2.5"
+                    className="flex flex-col justify-between rounded-xl border-2 border-[#322318] bg-white/95 p-2.5"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-black text-zinc-950">
+                        <span className="text-xs font-black text-[#322318]">
                           {item.name}
                         </span>
-                        <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                          ×{count}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                            atCap
+                              ? 'bg-[#9B2C2C] text-white'
+                              : 'bg-[#322318] text-amber-300'
+                          }`}
+                        >
+                          {count}/{MAX_BUFF_STACK}
                         </span>
                       </div>
-                      <p className="mt-1 text-[10px] font-bold text-emerald-800">
+                      <p className="mt-1 text-[10px] font-bold text-[#2E6B5E]">
                         {item.effectSummary}
                       </p>
                       {item.warningText && (
-                        <p className="mt-0.5 text-[10px] font-bold text-rose-700">
+                        <p className="mt-0.5 text-[10px] font-bold text-[#9B2C2C]">
                           {item.warningText}
                         </p>
                       )}
@@ -196,19 +195,25 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       {item.purchasable ? (
                         <button
                           type="button"
-                          disabled={metrics.cash < item.price}
-                          onClick={() =>
-                            dispatch({ type: 'BUY_BUFF_TO_INVENTORY', buffId: item.id })
-                          }
-                          className="comic-btn w-full rounded bg-amber-300 py-1 text-[11px] font-black text-zinc-950 hover:bg-amber-400"
+                          disabled={atCap || metrics.cash < item.price}
+                          onClick={() => {
+                            audioEngine.playSfx('coin');
+                            dispatch({
+                              type: 'BUY_BUFF_TO_INVENTORY',
+                              buffId: item.id,
+                            });
+                          }}
+                          className="comic-btn w-full rounded-full bg-[#F2C96B] py-1 text-[11px] font-black text-[#322318] hover:bg-[#E5B852]"
                         >
-                          购入囤货 (-{item.price}万)
+                          {atCap
+                            ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
+                            : `购入囤货 (-${item.price}万)`}
                         </button>
                       ) : (
-                        <div className="rounded border border-dashed border-zinc-400 bg-zinc-50 py-1 text-center text-[10px] font-bold text-zinc-500">
+                        <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] py-1 text-center text-[10px] font-bold text-[#664F3B]">
                           {item.id === 'PRODUCTIZATION_KIT'
                             ? '每完成 3 单自研自动沉淀 1-2 次'
-                            : '仅老板请供应商吃饭获取'}
+                            : '仅通过【商务接待】获取'}
                         </div>
                       )}
                     </div>
@@ -219,290 +224,371 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
           </div>
         )}
 
-        {/* 3 Opportunity Flip Cards */}
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {projectOpportunities.map((opp) => {
+        {/* 10 Face-Down / Revealed Compact Selector Board */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {projectOpportunities.map((opp, idx) => {
             const catMeta = PROJECT_CATEGORY_META[opp.category];
-            const delMeta = PROJECT_DELIVERY_META[opp.deliveryMode];
             const scaleMeta = PROJECT_SCALE_META[opp.scaleTier];
-            const isOutsourcedMgmt = opp.deliveryMode === 'OUTSOURCED_MGMT';
-            const marginPct = Math.round(opp.profitMarginRate * 100);
-            const costPct = 100 - marginPct;
-            const outNeedsDev = isOutsourcedMgmt && opp.requiredRoles.includes('DEV');
-            const estNetProfit = isOutsourcedMgmt
-              ? roundMoney(opp.totalBudget * opp.profitMarginRate)
-              : opp.totalBudget;
-            const bidInfo = calculateEffectiveBidWinRate(opp, metrics, staff);
+            const disabledFlip = !opp.revealed && flipsRemaining <= 0;
 
-            const canAccept =
-              opp.decision === 'PENDING' &&
-              activeProjects.length < maxActiveProjects &&
-              metrics.cash >= opp.upfrontCost;
+            if (!opp.revealed) {
+              return (
+                <button
+                  key={opp.id}
+                  type="button"
+                  disabled={disabledFlip}
+                  onClick={() => {
+                    audioEngine.playSfx('flip');
+                    dispatch({ type: 'REVEAL_PROJECT', opportunityId: opp.id });
+                  }}
+                  className={`card-back-project-pattern relative flex h-28 flex-col items-center justify-center rounded-xl border-2 border-[#322318] p-2 text-center shadow-[3px_3px_0px_#322318] transition ${
+                    disabledFlip
+                      ? 'opacity-45 grayscale'
+                      : 'hover:-translate-y-1 hover:border-[#D97724]'
+                  }`}
+                >
+                  <span className="font-octo-latin text-[10px] font-black tracking-widest text-amber-300/90">
+                    CONTRACT #{String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="font-storybook mt-1 text-xs font-black text-[#FAF3E0]">
+                    {disabledFlip ? '本月翻牌已满' : '密封商业标书'}
+                  </div>
+                  {!disabledFlip && (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#D97724] px-2.5 py-0.5 text-[10px] font-black text-white">
+                      <Eye className="h-3 w-3" />
+                      点击翻开
+                    </span>
+                  )}
+                </button>
+              );
+            }
 
             return (
-              <div key={opp.id} className="flip-perspective h-[475px]">
-                <div className={`flip-inner ${opp.revealed ? 'is-flipped' : ''}`}>
-                  {/* Contract Card Back */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      dispatch({ type: 'REVEAL_PROJECT', opportunityId: opp.id })
+              <div
+                key={opp.id}
+                className={`relative flex h-28 flex-col justify-between rounded-xl border-2 border-[#322318] p-2.5 shadow-[2px_2px_0px_#322318] ${catMeta.lightBg}`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="rounded-full border border-[#322318] bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-[#322318]">
+                    {catMeta.shortLabel}
+                  </span>
+                  <span
+                    className={`rounded-full border border-[#322318] px-1.5 py-0.5 text-[9px] font-black ${scaleMeta.badgeClass}`}
+                  >
+                    {scaleMeta.label}
+                  </span>
+                </div>
+                <div className="line-clamp-2 text-[11px] font-black leading-tight text-[#322318]">
+                  {opp.name}
+                </div>
+                <div className="flex items-center justify-between text-[10px] font-black">
+                  <span className="text-[#8B4A1B]">
+                    {opp.category === 'OUTSOURCING'
+                      ? `${opp.monthlyPayout}万/月`
+                      : `${opp.totalBudget}万`}
+                  </span>
+                  <span
+                    className={
+                      opp.decision === 'ACCEPTED'
+                        ? 'text-[#2E6B5E]'
+                        : opp.decision === 'BID_LOST' || opp.decision === 'SKIPPED'
+                          ? 'text-[#9B2C2C]'
+                          : 'text-[#D97724]'
                     }
-                    className="flip-face card-back-project-pattern comic-box flex w-full cursor-pointer flex-col items-center justify-center rounded-xl p-5 text-center transition-transform hover:-translate-y-1"
                   >
-                    <div className="rounded-lg border-2 border-amber-300/80 bg-[#0d1626]/90 px-4 py-4">
-                      <div className="font-octo-latin text-[10px] font-black tracking-[0.2em] text-amber-300">
-                        BIDDING & CONTRACT DECK
-                      </div>
-                      <div className="font-octo-serif mt-1 text-lg font-black text-amber-50">
-                        商业标书盲盒
-                      </div>
-                      <p className="mt-1 text-[11px] text-amber-100/75">
-                        外包管理 (20%–50%利) / 自研项目 (全额毛利)
-                      </p>
-                      <div className="mt-3 inline-flex items-center gap-1 rounded bg-amber-300 px-3 py-1 text-xs font-black text-zinc-950">
-                        <Eye className="h-3.5 w-3.5" />
-                        拆封标书
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Contract Card Front */}
-                  <div
-                    className={`flip-face flip-face-back comic-box flex flex-col justify-between overflow-hidden rounded-xl ${catMeta.lightBg}`}
-                  >
-                    <div>
-                      <div
-                        className={`flex items-center justify-between border-b-2 border-zinc-900 px-3 py-1.5 ${catMeta.headerBg}`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-black">{catMeta.shortLabel}</span>
-                          <span
-                            className={`rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-black ${scaleMeta.badgeClass}`}
-                          >
-                            {scaleMeta.label}
-                          </span>
-                        </div>
-                        {opp.isInternal ? (
-                          <span className="rounded border border-zinc-900 bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">
-                            内部考核单
-                          </span>
-                        ) : (
-                          <span className="rounded border border-zinc-900 bg-white/90 px-1.5 py-0.5 text-[10px] font-black text-zinc-900">
-                            外部市场单
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="p-3">
-                        {/* Delivery Mode Banner */}
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-                          <span
-                            className={`rounded border px-2 py-0.5 text-[10px] font-black ${delMeta.badgeClass}`}
-                          >
-                            {isOutsourcedMgmt
-                              ? `${outNeedsDev ? '外包管理(含DEV)' : '外包管理(免DEV)'} · ${marginPct}%利`
-                              : delMeta.shortLabel}
-                          </span>
-                          {opp.isLargeOrder && (
-                            <span className="rounded border border-red-800 bg-red-100 px-1.5 py-0.5 text-[10px] font-black text-red-800">
-                              ⚠️ 大单逾期罚款
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-sm font-black leading-snug text-zinc-950">
-                              {opp.name}
-                            </h3>
-                            <div className="text-[11px] font-bold text-zinc-600">
-                              甲方：{opp.clientName}
-                            </div>
-                          </div>
-                          {opp.decision === 'ACCEPTED' && (
-                            <ComicStamp text="已中标" tone="green" size="sm" animate />
-                          )}
-                          {opp.decision === 'BID_LOST' && (
-                            <ComicStamp text="竞争落标" tone="red" size="sm" animate />
-                          )}
-                          {opp.decision === 'SKIPPED' && (
-                            <ComicStamp text="已放弃" tone="red" size="sm" animate />
-                          )}
-                        </div>
-
-                        <p className="mt-1 line-clamp-2 text-[11px] font-medium text-zinc-700">
-                          {opp.description}
-                        </p>
-
-                        {/* Financials */}
-                        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-                          <div className="rounded border border-zinc-900 bg-white py-1">
-                            <div className="text-[10px] font-bold text-zinc-500">
-                              {opp.category === 'OUTSOURCING' ? '月结合同' : '合同总额'}
-                            </div>
-                            <div className="text-xs font-black text-zinc-900">
-                              {opp.category === 'OUTSOURCING'
-                                ? `${opp.monthlyPayout}万/月`
-                                : `${opp.totalBudget}万`}
-                            </div>
-                            {isOutsourcedMgmt && (
-                              <div className="text-[9px] font-black text-amber-700">
-                                净利 {estNetProfit}万 ({marginPct}%)
-                              </div>
-                            )}
-                          </div>
-                          <div className="rounded border border-zinc-900 bg-white py-1">
-                            <div className="text-[10px] font-bold text-zinc-500">
-                              前期垫资
-                            </div>
-                            <div className="text-xs font-black text-rose-700">
-                              {opp.upfrontCost > 0 ? `-${opp.upfrontCost}万` : '零垫资'}
-                            </div>
-                            {isOutsourcedMgmt && (
-                              <div className="text-[9px] font-bold text-zinc-500">
-                                验收扣{costPct}%
-                              </div>
-                            )}
-                          </div>
-                          <div className="rounded border border-zinc-900 bg-white py-1">
-                            <div className="text-[10px] font-bold text-zinc-500">
-                              工期 / 合规
-                            </div>
-                            <div className="text-xs font-black text-zinc-900">
-                              {opp.durationMonths}月 / ≥{opp.complianceRequirement}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Roles */}
-                        <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-black">
-                          <span className="text-zinc-600">
-                            {isOutsourcedMgmt
-                              ? outNeedsDev
-                                ? '含DEV高利，需：'
-                                : '免DEV，需：'
-                              : '需岗位：'}
-                          </span>
-                          {opp.requiredRoles.map((r, i) => {
-                            const isHard = opp.hardGateRoles.includes(r);
-                            return (
-                              <span
-                                key={`${r}-${i}`}
-                                className={`rounded border border-zinc-900 px-1.5 py-0.5 ${STAFF_ROLE_META[r].badgeClass}`}
-                              >
-                                {r}
-                                {isHard ? '★硬门槛' : ''}
-                              </span>
-                            );
-                          })}
-                        </div>
-
-                        <div className="mt-1.5 flex items-center gap-2 text-[10px] font-black text-zinc-700">
-                          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-900">
-                            考核 +{opp.kpiReward}
-                          </span>
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">
-                            口碑 +{opp.reputationReward}
-                          </span>
-                        </div>
-
-                        {/* Fixed Combo Requirement Banner on Large/Mega Orders */}
-                        {opp.fixedComboRequired && opp.hardGateRoles.length >= 2 && (
-                          <div className="mt-1.5 rounded border border-amber-900/60 bg-amber-100/90 px-2 py-1 text-[10px] font-black text-amber-950">
-                            ⚔️ 固定职业搭配要求：{opp.hardGateRoles.join(' + ')}
-                          </div>
-                        )}
-
-                        {/* Competitor Bidding Info */}
-                        {opp.hasCompetitor && (
-                          <div className="mt-2 rounded border border-zinc-900 bg-rose-50 px-2 py-1.5 text-[10px] font-bold text-rose-950">
-                            <div className="flex items-center justify-between font-black">
-                              <span>⚔️ 竞标对手：{opp.competitorName}</span>
-                              <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-amber-300">
-                                中标率 {bidInfo.finalRate}%
-                              </span>
-                            </div>
-                            <div className="mt-0.5 text-[9px] text-zinc-600">
-                              基础 {bidInfo.base}% + 合规 {bidInfo.complianceBonus}% + 团队{' '}
-                              {bidInfo.staffBonus}% + 现金 {bidInfo.cashBonus}%
-                              {bidInfo.finBonus > 0 ? ` + 财务采购(FIN) ${bidInfo.finBonus}%` : ''}
-                              （保底50%）
-                            </div>
-                          </div>
-                        )}
-                        {opp.lastBidRollNote && (
-                          <div className="mt-1.5 rounded bg-white/90 px-2 py-1 text-[10px] font-black text-zinc-800">
-                            {opp.lastBidRollNote}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2 border-t border-zinc-900/20 bg-white/80 p-2.5">
-                      <button
-                        type="button"
-                        disabled={!canAccept}
-                        onClick={() =>
-                          dispatch({ type: 'ACCEPT_PROJECT', opportunityId: opp.id })
-                        }
-                        className="comic-btn flex flex-1 items-center justify-center gap-1 rounded bg-emerald-400 py-1.5 text-xs font-black text-zinc-950 hover:bg-emerald-500"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        {opp.decision === 'ACCEPTED'
-                          ? '已中标承接'
-                          : opp.decision === 'BID_LOST'
-                            ? '竞标落选'
-                            : activeProjects.length >= maxActiveProjects
-                              ? '在建已满'
-                              : metrics.cash < opp.upfrontCost
-                                ? '垫资不足'
-                                : opp.hasCompetitor
-                                  ? `投标 (${bidInfo.finalRate}%${opp.upfrontCost > 0 ? ` · -${opp.upfrontCost}万` : ''})`
-                                  : opp.upfrontCost > 0
-                                    ? `承接 (-${opp.upfrontCost}万)`
-                                    : '零垫资承接'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={opp.decision !== 'PENDING'}
-                        onClick={() =>
-                          dispatch({ type: 'SKIP_PROJECT', opportunityId: opp.id })
-                        }
-                        className="comic-btn rounded bg-white px-3 py-1.5 text-xs font-black text-zinc-700 hover:bg-zinc-100"
-                      >
-                        放弃
-                      </button>
-                    </div>
-                  </div>
+                    {opp.decision === 'ACCEPTED'
+                      ? '✓ 已中标'
+                      : opp.decision === 'BID_LOST'
+                        ? '✗ 落标'
+                        : opp.decision === 'SKIPPED'
+                          ? '已放弃'
+                          : '待决策'}
+                  </span>
                 </div>
               </div>
             );
           })}
         </div>
+
+        {/* Revealed Detailed Contract Cards for Bidding */}
+        {revealedOpps.length === 0 ? (
+          <div className="mt-4 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0]/80 p-5 text-center text-xs font-bold text-[#664F3B]">
+            请点击上方 10 张密封标书中的任意 <strong>{projectFlipQuota} 张</strong> 翻牌查看详情并决定是否投标！
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {revealedOpps.map((opp) => {
+              const catMeta = PROJECT_CATEGORY_META[opp.category];
+              const delMeta = PROJECT_DELIVERY_META[opp.deliveryMode];
+              const scaleMeta = PROJECT_SCALE_META[opp.scaleTier];
+              const isOutsourcedMgmt = opp.deliveryMode === 'OUTSOURCED_MGMT';
+              const marginPct = Math.round(opp.profitMarginRate * 100);
+              const costPct = 100 - marginPct;
+              const outNeedsDev =
+                isOutsourcedMgmt && opp.requiredRoles.includes('DEV');
+              const estNetProfit = isOutsourcedMgmt
+                ? roundMoney(opp.totalBudget * opp.profitMarginRate)
+                : opp.totalBudget;
+              const bidInfo = calculateEffectiveBidWinRate(opp, metrics, staff);
+
+              const canAccept =
+                opp.decision === 'PENDING' &&
+                activeProjects.length < maxActiveProjects &&
+                metrics.cash >= opp.upfrontCost;
+
+              return (
+                <div
+                  key={opp.id}
+                  className={`comic-box-sm animate-pop-in flex flex-col justify-between overflow-hidden rounded-2xl ${catMeta.lightBg}`}
+                >
+                  <div>
+                    <div
+                      className={`flex items-center justify-between border-b-2 border-[#322318] px-3 py-1.5 ${catMeta.headerBg}`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-black">
+                          {catMeta.shortLabel}
+                        </span>
+                        <span
+                          className={`rounded-full border border-[#322318] px-1.5 py-0.5 text-[10px] font-black ${scaleMeta.badgeClass}`}
+                        >
+                          {scaleMeta.label}
+                        </span>
+                      </div>
+                      {opp.isInternal ? (
+                        <span className="rounded-full border border-[#322318] bg-[#9B2C2C] px-2 py-0.5 text-[10px] font-black text-white">
+                          内部考核单
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-[#322318] bg-[#FAF3E0] px-2 py-0.5 text-[10px] font-black text-[#322318]">
+                          外部市场单
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="p-3">
+                      <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${delMeta.badgeClass}`}
+                        >
+                          {isOutsourcedMgmt
+                            ? `${outNeedsDev ? '外包(含研发)' : '外包(免研发)'} · ${marginPct}%利`
+                            : delMeta.shortLabel}
+                        </span>
+                        {opp.seriesTag && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-[#322318] bg-[#322318] px-2 py-0.5 text-[10px] font-black text-amber-300">
+                            <Link2 className="h-3 w-3" />
+                            {opp.seriesTag}
+                          </span>
+                        )}
+                        {opp.isLargeOrder && (
+                          <span className="rounded-full border border-[#9B2C2C] bg-[#FDF2EE] px-1.5 py-0.5 text-[10px] font-black text-[#9B2C2C]">
+                            ⚠️ 逾期罚款
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-black leading-snug text-[#322318]">
+                            {opp.name}
+                          </h3>
+                          <div className="text-[11px] font-bold text-[#664F3B]">
+                            甲方：{opp.clientName}
+                          </div>
+                        </div>
+                        {opp.decision === 'ACCEPTED' && (
+                          <ComicStamp text="已中标" tone="green" size="sm" animate />
+                        )}
+                        {opp.decision === 'BID_LOST' && (
+                          <ComicStamp text="竞争落标" tone="red" size="sm" animate />
+                        )}
+                        {opp.decision === 'SKIPPED' && (
+                          <ComicStamp text="已放弃" tone="red" size="sm" animate />
+                        )}
+                      </div>
+
+                      <p className="mt-1 line-clamp-2 text-[11px] font-medium text-[#5C4532]">
+                        {opp.description}
+                      </p>
+
+                      {/* Financials */}
+                      <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+                        <div className="rounded-lg border border-[#322318]/50 bg-white/95 py-1">
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            {opp.category === 'OUTSOURCING' ? '月结合同' : '合同总额'}
+                          </div>
+                          <div className="text-xs font-black text-[#322318]">
+                            {opp.category === 'OUTSOURCING'
+                              ? `${opp.monthlyPayout}万/月`
+                              : `${opp.totalBudget}万`}
+                          </div>
+                          {isOutsourcedMgmt && (
+                            <div className="text-[9px] font-black text-[#B45309]">
+                              净利 {estNetProfit}万 ({marginPct}%)
+                            </div>
+                          )}
+                        </div>
+                        <div className="rounded-lg border border-[#322318]/50 bg-white/95 py-1">
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            前期垫资
+                          </div>
+                          <div className="text-xs font-black text-[#9B2C2C]">
+                            {opp.upfrontCost > 0 ? `-${opp.upfrontCost}万` : '零垫资'}
+                          </div>
+                          {isOutsourcedMgmt && (
+                            <div className="text-[9px] font-bold text-[#7A614A]">
+                              验收扣{costPct}%
+                            </div>
+                          )}
+                        </div>
+                        <div className="rounded-lg border border-[#322318]/50 bg-white/95 py-1">
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            工期 / 合规
+                          </div>
+                          <div className="text-xs font-black text-[#322318]">
+                            {opp.durationMonths}月 / ≥{opp.complianceRequirement}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Roles (Chinese labels) */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-black">
+                        <span className="text-[#664F3B]">需岗位：</span>
+                        {opp.requiredRoles.map((r, i) => {
+                          const isHard = opp.hardGateRoles.includes(r);
+                          return (
+                            <span
+                              key={`${r}-${i}`}
+                              className={`rounded-full border border-[#322318] px-1.5 py-0.5 ${STAFF_ROLE_META[r].badgeClass}`}
+                            >
+                              {STAFF_ROLE_META[r].label}
+                              {isHard ? '★硬' : ''}
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      <div className="mt-1.5 flex items-center gap-2 text-[10px] font-black">
+                        <span className="rounded-full bg-[#DCE8F2] px-2 py-0.5 text-[#1F4A66]">
+                          考核 +{opp.kpiReward}
+                        </span>
+                        <span className="rounded-full bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
+                          口碑 +{opp.reputationReward}
+                        </span>
+                      </div>
+
+                      {opp.fixedComboRequired && opp.hardGateRoles.length >= 2 && (
+                        <div className="mt-1.5 rounded-lg border border-[#8A5A2B]/60 bg-[#FAF0D7] px-2 py-1 text-[10px] font-black text-[#6B3E12]">
+                          ⚔️ 固定岗位搭配：
+                          {opp.hardGateRoles
+                            .map((r) => STAFF_ROLE_META[r].label)
+                            .join(' + ')}
+                        </div>
+                      )}
+
+                      {opp.hasCompetitor && (
+                        <div className="mt-2 rounded-lg border border-[#322318] bg-[#FDF2EE] px-2 py-1.5 text-[10px] font-bold text-[#7A1E1A]">
+                          <div className="flex items-center justify-between font-black">
+                            <span>⚔️ 竞标对手：{opp.competitorName}</span>
+                            <span className="rounded-full bg-[#322318] px-2 py-0.5 text-amber-300">
+                              中标率 {bidInfo.finalRate}%
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[9px] text-[#664F3B]">
+                            基础 {bidInfo.base}% + 合规 {bidInfo.complianceBonus}% + 团队{' '}
+                            {bidInfo.staffBonus}% + 现金 {bidInfo.cashBonus}%
+                            {bidInfo.finBonus > 0
+                              ? ` + 财务招采 ${bidInfo.finBonus}%`
+                              : ''}
+                            （保底 30%）
+                          </div>
+                        </div>
+                      )}
+
+                      {opp.lastBidRollNote && (
+                        <div className="mt-1.5 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-black text-[#322318]">
+                          {opp.lastBidRollNote}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 border-t border-[#322318]/20 bg-white/85 p-2.5">
+                    <button
+                      type="button"
+                      disabled={!canAccept}
+                      onClick={() => {
+                        audioEngine.playSfx('stamp');
+                        dispatch({
+                          type: 'ACCEPT_PROJECT',
+                          opportunityId: opp.id,
+                        });
+                      }}
+                      className="comic-btn flex flex-1 items-center justify-center gap-1 rounded-full bg-[#4F7768] py-1.5 text-xs font-black text-white hover:bg-[#3F6456]"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {opp.decision === 'ACCEPTED'
+                        ? '已中标承接'
+                        : opp.decision === 'BID_LOST'
+                          ? '竞标落选'
+                          : activeProjects.length >= maxActiveProjects
+                            ? '在建已满'
+                            : metrics.cash < opp.upfrontCost
+                              ? '垫资不足'
+                              : opp.hasCompetitor
+                                ? `投标 (${bidInfo.finalRate}%${
+                                    opp.upfrontCost > 0
+                                      ? ` · -${opp.upfrontCost}万`
+                                      : ''
+                                  })`
+                                : opp.upfrontCost > 0
+                                  ? `承接 (-${opp.upfrontCost}万)`
+                                  : '零垫资承接'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={opp.decision !== 'PENDING'}
+                      onClick={() => {
+                        audioEngine.playSfx('click');
+                        dispatch({
+                          type: 'SKIP_PROJECT',
+                          opportunityId: opp.id,
+                        });
+                      }}
+                      className="comic-btn rounded-full bg-[#FAF3E0] px-3 py-1.5 text-xs font-black text-[#5C4532] hover:bg-[#EFE2C6]"
+                    >
+                      放弃
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Zone B: Active Projects Resource Allocation Desk */}
-      <div className="comic-box rounded-xl bg-[#FAF4E6] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#241d17] pb-3">
+      {/* Zone B: Active Projects 3-in-1 Allocation Desk */}
+      <div className="storybook-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] pb-3">
           <div className="flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-zinc-900" />
-            <h2 className="font-octo-serif text-base font-black tracking-wide">
-              🎛️ 阶段 3B：在建项目三合一资源调配台（人员 / 资金 / 道具）
+            <Briefcase className="h-5 w-5 text-[#322318]" />
+            <h2 className="font-storybook text-base font-black tracking-wide text-[#322318]">
+              🎛️ 阶段 3B：在建项目资源调配台（{activeProjects.length}/{maxActiveProjects}）
             </h2>
           </div>
-          <div className="text-xs font-bold text-zinc-600">
-            可调配人员：
-            <span className="ml-1 rounded border border-zinc-900 bg-emerald-100 px-2 py-0.5 font-black text-emerald-950">
+          <div className="text-xs font-bold text-[#664F3B]">
+            空闲可调配人力：
+            <span className="ml-1 rounded-full border border-[#322318] bg-[#D7EBE2] px-2.5 py-0.5 font-black text-[#1D4E3E]">
               {availableStaff.length} 人空闲
             </span>
           </div>
         </div>
 
         {activeProjects.length === 0 ? (
-          <div className="mt-4 rounded-lg border-2 border-dashed border-zinc-400 bg-[#FAF6EE] p-8 text-center">
-            <p className="text-sm font-black text-zinc-600">
-              当前桌上没有任何在建项目！建议先在上方翻开标书并承接项目。
+          <div className="mt-4 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] p-8 text-center">
+            <p className="text-sm font-black text-[#664F3B]">
+              当前桌上没有任何在建项目！请先在上方翻开密封标书并承接项目。
             </p>
           </div>
         ) : (
@@ -513,48 +599,87 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const scaleMeta = PROJECT_SCALE_META[proj.scaleTier];
               const isOutsourcedMgmt = proj.deliveryMode === 'OUTSOURCED_MGMT';
               const outsourced = isOutsourcedProject(proj);
+              const isOutsourcing = proj.category === 'OUTSOURCING';
               const marginPct = Math.round(proj.profitMarginRate * 100);
-              const outNeedsDev = isOutsourcedMgmt && proj.requiredRoles.includes('DEV');
               const assignedStaff = proj.assignedStaffIds
                 .map((id) => staffMap.get(id))
                 .filter((s): s is NonNullable<typeof s> => Boolean(s));
-              const est = estimateMonthlyProgress(proj, assignedStaff, metrics.morale);
+              const est = estimateMonthlyProgress(
+                proj,
+                assignedStaff,
+                metrics.morale,
+              );
               const tierMonthlyCost = getBudgetTierMonthlyCost(proj);
-              const isOutsourcing = proj.category === 'OUTSOURCING';
+              const tenPctProfit = Math.max(
+                2,
+                Math.round(getProjectEstimatedProfit(proj) * 0.1),
+              );
+
+              const activeTab = getProjectRoleTab(proj.id);
+              const filteredAvailable =
+                activeTab === 'ALL'
+                  ? availableStaff
+                  : availableStaff.filter((s) => s.role === activeTab);
+
+              const budgetOptions: {
+                id: BudgetTier;
+                label: string;
+                desc: string;
+                activeClass: string;
+              }[] = [
+                {
+                  id: 'FRUGAL',
+                  label: `抠门省钱 (+${tenPctProfit}万/月)`,
+                  desc: '省项目利润 10% · 进度 -10% · 30%埋隐患',
+                  activeClass: 'bg-[#F2D59B] text-[#322318]',
+                },
+                {
+                  id: 'STANDARD',
+                  label: '标准投入',
+                  desc: '按合同常规节奏推进',
+                  activeClass: 'bg-[#322318] text-[#FAF3E0]',
+                },
+                {
+                  id: 'ACCELERATE',
+                  label: `砸钱加速 (-${tenPctProfit}万/月)`,
+                  desc: '花项目利润 10% · 本月进度 +10%',
+                  activeClass: 'bg-[#4F7768] text-white',
+                },
+              ];
 
               return (
                 <div
                   key={proj.id}
-                  className="comic-box-sm overflow-hidden rounded-xl bg-[#FAF6EE]"
+                  className="comic-box-sm overflow-hidden rounded-2xl bg-[#FAF3E0]"
                 >
-                  {/* Project Header */}
+                  {/* Header */}
                   <div
-                    className={`flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-900 px-4 py-2 ${catMeta.headerBg}`}
+                    className={`flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] px-4 py-2 ${catMeta.headerBg}`}
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded border border-zinc-900 bg-white/95 px-2 py-0.5 text-[11px] font-black text-zinc-900">
+                      <span className="rounded-full border border-[#322318] bg-[#FAF3E0] px-2 py-0.5 text-[11px] font-black text-[#322318]">
                         {catMeta.shortLabel}
                       </span>
                       <span
-                        className={`rounded border px-2 py-0.5 text-[10px] font-black ${delMeta.badgeClass}`}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${delMeta.badgeClass}`}
                       >
                         {isOutsourcedMgmt
-                          ? `${outNeedsDev ? '外包(含DEV)' : '外包(免DEV)'} · ${marginPct}%利`
+                          ? `外包管理 · ${marginPct}%利`
                           : delMeta.shortLabel}
                       </span>
                       <span
-                        className={`rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-black ${scaleMeta.badgeClass}`}
+                        className={`rounded-full border border-[#322318] px-1.5 py-0.5 text-[10px] font-black ${scaleMeta.badgeClass}`}
                       >
                         {scaleMeta.label}
                       </span>
                       <span className="text-sm font-black">{proj.name}</span>
-                      {proj.fixedComboRequired && proj.hardGateRoles.length >= 2 && (
-                        <span className="rounded border border-amber-200 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                          ⚔️ 固定搭配：{proj.hardGateRoles.join('+')}
+                      {proj.seriesTag && (
+                        <span className="rounded-full bg-[#322318]/85 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                          🔗 {proj.seriesTag}
                         </span>
                       )}
                       {proj.isInternal && (
-                        <span className="rounded border border-zinc-900 bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">
+                        <span className="rounded-full border border-[#322318] bg-[#9B2C2C] px-2 py-0.5 text-[10px] font-black text-white">
                           内部单 +{proj.kpiReward} KPI
                         </span>
                       )}
@@ -564,14 +689,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         {isOutsourcing
                           ? `月结 ${proj.monthlyPayout}万`
                           : isOutsourcedMgmt
-                            ? `合同 ${proj.totalBudget}万 (净利 ${roundMoney(proj.totalBudget * proj.profitMarginRate)}万)`
+                            ? `合同 ${proj.totalBudget}万 (净利 ${roundMoney(
+                                proj.totalBudget * proj.profitMarginRate,
+                              )}万)`
                             : `总价 ${proj.totalBudget}万`}
                       </span>
                       <span>·</span>
                       <span
                         className={
                           proj.elapsedMonths >= proj.durationMonths - 1
-                            ? 'rounded bg-red-600 px-1.5 py-0.5 text-white'
+                            ? 'rounded-full bg-[#9B2C2C] px-2 py-0.5 text-white'
                             : ''
                         }
                       >
@@ -586,37 +713,37 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                     </div>
                   </div>
 
-                  {/* Progress & Preview Bar */}
-                  <div className="border-b border-zinc-300 bg-white px-4 py-2.5">
+                  {/* Progress Bar & Crystal-Clear Explanation */}
+                  <div className="border-b border-[#322318]/20 bg-white/90 px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
                       <div className="flex flex-wrap items-center gap-2">
                         <span>当前进度：{proj.progress}%</span>
-                        <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-900">
+                        <span className="rounded-full bg-[#D7EBE2] px-2.5 py-0.5 text-[#1D4E3E]">
                           预计本月推进 +{est.estimatedGain}% →{' '}
                           {Math.min(100, proj.progress + est.estimatedGain)}%
                         </span>
                         {proj.isLargeOrder && (
-                          <span className="rounded bg-rose-100 px-2 py-0.5 text-[11px] font-black text-rose-800">
+                          <span className="rounded-full bg-[#FDF2EE] px-2 py-0.5 text-[11px] font-black text-[#9B2C2C]">
                             {scaleMeta.overdueFineNote}
                           </span>
                         )}
                       </div>
-                      {est.hardGateBlocked && (
-                        <span className="flex items-center gap-1 rounded bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-700">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          缺少硬门槛岗位：{est.missingHardRoles.join('/')}（可派 FDE 或贴《组建团队的许可》）
+                      {est.progressHint && (
+                        <span className="flex items-center gap-1 rounded-full border border-[#B45309]/60 bg-[#FEF3DC] px-2.5 py-0.5 text-[11px] font-black text-[#8A440B]">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          {est.progressHint}
                         </span>
                       )}
                     </div>
-                    <div className="relative mt-1.5 h-3 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-zinc-100">
+                    <div className="relative mt-1.5 h-3 w-full overflow-hidden rounded-full border-2 border-[#322318] bg-[#EFE2C6]">
                       <div
-                        className="absolute inset-y-0 left-0 bg-emerald-300/80 transition-all"
+                        className="absolute inset-y-0 left-0 bg-[#6BAE8C]/80 transition-all"
                         style={{
                           width: `${Math.min(100, proj.progress + est.estimatedGain)}%`,
                         }}
                       />
                       <div
-                        className={`relative h-full transition-all ${catMeta.headerBg.split(' ')[0]}`}
+                        className="relative h-full bg-[#D97724] transition-all"
                         style={{ width: `${proj.progress}%` }}
                       />
                     </div>
@@ -624,31 +751,30 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
 
                   {/* 3-in-1 Allocation Controls */}
                   <div className="grid gap-3 p-4 lg:grid-cols-12">
-                    {/* 1. Staff Assignment */}
-                    <div className="rounded-lg border-2 border-zinc-900 bg-white p-3 lg:col-span-5">
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-black text-zinc-800">
+                    {/* 1. Staff Assignment with Role Filter Tabs */}
+                    <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-5">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-black text-[#322318]">
                         <span>
-                          1. 人员指派（
-                          {isOutsourcedMgmt
-                            ? outNeedsDev
-                              ? '含DEV · 需 '
-                              : '免DEV · 需 '
-                            : '需 '}
-                          {proj.requiredRoles.join(' + ')}）
+                          1. 人员指派（需{' '}
+                          {proj.requiredRoles
+                            .map((r) => STAFF_ROLE_META[r].label)
+                            .join(' + ')}
+                          ）
                         </span>
                         {outsourced && (
-                          <span className="flex items-center gap-0.5 text-[10px] text-amber-800">
+                          <span className="flex items-center gap-0.5 text-[10px] text-[#8A5A2B]">
                             <Lock className="h-3 w-3" />
                             {proj.elapsedMonths === 0
-                              ? '首月可增减替换（月末锁死）'
-                              : '已选人员锁死，仍可增派'}
+                              ? '首月可调（月末锁死）'
+                              : '已选锁死，可继续增派'}
                           </span>
                         )}
                       </div>
 
+                      {/* Assigned Chips */}
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {assignedStaff.length === 0 ? (
-                          <span className="text-[11px] font-bold text-rose-600">
+                          <span className="text-[11px] font-bold text-[#9B2C2C]">
                             尚未指派任何员工（无道具时本月将停滞！）
                           </span>
                         ) : (
@@ -656,36 +782,41 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             const isMemberLocked =
                               proj.lockedStaffIds.includes(m.id) ||
                               m.status === 'LOCKED_OUTSOURCING';
+                            const isSick = m.activeDebuff?.type === 'SICK_LEAVE';
                             return (
                               <span
                                 key={m.id}
-                                className={`inline-flex items-center gap-1 rounded border-2 border-zinc-900 px-2 py-1 text-[11px] font-black ${
-                                  m.role === 'FDE'
-                                    ? 'fde-gold-card text-zinc-950'
-                                    : STAFF_ROLE_META[m.role].badgeClass
+                                className={`inline-flex items-center gap-1 rounded-full border-2 border-[#322318] px-2.5 py-0.5 text-[11px] font-black ${
+                                  isSick
+                                    ? 'bg-[#FDF2EE] text-[#9B2C2C] line-through'
+                                    : m.role === 'FDE'
+                                      ? 'fde-gold-card text-[#322318]'
+                                      : STAFF_ROLE_META[m.role].badgeClass
                                 }`}
                               >
-                                {m.name} ({m.role}·效{m.efficiency}
-                                {m.role === 'FDE' && m.fdeSkill ? ` · ${m.fdeSkill.name}` : ''}
+                                {m.name} ({STAFF_ROLE_META[m.role].label}·效{m.efficiency}
+                                {isSick ? ' 病假' : ''}
+                                {m.activeDebuff?.type === 'SLACKING' ? ' 摸鱼' : ''}
                                 {m.status === 'TRAINING_FDE' ? ' 培养50%' : ''})
                                 {isMemberLocked ? (
                                   <span
                                     title="次月起已选外包人员锁死，不可撤换减少"
                                     className="inline-flex items-center"
                                   >
-                                    <Lock className="h-3 w-3 text-zinc-800" />
+                                    <Lock className="h-3 w-3" />
                                   </span>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() =>
+                                    onClick={() => {
+                                      audioEngine.playSfx('click');
                                       dispatch({
                                         type: 'UNASSIGN_STAFF_FROM_PROJECT',
                                         projectId: proj.id,
                                         staffId: m.id,
-                                      })
-                                    }
-                                    className="ml-0.5 rounded-full bg-zinc-900/15 p-0.5 hover:bg-zinc-900/30"
+                                      });
+                                    }}
+                                    className="ml-0.5 rounded-full bg-black/15 p-0.5 hover:bg-black/30"
                                     title="撤下该员工"
                                   >
                                     <X className="h-3 w-3" />
@@ -697,40 +828,78 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         )}
                       </div>
 
+                      {/* Role Filter Tabs + Idle Staff Picker */}
                       {availableStaff.length > 0 && (
-                        <div className="mt-2.5 border-t border-dashed border-zinc-300 pt-2">
-                          <div className="mb-1 text-[10px] font-bold text-zinc-500">
-                            {outsourced && proj.elapsedMonths > 0
-                              ? '可继续增派空闲人员（不可撤换已锁死人员）：'
-                              : '点击空闲人员加入本项目：'}
+                        <div className="mt-2.5 border-t border-dashed border-[#322318]/25 pt-2">
+                          <div className="mb-1.5 flex flex-wrap gap-1">
+                            {ROLE_FILTER_ORDER.map((roleKey) => {
+                              const count =
+                                roleKey === 'ALL'
+                                  ? availableStaff.length
+                                  : availableStaff.filter(
+                                      (s) => s.role === roleKey,
+                                    ).length;
+                              if (roleKey !== 'ALL' && count === 0) return null;
+                              const isSelected = activeTab === roleKey;
+                              return (
+                                <button
+                                  key={roleKey}
+                                  type="button"
+                                  onClick={() => {
+                                    audioEngine.playSfx('tab');
+                                    setRoleTabs((prev) => ({
+                                      ...prev,
+                                      [proj.id]: roleKey,
+                                    }));
+                                  }}
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-black transition ${
+                                    isSelected
+                                      ? 'border-[#322318] bg-[#322318] text-amber-200'
+                                      : 'border-[#322318]/35 bg-[#FAF3E0] text-[#5C4532] hover:bg-[#EFE2C6]'
+                                  }`}
+                                >
+                                  {roleKey === 'ALL'
+                                    ? `全部 (${count})`
+                                    : `${STAFF_ROLE_META[roleKey].label} (${count})`}
+                                </button>
+                              );
+                            })}
                           </div>
+
                           <div className="flex flex-wrap gap-1.5">
-                            {availableStaff.map((m) => {
+                            {filteredAvailable.map((m) => {
                               const blockedTrainingOut =
                                 isOutsourcing && m.status === 'TRAINING_FDE';
+                              const isSick = m.activeDebuff?.type === 'SICK_LEAVE';
                               return (
                                 <button
                                   key={m.id}
                                   type="button"
                                   disabled={blockedTrainingOut}
-                                  onClick={() =>
+                                  onClick={() => {
+                                    audioEngine.playSfx('click');
                                     dispatch({
                                       type: 'ASSIGN_STAFF_TO_PROJECT',
                                       projectId: proj.id,
                                       staffId: m.id,
-                                    })
-                                  }
-                                  className="comic-btn inline-flex items-center gap-1 rounded bg-[#FAF6EE] px-2 py-1 text-[11px] font-black text-zinc-900 hover:bg-amber-200"
+                                    });
+                                  }}
+                                  className="comic-btn inline-flex items-center gap-1 rounded-full bg-[#FAF3E0] px-2.5 py-1 text-[11px] font-black text-[#322318] hover:bg-[#F2D59B]"
                                   title={
                                     blockedTrainingOut
                                       ? 'FDE 培养期间不可外派驻场'
-                                      : outsourced
-                                        ? '外包项目首月可自由调整，月末结算后将锁定人员'
-                                        : `效率 ${m.efficiency}`
+                                      : isSick
+                                        ? '该员工本月请病假，指派后本月无法出力'
+                                        : `效率 ${m.efficiency}${
+                                            m.tier === 'TRAINEE' ? ' · 管培生' : ''
+                                          }`
                                   }
                                 >
                                   <UserPlus className="h-3 w-3" />
-                                  {m.name}·{m.role}(效{m.efficiency})
+                                  {m.name}·{STAFF_ROLE_META[m.role].label}(效
+                                  {m.efficiency}
+                                  {m.tier === 'TRAINEE' ? '·管' : ''}
+                                  {isSick ? '·病假' : ''})
                                 </button>
                               );
                             })}
@@ -739,52 +908,44 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
 
-                    {/* 2. Budget Tier (Disabled / Fixed Standard for Outsourced Projects) */}
-                    <div className="rounded-lg border-2 border-zinc-900 bg-white p-3 lg:col-span-3">
-                      <div className="text-xs font-black text-zinc-800">
-                        2. 资金投入档位
+                    {/* 2. Budget Tier (±10% progress, ±10% project profit) */}
+                    <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-3">
+                      <div className="text-xs font-black text-[#322318]">
+                        2. 资金投入档位（±10% 利润）
                       </div>
                       {outsourced ? (
-                        <div className="mt-2.5 rounded-lg border-2 border-dashed border-amber-700/50 bg-[#FAF4E6] p-3 text-xs">
-                          <div className="font-black text-zinc-900">
+                        <div className="mt-2.5 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] p-3 text-xs">
+                          <div className="font-black text-[#322318]">
                             🔒 固定标准合同结算
                           </div>
-                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-zinc-600">
-                            外包项目按协议价固定履约，<strong>无「砸钱加速」或「抠门省钱」选项</strong>（仍可通过增派人手或贴片增益道具提速）。
+                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#5C4532]">
+                            外包项目按协议价固定履约，无「砸钱加速」或「抠门省钱」选项。
                           </p>
                         </div>
                       ) : (
                         <>
                           <div className="mt-2 space-y-1.5">
-                            {BUDGET_TIERS.map((tier) => {
+                            {budgetOptions.map((tier) => {
                               const isSelected = proj.budgetTier === tier.id;
-                              const accelCost =
-                                proj.scaleTier === 'MEGA'
-                                  ? 14
-                                  : proj.scaleTier === 'LARGE'
-                                    ? 10
-                                    : 6;
                               return (
                                 <button
                                   key={tier.id}
                                   type="button"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    audioEngine.playSfx('click');
                                     dispatch({
                                       type: 'SET_PROJECT_BUDGET_TIER',
                                       projectId: proj.id,
                                       tier: tier.id,
-                                    })
-                                  }
-                                  className={`comic-btn w-full rounded px-2.5 py-1.5 text-left text-xs font-black ${
-                                    isSelected ? tier.activeClass : 'bg-zinc-50 text-zinc-700'
+                                    });
+                                  }}
+                                  className={`comic-btn w-full rounded-xl px-2.5 py-1.5 text-left text-xs font-black ${
+                                    isSelected
+                                      ? tier.activeClass
+                                      : 'bg-[#FAF3E0] text-[#5C4532]'
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <span>{tier.label}</span>
-                                    {tier.id === 'ACCELERATE' && (
-                                      <span className="text-[10px]">-{accelCost}万/月</span>
-                                    )}
-                                  </div>
+                                  <div>{tier.label}</div>
                                   <div className="text-[10px] font-medium opacity-85">
                                     {tier.desc}
                                   </div>
@@ -793,7 +954,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             })}
                           </div>
                           {tierMonthlyCost !== 0 && (
-                            <div className="mt-1.5 text-[10px] font-bold text-zinc-500">
+                            <div className="mt-1.5 text-[10px] font-bold text-[#664F3B]">
                               月结时
                               {tierMonthlyCost > 0
                                 ? `扣减 ${tierMonthlyCost}万`
@@ -804,91 +965,110 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
 
-                    {/* 3. Buff Items Sticker Zone */}
-                    <div className="rounded-lg border-2 border-zinc-900 bg-white p-3 lg:col-span-4">
-                      <div className="flex items-center justify-between text-xs font-black text-zinc-800">
-                        <span className="flex items-center gap-1">
-                          <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                          3. 增益道具贴片
-                        </span>
-                        <span className="text-[10px] text-zinc-500">
-                          点击即贴（自动用库存或现买）
-                        </span>
+                    {/* 3. Buff Items (Strictly Forbidden on OUTSOURCING, Max 1 Paid Buy/Proj/Turn) */}
+                    <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-4">
+                      <div className="flex items-center justify-between text-xs font-black text-[#322318]">
+                        <span>3. 增益道具贴片</span>
+                        {!isOutsourcing && (
+                          <span className="text-[10px] font-bold text-[#7A614A]">
+                            本月现购：{proj.purchasedBuffThisTurn ? '1/1 已满' : '0/1 可购'}
+                          </span>
+                        )}
                       </div>
 
-                      {proj.activeBuffs.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {proj.activeBuffs.map((bId) => (
-                            <span
-                              key={bId}
-                              className="inline-flex items-center gap-1 rounded border-2 border-zinc-900 bg-amber-200 px-2 py-0.5 text-[11px] font-black text-zinc-950"
-                            >
-                              ✓ {BUFF_ITEMS[bId].name}
-                            </span>
-                          ))}
+                      {isOutsourcing ? (
+                        <div className="mt-2.5 rounded-xl border-2 border-dashed border-[#9B2C2C]/60 bg-[#FDF2EE] p-3 text-xs">
+                          <div className="flex items-center gap-1 font-black text-[#8C1D18]">
+                            <Lock className="h-3.5 w-3.5" />
+                            人力外包项目禁止使用道具
+                          </div>
+                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#6E2D28]">
+                            可锁死人员的人力驻场外包按合同考勤人月结算，不可贴入任何加速或合规道具。
+                          </p>
                         </div>
-                      )}
+                      ) : (
+                        <>
+                          {proj.activeBuffs.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {proj.activeBuffs.map((bId) => (
+                                <span
+                                  key={bId}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#322318] bg-[#F2C96B] px-2 py-0.5 text-[10px] font-black text-[#322318]"
+                                >
+                                  <Sparkles className="h-3 w-3" />
+                                  {BUFF_ITEMS[bId].name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
 
-                      <div className="mt-2 space-y-1.5">
-                        {BUFF_ITEM_LIST.map((item) => {
-                          const alreadyApplied = proj.activeBuffs.includes(item.id);
-                          const owned = buffInventory[item.id];
-                          const restrictedToInHouse =
-                            item.id === 'PRODUCTIZATION_KIT' &&
-                            (proj.deliveryMode !== 'IN_HOUSE' || proj.category === 'OUTSOURCING');
-                          const canUse =
-                            !alreadyApplied &&
-                            !restrictedToInHouse &&
-                            (owned > 0 ||
-                              (item.purchasable && metrics.cash >= item.price));
-
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              disabled={!canUse}
-                              onClick={() =>
-                                dispatch({
-                                  type: 'APPLY_BUFF_TO_PROJECT',
-                                  projectId: proj.id,
-                                  buffId: item.id as BuffItemId,
-                                  buyIfMissing: true,
-                                })
+                          <div className="mt-2 grid grid-cols-2 gap-1.5">
+                            {BUFF_ITEM_LIST.map((item) => {
+                              if (
+                                item.id === 'PRODUCTIZATION_KIT' &&
+                                proj.deliveryMode !== 'IN_HOUSE'
+                              ) {
+                                return null;
                               }
-                              className="comic-btn flex w-full items-center justify-between gap-2 rounded bg-[#FAF6EE] px-2.5 py-1.5 text-left text-[11px] font-black text-zinc-900 hover:bg-amber-200"
-                            >
-                              <div className="min-w-0">
-                                <div className="truncate">{item.name}</div>
-                                <div className="truncate text-[9px] font-bold text-zinc-500">
-                                  {item.effectSummary}
-                                </div>
-                              </div>
-                              <span className="shrink-0 text-[10px]">
-                                {alreadyApplied ? (
-                                  <span className="rounded bg-emerald-200 px-1.5 py-0.5 text-emerald-950">
-                                    已生效
+                              const active = proj.activeBuffs.includes(item.id);
+                              const owned = buffInventory[item.id];
+                              const canUseFromBag = owned > 0;
+                              const canBuyNow =
+                                !canUseFromBag &&
+                                item.purchasable &&
+                                !proj.purchasedBuffThisTurn &&
+                                metrics.cash >= item.price;
+
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  disabled={active || (!canUseFromBag && !canBuyNow)}
+                                  onClick={() => {
+                                    audioEngine.playSfx(
+                                      canUseFromBag ? 'stamp' : 'coin',
+                                    );
+                                    dispatch({
+                                      type: 'APPLY_BUFF_TO_PROJECT',
+                                      projectId: proj.id,
+                                      buffId: item.id as BuffItemId,
+                                      buyIfMissing: true,
+                                    });
+                                  }}
+                                  className={`comic-btn flex flex-col items-start rounded-xl px-2 py-1.5 text-left text-[10px] font-black ${
+                                    active
+                                      ? 'bg-[#D7EBE2] text-[#1D4E3E]'
+                                      : canUseFromBag
+                                        ? 'bg-[#F3E2BA] text-[#322318] hover:bg-[#E8C882]'
+                                        : 'bg-[#FAF3E0] text-[#4B3626] hover:bg-[#EFE2C6]'
+                                  }`}
+                                  title={`${item.effectSummary}${
+                                    item.warningText ? ` | ${item.warningText}` : ''
+                                  }`}
+                                >
+                                  <span className="flex w-full items-center justify-between gap-1">
+                                    <span className="truncate">{item.name}</span>
+                                    {!active && (
+                                      <Plus className="h-3 w-3 shrink-0" />
+                                    )}
                                   </span>
-                                ) : restrictedToInHouse ? (
-                                  <span className="text-zinc-400">仅限自研</span>
-                                ) : owned > 0 ? (
-                                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
-                                    库存×{owned}
+                                  <span className="text-[9px] font-bold opacity-80">
+                                    {active
+                                      ? '✓ 本月生效'
+                                      : canUseFromBag
+                                        ? `用库存 (剩${owned})`
+                                        : !item.purchasable
+                                          ? '库存为0'
+                                          : proj.purchasedBuffThisTurn
+                                            ? '本月现购上限已满'
+                                            : `现买 -${item.price}万`}
                                   </span>
-                                ) : item.purchasable ? (
-                                  <span className="inline-flex items-center rounded bg-rose-100 px-1.5 py-0.5 text-rose-800">
-                                    <Plus className="h-2.5 w-2.5" />
-                                    {item.price}万
-                                  </span>
-                                ) : item.id === 'PRODUCTIZATION_KIT' ? (
-                                  <span className="text-zinc-400">3单自研掉落</span>
-                                ) : (
-                                  <span className="text-zinc-400">酒桌获取</span>
-                                )}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -901,10 +1081,13 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => dispatch({ type: 'FINISH_PROJECTS_PHASE' })}
-          className="comic-btn flex items-center gap-2 rounded-lg bg-amber-300 px-6 py-3 text-base font-black text-zinc-950 hover:bg-amber-400"
+          onClick={() => {
+            audioEngine.playSfx('click');
+            dispatch({ type: 'FINISH_PROJECTS_PHASE' });
+          }}
+          className="victorian-primary-btn px-7 py-3 text-sm sm:text-base"
         >
-          确认项目排期，进入【阶段 4：突发风控】
+          锁定资源配置，进入【阶段 4：突发事件】
           <ArrowRight className="h-5 w-5" />
         </button>
       </div>

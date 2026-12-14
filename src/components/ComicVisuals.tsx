@@ -8,17 +8,23 @@ interface ComicStampProps {
   className?: string;
 }
 
-const STAMP_TONE_CLASSES: Record<NonNullable<ComicStampProps['tone']>, string> = {
-  red: 'border-red-800 text-red-800 bg-red-50/90',
-  green: 'border-emerald-800 text-emerald-800 bg-emerald-50/90',
-  amber: 'border-amber-800 text-amber-900 bg-amber-50/90',
-  blue: 'border-blue-800 text-blue-800 bg-blue-50/90',
-  violet: 'border-violet-800 text-violet-800 bg-violet-50/90',
+const STAMP_TONE_CLASSES: Record<
+  NonNullable<ComicStampProps['tone']>,
+  string
+> = {
+  red: 'border-[#9B2C2C] text-[#9B2C2C] bg-[#FDF2EE]/95',
+  green: 'border-[#2E6B5E] text-[#2E6B5E] bg-[#EEF6F2]/95',
+  amber: 'border-[#B45309] text-[#92400E] bg-[#FEF6E4]/95',
+  blue: 'border-[#3A637B] text-[#3A637B] bg-[#EEF4F7]/95',
+  violet: 'border-[#6E4F7D] text-[#6E4F7D] bg-[#F5F0F8]/95',
 };
 
-const STAMP_SIZE_CLASSES: Record<NonNullable<ComicStampProps['size']>, string> = {
-  sm: 'text-[10px] px-1.5 py-0.5',
-  md: 'text-xs px-2.5 py-0.5',
+const STAMP_SIZE_CLASSES: Record<
+  NonNullable<ComicStampProps['size']>,
+  string
+> = {
+  sm: 'text-[10px] px-2 py-0.5',
+  md: 'text-xs px-3 py-0.5',
   lg: 'text-base px-4 py-1',
 };
 
@@ -42,75 +48,90 @@ export function ComicStamp({
 
 export function ScrollDivider({ label }: { label?: string }) {
   return (
-    <div className="scroll-divider my-2">
+    <div className="scroll-divider my-2.5">
       {label ? (
-        <span className="font-octo-serif text-[11px] font-bold tracking-[0.22em] text-amber-900/75">
-          ◆ {label} ◆
+        <span className="font-storybook text-[11px] font-bold tracking-[0.2em] text-[#7D572A]">
+          ❖ {label} ❖
         </span>
       ) : (
-        <span className="h-1.5 w-1.5 rotate-45 bg-amber-700/60" />
+        <span className="h-1.5 w-1.5 rotate-45 bg-[#C59449]" />
       )}
     </div>
   );
 }
 
-const ROLE_PORTRAIT_MAP: Record<StaffRole, string> = {
-  BD: '/images/portraits/bd.jpg',
-  DEV: '/images/portraits/dev.jpg',
-  SI_ENG: '/images/portraits/si_eng.jpg',
-  SEC: '/images/portraits/sec.jpg',
-  PMO: '/images/portraits/pmo.jpg',
-  FIN: '/images/portraits/fin.jpg',
-  FDE: '/images/portraits/fde.jpg',
+const ROLE_PORTRAIT_FALLBACK: Record<StaffRole, string> = {
+  BD: '/images/portraits/char_02.jpg',
+  DEV: '/images/portraits/char_04.jpg',
+  SI_ENG: '/images/portraits/char_05.jpg',
+  SEC: '/images/portraits/char_15.jpg',
+  PMO: '/images/portraits/char_01.jpg',
+  FIN: '/images/portraits/char_03.jpg',
+  FDE: '/images/portraits/char_18.jpg',
 };
 
+/** 12 类事件 NPC 头像映射到 36 个高清手绘角色池 */
 const NPC_PORTRAIT_MAP: Record<NpcAvatarType, string> = {
-  leader: '/images/portraits/boss.jpg',
-  partner: '/images/portraits/bd.jpg',
-  auditor: '/images/portraits/pmo.jpg',
-  client: '/images/portraits/boss.jpg',
-  engineer: '/images/portraits/dev.jpg',
-  vendor: '/images/portraits/si_eng.jpg',
-  hr: '/images/portraits/fin.jpg',
-  sec: '/images/portraits/sec.jpg',
+  leader: '/images/portraits/char_25.jpg',
+  partner: '/images/portraits/char_26.jpg',
+  auditor: '/images/portraits/char_19.jpg',
+  client: '/images/portraits/char_27.jpg',
+  engineer: '/images/portraits/char_11.jpg',
+  vendor: '/images/portraits/char_29.jpg',
+  hr: '/images/portraits/char_30.jpg',
+  sec: '/images/portraits/char_22.jpg',
+  icac: '/images/portraits/char_19.jpg',
+  labour: '/images/portraits/char_20.jpg',
+  itib: '/images/portraits/char_21.jpg',
+  ird: '/images/portraits/char_23.jpg',
 };
 
-/** 八方旅人 2 手绘水彩风员工头像 */
+export function getStaffPortraitSrc(role: StaffRole, avatarIndex?: number): string {
+  if (avatarIndex && avatarIndex >= 1 && avatarIndex <= 36) {
+    return `/images/portraits/char_${String(avatarIndex).padStart(2, '0')}.jpg`;
+  }
+  return ROLE_PORTRAIT_FALLBACK[role];
+}
+
+/** 维多利亚古铜金画框 · 36 角色手绘水彩员工头像 */
 export function StaffComicAvatar({
   role,
-  size = 46,
+  avatarIndex,
+  size = 48,
 }: {
   role: StaffRole;
+  avatarIndex?: number;
   size?: number;
 }) {
   const isFde = role === 'FDE';
+  const src = getStaffPortraitSrc(role, avatarIndex);
   return (
     <div
       style={{ width: size, height: size }}
-      className={`relative shrink-0 overflow-hidden rounded-lg bg-[#161c2a] ${
+      className={`relative shrink-0 overflow-hidden rounded-xl bg-[#2A1E15] ${
         isFde ? 'octo-portrait-fde' : 'octo-portrait-frame'
       }`}
     >
       <img
-        src={ROLE_PORTRAIT_MAP[role]}
+        src={src}
         alt={role}
-        className="h-full w-full object-cover"
+        className="h-full w-full object-cover object-top"
         loading="lazy"
       />
       {isFde && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-amber-200/70"
+          className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-amber-200/80"
         />
       )}
     </div>
   );
 }
 
-/** 八方旅人 2 手绘水彩风事件 NPC 头像 */
+/** 维多利亚古铜金画框 · 事件 NPC 头像 */
 export function NpcComicAvatar({
   type,
-  size = 84,
+  size = 76,
 }: {
   type: NpcAvatarType;
   size?: number;
@@ -118,17 +139,17 @@ export function NpcComicAvatar({
   return (
     <div
       style={{ width: size, height: size }}
-      className="octo-portrait-frame relative shrink-0 overflow-hidden rounded-lg bg-[#161c2a]"
+      className="octo-portrait-frame relative shrink-0 overflow-hidden rounded-xl bg-[#2A1E15]"
     >
       <img
         src={NPC_PORTRAIT_MAP[type]}
         alt={type}
-        className="h-full w-full object-cover"
+        className="h-full w-full object-cover object-top"
         loading="lazy"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-amber-200/10"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#322318]/25 via-transparent to-amber-200/10"
       />
     </div>
   );

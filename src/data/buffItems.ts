@@ -1,6 +1,7 @@
 import type {
   BuffItemConfig,
   BuffItemId,
+  CompanyScaleTier,
   EventCategory,
   ProjectCategory,
   ProjectDeliveryMode,
@@ -9,53 +10,56 @@ import type {
   StaffTier,
 } from '../types/game';
 
+/** 消耗类道具同类库存上限 */
+export const MAX_BUFF_STACK = 3;
+
 export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   AI_BOOST: {
     id: 'AI_BOOST',
     name: 'AI 平台提质增效',
-    price: 9,
+    price: 18, // 价格翻倍，效果减半
     purchasable: true,
     badge: 'AI 提效',
-    description: '接入大模型代码与方案辅助流水线，小幅提升本月推进速度。',
-    effectSummary: '本月项目进度 +18%',
+    description: '接入大模型代码与方案辅助流水线，稳步提升本月项目推进速度。',
+    effectSummary: '本月项目进度 +9%',
     warningText: '⚠️ 20% 概率因数据脱敏不规范埋下合规隐患',
   },
   OVERTIME_ORDER: {
     id: 'OVERTIME_ORDER',
     name: '加班命令',
-    price: 5,
+    price: 10, // 价格翻倍，效果减半，士气 -3
     purchasable: true,
-    badge: '爆肝冲刺',
-    description: '“各位同学，周末公司包宵夜和打车，咱们再冲刺一把！”',
-    effectSummary: '本月项目进度 +12%',
-    warningText: '⚠️ 全员团队士气 -10',
+    badge: '冲刺加班',
+    description: '“各位同学，这周末公司包宵夜和打车，咱们再冲刺一小步！”',
+    effectSummary: '本月项目进度 +6%',
+    warningText: '⚠️ 全员团队士气 -3',
   },
   SECRETARY_ADVICE: {
     id: 'SECRETARY_ADVICE',
     name: '书记的规劝',
-    price: 2,
+    price: 4, // 价格翻倍，效果减半
     purchasable: true,
     badge: '合规护盾',
-    description: '提前开展一轮合规自查与台账补齐，降低交付暴雷冲击。',
-    effectSummary: '项目合规护盾 +8，交付审计暴雷惩罚减半',
+    description: '提前开展合规自查与台账补齐，缓释交付暴雷冲击。',
+    effectSummary: '项目合规护盾 +4，交付审计暴雷惩罚减半',
   },
   VENDOR_COUPON: {
     id: 'VENDOR_COUPON',
     name: '供应商友情折扣券',
     price: 0,
     purchasable: false,
-    badge: '酒桌战利品',
-    description: '老板在酒桌上和生态伙伴称兄道弟换来的有限折扣。',
-    effectSummary: '抵消该项目 12% 垫资/成本返还（上限 15万），伙伴梦游惩罚减半',
+    badge: '接待战利品',
+    description: '老板在商务接待中与生态伙伴打成一片换来的协议折让。',
+    effectSummary: '抵消该项目 10% 垫资/成本返还（上限 20万），伙伴梦游惩罚减半',
   },
   TEMP_TEAM_PERMIT: {
     id: 'TEMP_TEAM_PERMIT',
     name: '组建团队的许可',
-    price: 7,
+    price: 15, // 调整至 15 万，效率折半
     purchasable: true,
     badge: '临时借调',
-    description: '走绿色通道临时借调 1 位集团支援人员填补本月空缺岗位。',
-    effectSummary: '本回合临时补齐 1 个缺失岗位（可过硬门槛，效率按 70 折算）',
+    description: '打通集团绿色通道临时借调 1 位支援人员填补本月空缺岗位。',
+    effectSummary: '本回合临时补齐 1 个缺失岗位（可过硬门槛，效率按 50 折算）',
   },
   PRODUCTIZATION_KIT: {
     id: 'PRODUCTIZATION_KIT',
@@ -63,8 +67,8 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
     price: 0,
     purchasable: false,
     badge: '自研沉淀',
-    description: '每交付 3 个自研项目自动沉淀 1–2 次，复用通用架构与组件库加速后续自研交付。',
-    effectSummary: '仅限自研项目：本月进度直接 +22%（无任何副作用）',
+    description: '每交付 3 个自研项目自动沉淀 1–2 次，复用通用架构组件稳步提速。',
+    effectSummary: '仅限自研项目：本月进度 +11%（无任何负面副作用）',
   },
 };
 
@@ -89,14 +93,15 @@ export const PROJECT_DELIVERY_META: Record<
   OUTSOURCED_MGMT: {
     label: '外包管理项目',
     shortLabel: '外包管理',
-    badgeClass: 'bg-[#2a2118] text-amber-300 border-amber-700/70',
-    summary: '常规外包管理免 DEV（净利 20%），含 DEV 深度联调外包单净利高达 30%–50%；首月可调人、次月锁死不可减员',
+    badgeClass: 'bg-[#3b291a] text-amber-200 border-[#6e4d2c]',
+    summary:
+      '免方案研发单净利 20%，含方案研发深度联调外包单净利 30%–50%；首月可调人、次月锁死只增不减',
   },
   IN_HOUSE: {
     label: '自研项目',
-    shortLabel: '自研交付 · 高毛利',
-    badgeClass: 'bg-emerald-700 text-white border-zinc-900',
-    summary: '自有团队核心交付（按岗位配备研发与实施），验收获得全额项目毛利与更高口碑',
+    shortLabel: '自研交付 · 全额毛利',
+    badgeClass: 'bg-[#4f6d5a] text-amber-50 border-[#2b3f32]',
+    summary: '自有团队核心交付，验收获得全额项目毛利，每满 3 单沉淀产品化资产包',
   },
 };
 
@@ -111,25 +116,25 @@ export const PROJECT_SCALE_META: Record<
 > = {
   SMALL: {
     label: '小单',
-    badgeClass: 'bg-zinc-200 text-zinc-900',
+    badgeClass: 'bg-[#e6dac2] text-[#3a2a1a]',
     unlockReputation: 0,
     overdueFineNote: '逾期扣考核与口碑',
   },
   MEDIUM: {
     label: '中单',
-    badgeClass: 'bg-sky-200 text-sky-950',
+    badgeClass: 'bg-[#d4e1e8] text-[#243949]',
     unlockReputation: 25,
     overdueFineNote: '逾期扣考核与口碑',
   },
   LARGE: {
     label: '大单',
-    badgeClass: 'bg-amber-300 text-zinc-950',
+    badgeClass: 'bg-[#f2cc7e] text-[#3a250a]',
     unlockReputation: 50,
     overdueFineNote: '⚠️ 大单逾期即罚合同额 12%/月',
   },
   MEGA: {
     label: '超级大单',
-    badgeClass: 'bg-rose-500 text-white',
+    badgeClass: 'bg-[#8f2d2d] text-[#fdf4e3]',
     unlockReputation: 65,
     overdueFineNote: '🔥 超大单逾期即罚合同额 15%/月',
   },
@@ -139,10 +144,11 @@ export const STAFF_TIER_META: Record<
   StaffTier,
   { label: string; badgeClass: string }
 > = {
-  JUNIOR: { label: '水货/新手', badgeClass: 'bg-zinc-200 text-zinc-700' },
-  STANDARD: { label: '普通熟手', badgeClass: 'bg-sky-100 text-sky-900' },
-  ELITE: { label: '核心骨干', badgeClass: 'bg-violet-200 text-violet-950' },
-  ACE: { label: '顶尖王牌', badgeClass: 'bg-amber-300 text-zinc-950' },
+  TRAINEE: { label: '管培生', badgeClass: 'bg-[#d7e5d2] text-[#274426]' },
+  JUNIOR: { label: '新人/摸鱼', badgeClass: 'bg-[#e7dfd1] text-[#55473a]' },
+  STANDARD: { label: '正式员工', badgeClass: 'bg-[#d7e2ec] text-[#253b4e]' },
+  ELITE: { label: '核心骨干', badgeClass: 'bg-[#e2d6e8] text-[#452b52]' },
+  ACE: { label: '顶尖王牌', badgeClass: 'bg-[#f5cf78] text-[#3b2408]' },
 };
 
 export const PROJECT_CATEGORY_META: Record<
@@ -161,55 +167,56 @@ export const PROJECT_CATEGORY_META: Record<
   INTEGRATION: {
     label: '集成服务类',
     shortLabel: '集成服务',
-    headerBg: 'bg-blue-600 text-white',
-    lightBg: 'bg-blue-50',
-    badgeBg: 'bg-blue-100 text-blue-900 border-blue-900',
-    textColor: 'text-blue-700',
-    borderAccent: 'border-blue-600',
+    headerBg: 'bg-[#3e5c76] text-[#faf3e0]',
+    lightBg: 'bg-[#f4f6f8]',
+    badgeBg: 'bg-[#dde6ee] text-[#24394c] border-[#3e5c76]',
+    textColor: 'text-[#2c465d]',
+    borderAccent: 'border-[#3e5c76]',
     featureHint: '高额长周期 · 多工种协同 · 易伙伴梦游',
   },
   ELV: {
-    label: '工程弱电类',
-    shortLabel: '工程弱电',
-    headerBg: 'bg-orange-500 text-white',
-    lightBg: 'bg-orange-50',
-    badgeBg: 'bg-orange-100 text-orange-900 border-orange-900',
-    textColor: 'text-orange-700',
-    borderAccent: 'border-orange-500',
-    featureHint: '重前期垫资 · 需弱电工程师 · 尾款拖欠风险',
+    label: '弱电装修类',
+    shortLabel: '弱电工程',
+    headerBg: 'bg-[#b35c2c] text-[#faf3e0]',
+    lightBg: 'bg-[#fbf4ee]',
+    badgeBg: 'bg-[#f4e0d0] text-[#5e2d12] border-[#b35c2c]',
+    textColor: 'text-[#87411b]',
+    borderAccent: 'border-[#b35c2c]',
+    featureHint: '重前期垫资 · 需弱电工程 · 尾款拖欠风险',
   },
   CYBERSECURITY: {
     label: '网络安全类',
     shortLabel: '网络安全',
-    headerBg: 'bg-violet-600 text-white',
-    lightBg: 'bg-violet-50',
-    badgeBg: 'bg-violet-100 text-violet-900 border-violet-900',
-    textColor: 'text-violet-700',
-    borderAccent: 'border-violet-600',
-    featureHint: '高毛利 · 硬门槛需 SEC/FDE · 极高合规红线',
+    headerBg: 'bg-[#63456b] text-[#faf3e0]',
+    lightBg: 'bg-[#f7f2f8]',
+    badgeBg: 'bg-[#e8dce9] text-[#3c2442] border-[#63456b]',
+    textColor: 'text-[#523559]',
+    borderAccent: 'border-[#63456b]',
+    featureHint: '高毛利 · 硬门槛需网络安全/FDE · 极高合规红线',
   },
   SOFTWARE: {
-    label: '软件开发类',
-    shortLabel: '软件开发',
-    headerBg: 'bg-cyan-600 text-white',
-    lightBg: 'bg-cyan-50',
-    badgeBg: 'bg-cyan-100 text-cyan-900 border-cyan-900',
-    textColor: 'text-cyan-800',
-    borderAccent: 'border-cyan-600',
-    featureHint: '轻垫资 · 自研需 DEV · 易甲方需求蔓延',
+    label: '系统开发类',
+    shortLabel: '系统开发',
+    headerBg: 'bg-[#3e6b6b] text-[#faf3e0]',
+    lightBg: 'bg-[#f2f7f7]',
+    badgeBg: 'bg-[#d8e9e9] text-[#1f4242] border-[#3e6b6b]',
+    textColor: 'text-[#2b5252]',
+    borderAccent: 'border-[#3e6b6b]',
+    featureHint: '轻垫资 · 自研需方案研发 · 易甲方需求蔓延',
   },
   OUTSOURCING: {
-    label: '人员外包类',
-    shortLabel: '人员外包',
-    headerBg: 'bg-amber-500 text-zinc-950',
-    lightBg: 'bg-amber-50',
-    badgeBg: 'bg-amber-100 text-amber-950 border-amber-900',
-    textColor: 'text-amber-800',
-    borderAccent: 'border-amber-500',
-    featureHint: '零垫资按月回款 · 锁死驻场人员 · 持续拉低士气',
+    label: '人力外包类',
+    shortLabel: '人力外包',
+    headerBg: 'bg-[#a67c2e] text-[#faf3e0]',
+    lightBg: 'bg-[#faf5e8]',
+    badgeBg: 'bg-[#f2e5c2] text-[#4f380d] border-[#a67c2e]',
+    textColor: 'text-[#735317]',
+    borderAccent: 'border-[#a67c2e]',
+    featureHint: '零垫资按月回款 · 次月锁死人手 · 不可使用道具',
   },
 };
 
+/** 除 FDE 外全部统一使用中文职业名称 */
 export const STAFF_ROLE_META: Record<
   StaffRole,
   {
@@ -220,85 +227,118 @@ export const STAFF_ROLE_META: Record<
     coreDuty: string;
   }
 > = {
-  BD: {
-    label: '商务拓展',
-    shortLabel: 'BD',
-    badgeClass: 'bg-rose-200 text-rose-950',
-    cardBg: 'bg-rose-50',
-    coreDuty: '拿单、商务与外包管理槽位、催回款',
-  },
-  DEV: {
-    label: '软件研发',
-    shortLabel: 'DEV',
-    badgeClass: 'bg-cyan-200 text-cyan-950',
-    cardBg: 'bg-cyan-50',
-    coreDuty: '自研软件与集成开发交付（外包管理单无需）',
-  },
-  SI_ENG: {
-    label: '弱电/集成工程师',
-    shortLabel: 'SI_ENG',
-    badgeClass: 'bg-orange-200 text-orange-950',
-    cardBg: 'bg-orange-50',
-    coreDuty: '工程弱电、现场集成联调',
+  PMO: {
+    label: '项目管理',
+    shortLabel: '项目管理',
+    badgeClass: 'bg-[#d7e5d9] text-[#224229]',
+    cardBg: 'bg-[#f4f8f4]',
+    coreDuty: '外包统筹；空闲自动清理 1 条隐患并加考核分',
   },
   SEC: {
-    label: '网安专家',
-    shortLabel: 'SEC',
-    badgeClass: 'bg-violet-200 text-violet-950',
-    cardBg: 'bg-violet-50',
-    coreDuty: '网安硬门槛、空闲自动降隐患',
+    label: '网络安全',
+    shortLabel: '网络安全',
+    badgeClass: 'bg-[#e4d7ea] text-[#3e224a]',
+    cardBg: 'bg-[#f7f3f9]',
+    coreDuty: '网安硬门槛；空闲巡检自动加合规值并排雷',
   },
-  PMO: {
-    label: '合规中台',
-    shortLabel: 'PMO',
-    badgeClass: 'bg-emerald-200 text-emerald-950',
-    cardBg: 'bg-emerald-50',
-    coreDuty: '空闲每回合清理1条隐患、加考核分、统筹外包管理',
+  SI_ENG: {
+    label: '弱电工程',
+    shortLabel: '弱电工程',
+    badgeClass: 'bg-[#f3dfd0] text-[#5e2d11]',
+    cardBg: 'bg-[#faf4ef]',
+    coreDuty: '弱电装修硬门槛、现场集成联调主力',
+  },
+  DEV: {
+    label: '方案研发',
+    shortLabel: '方案研发',
+    badgeClass: 'bg-[#d4e8e8] text-[#1c4242]',
+    cardBg: 'bg-[#f2f8f8]',
+    coreDuty: '自研系统开发、含研发高利外包单核心交付',
   },
   FIN: {
-    label: '财务采购',
-    shortLabel: 'FIN',
-    badgeClass: 'bg-teal-200 text-teal-950',
-    cardBg: 'bg-teal-50',
-    coreDuty: '降低外包分包成本、提升大单竞标现金流评分、空闲提升审计合规值',
+    label: '财务招采',
+    shortLabel: '财务招采',
+    badgeClass: 'bg-[#d4e7df] text-[#194233]',
+    cardBg: 'bg-[#f2f8f5]',
+    coreDuty: '压降外包成本、提升投标现金流评分、空闲加合规',
+  },
+  BD: {
+    label: '客户关系',
+    shortLabel: '客户关系',
+    badgeClass: 'bg-[#f2d8d8] text-[#5c2020]',
+    cardBg: 'bg-[#faf3f3]',
+    coreDuty: '商务对接、拿单催款、外包管理槽位',
   },
   FDE: {
-    label: '前置全栈工程师 (SSR)',
+    label: 'FDE',
     shortLabel: 'FDE',
-    badgeClass: 'bg-amber-300 text-zinc-950',
+    badgeClass: 'bg-[#f3cc70] text-[#3a2206]',
     cardBg: 'fde-gold-card',
-    coreDuty: '全能商务+技术交付槽位，交付效率 +30%，免疫扯皮',
+    coreDuty: '全能王牌，效率 +30% 且觉醒专属被动；满 6 个月会要求加薪',
   },
 };
 
+export const ALL_STAFF_ROLES: StaffRole[] = [
+  'PMO',
+  'DEV',
+  'SI_ENG',
+  'SEC',
+  'FIN',
+  'BD',
+  'FDE',
+];
+
+/** 三档公司规模：员工上限 10 / 15 / 20，同时在建项目上限 5 / 7 / 9，每月可翻项目牌 3 / 4 / 5 */
 export const COMPANY_SCALE_TIERS: Record<
-  1 | 2 | 3,
+  CompanyScaleTier,
   {
-    tier: 1 | 2 | 3;
+    tier: CompanyScaleTier;
     label: string;
     maxHeadcount: number;
+    maxActiveProjects: number;
+    projectFlipQuota: number;
+    eventMoneyMultiplier: number;
     requirementText: string;
+    upgradeSketch: string;
   }
 > = {
   1: {
     tier: 1,
     label: '一档 · 精锐工作室',
-    maxHeadcount: 12,
-    requirementText: '初始编制上限 12 人',
+    maxHeadcount: 10,
+    maxActiveProjects: 5,
+    projectFlipQuota: 3,
+    eventMoneyMultiplier: 1.0,
+    requirementText: '初始编制 10 人 · 同时在建 5 项目 · 每月抽翻 3 标书',
+    upgradeSketch: '/images/actions/expansion_tier2.jpg',
   },
   2: {
     tier: 2,
     label: '二档 · 区域科技公司',
-    maxHeadcount: 18,
-    requirementText: '累计交付 ≥ 4 个项目，且（账面现金 ≥ 260万 或 累计营收 ≥ 400万）',
+    maxHeadcount: 15,
+    maxActiveProjects: 7,
+    projectFlipQuota: 4,
+    eventMoneyMultiplier: 1.4,
+    requirementText:
+      '累计交付 ≥ 4 个项目，且（账面现金 ≥ 260万 或 累计营收 ≥ 400万）→ 15人 / 7项目 / 翻4牌',
+    upgradeSketch: '/images/actions/expansion_tier2.jpg',
   },
   3: {
     tier: 3,
     label: '三档 · 集团规模支柱',
-    maxHeadcount: 25,
-    requirementText: '累计交付 ≥ 9 个项目，且（账面现金 ≥ 420万 或 累计营收 ≥ 950万）· 上限 25 人',
+    maxHeadcount: 20,
+    maxActiveProjects: 9,
+    projectFlipQuota: 5,
+    eventMoneyMultiplier: 1.8,
+    requirementText:
+      '累计交付 ≥ 9 个项目，且（账面现金 ≥ 420万 或 累计营收 ≥ 950万）→ 20人 / 9项目 / 翻5牌',
+    upgradeSketch: '/images/actions/expansion_tier3.jpg',
   },
 };
+
+export function getCompanyScaleConfig(tier: CompanyScaleTier) {
+  return COMPANY_SCALE_TIERS[tier];
+}
 
 export const EVENT_CATEGORY_META: Record<
   EventCategory,
@@ -306,22 +346,30 @@ export const EVENT_CATEGORY_META: Record<
 > = {
   LEADER_PIVOT: {
     label: '领导策略转向',
-    stampClass: 'border-rose-700 text-rose-700 bg-rose-50',
+    stampClass: 'border-[#8f2424] text-[#8f2424] bg-[#fbf0ee]',
   },
   PARTNER_SLEEPWALK: {
     label: '合作伙伴梦游',
-    stampClass: 'border-orange-700 text-orange-700 bg-orange-50',
+    stampClass: 'border-[#9e4f1e] text-[#9e4f1e] bg-[#fbf3ea]',
   },
   AUDIT_STORM: {
     label: '审计合规风暴',
-    stampClass: 'border-violet-700 text-violet-700 bg-violet-50',
+    stampClass: 'border-[#634270] text-[#634270] bg-[#f6f0f8]',
   },
   CLIENT_CHAOS: {
     label: '甲方抽象需求',
-    stampClass: 'border-cyan-800 text-cyan-800 bg-cyan-50',
+    stampClass: 'border-[#2f5d6b] text-[#2f5d6b] bg-[#eef5f7]',
   },
   TEAM_CRISIS: {
-    label: '团队内部危机',
-    stampClass: 'border-amber-800 text-amber-800 bg-amber-50',
+    label: '团队内部动向',
+    stampClass: 'border-[#8a5d1c] text-[#8a5d1c] bg-[#fbf5e6]',
+  },
+  HK_SPECIAL: {
+    label: '香江政商风云',
+    stampClass: 'border-[#2f5241] text-[#2f5241] bg-[#eef6f1]',
+  },
+  POSITIVE_OPPORTUNITY: {
+    label: '经营喜讯机遇',
+    stampClass: 'border-[#2d6a4f] text-[#2d6a4f] bg-[#edf8f2]',
   },
 };

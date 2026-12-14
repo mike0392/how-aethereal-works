@@ -1,4 +1,13 @@
-import { Compass, Play, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Compass,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import type { AudioPrefs } from '../engine/audioEngine';
 import type { GameState } from '../types/game';
 
 interface TitleScreenProps {
@@ -6,6 +15,10 @@ interface TitleScreenProps {
   hasProgress: boolean;
   onContinue: () => void;
   onStartNew: () => void;
+  onOpenGuide: () => void;
+  audioPrefs: AudioPrefs;
+  onToggleBgm: () => void;
+  onToggleSfx: () => void;
 }
 
 const EMBERS = [
@@ -19,9 +32,6 @@ const EMBERS = [
   { left: '84%', bottom: '26%', size: 4, delay: '2.7s', duration: '8.0s' },
 ];
 
-/**
- * 7 位主角在 16:9 主视觉图中的精确坐标，用于若隐若现的职业英文简称浮现动画
- */
 const HERO_ROLE_TAGS: {
   code: string;
   left: string;
@@ -30,16 +40,16 @@ const HERO_ROLE_TAGS: {
   duration: string;
   accent?: string;
 }[] = [
-  { code: 'SI_ENG', left: '13.2%', top: '63.2%', delay: '0.0s', duration: '6.4s' },
+  { code: '弱电工程', left: '13.2%', top: '63.2%', delay: '0.0s', duration: '6.4s' },
   {
-    code: 'SEC',
+    code: '网络安全',
     left: '24.8%',
     top: '63.8%',
     delay: '1.1s',
     duration: '6.8s',
     accent: 'text-rose-200',
   },
-  { code: 'DEV', left: '36.2%', top: '62.8%', delay: '2.2s', duration: '6.2s' },
+  { code: '方案研发', left: '36.2%', top: '62.8%', delay: '2.2s', duration: '6.2s' },
   {
     code: 'FDE',
     left: '49.8%',
@@ -48,9 +58,9 @@ const HERO_ROLE_TAGS: {
     duration: '7.0s',
     accent: 'text-amber-200',
   },
-  { code: 'PMO', left: '62.6%', top: '62.8%', delay: '1.7s', duration: '6.5s' },
-  { code: 'FIN', left: '76.2%', top: '63.2%', delay: '2.8s', duration: '6.6s' },
-  { code: 'BD', left: '88.5%', top: '63.5%', delay: '3.6s', duration: '6.3s' },
+  { code: '项目管理', left: '62.6%', top: '62.8%', delay: '1.7s', duration: '6.5s' },
+  { code: '财务招采', left: '76.2%', top: '63.2%', delay: '2.8s', duration: '6.6s' },
+  { code: '客户关系', left: '88.5%', top: '63.5%', delay: '3.6s', duration: '6.3s' },
 ];
 
 export function TitleScreen({
@@ -58,6 +68,10 @@ export function TitleScreen({
   hasProgress,
   onContinue,
   onStartNew,
+  onOpenGuide,
+  audioPrefs,
+  onToggleBgm,
+  onToggleSfx,
 }: TitleScreenProps) {
   const displayTurn = Math.min(savedState.turn, savedState.maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
@@ -73,8 +87,8 @@ export function TitleScreen({
   };
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#0a0f1c] text-amber-50 select-none">
-      {/* Pixel-Locked 16:9 Stage (Artwork + SEC Red Eye Gleam + Ethereal Role Abbreviations) */}
+    <div className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#160f0b] text-amber-50 select-none">
+      {/* Pixel-Locked 16:9 Stage */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="title-stage-16x9 animate-stage-breathe">
           <img
@@ -89,9 +103,7 @@ export function TitleScreen({
             style={{ left: '27.0%', top: '42.6%' }}
             aria-hidden="true"
           >
-            {/* Sharp Crimson Eye Glint + Cross Flare */}
             <div className="sec-eye-glint relative">
-              {/* Outer crimson aura */}
               <div
                 className="h-5 w-5 rounded-full"
                 style={{
@@ -101,7 +113,6 @@ export function TitleScreen({
                     '0 0 14px 4px rgba(255, 24, 58, 0.85), 0 0 26px 8px rgba(200, 12, 42, 0.45)',
                 }}
               />
-              {/* Horizontal anime glint beam */}
               <div
                 className="absolute top-1/2 left-1/2 h-[2px] w-10 -translate-x-1/2 -translate-y-1/2 rounded-full"
                 style={{
@@ -109,7 +120,6 @@ export function TitleScreen({
                     'linear-gradient(90deg, transparent 0%, rgba(255,48,78,0.9) 35%, #fff5f5 50%, rgba(255,48,78,0.9) 65%, transparent 100%)',
                 }}
               />
-              {/* Vertical slender flare */}
               <div
                 className="absolute top-1/2 left-1/2 h-5 w-[1.5px] -translate-x-1/2 -translate-y-1/2 rounded-full"
                 style={{
@@ -119,7 +129,6 @@ export function TitleScreen({
               />
             </div>
 
-            {/* Slender rising wisp of crimson light (一缕红光) */}
             <svg
               viewBox="0 0 40 60"
               className="sec-red-wisp absolute -top-11 -left-3 h-14 w-9 overflow-visible"
@@ -153,7 +162,7 @@ export function TitleScreen({
             </svg>
           </div>
 
-          {/* 7 Ethereal Breathing Profession Abbreviations Underneath Each Hero */}
+          {/* 7 Ethereal Breathing Profession Tags */}
           {HERO_ROLE_TAGS.map((tag) => (
             <div
               key={tag.code}
@@ -168,13 +177,13 @@ export function TitleScreen({
               <div className="flex items-center gap-1.5">
                 <span className="h-[1px] w-3 bg-gradient-to-r from-transparent to-amber-300/75" />
                 <span
-                  className={`font-octo-latin text-[11px] font-extrabold tracking-[0.26em] sm:text-xs ${
+                  className={`font-storybook text-[11px] font-extrabold tracking-[0.2em] sm:text-xs ${
                     tag.accent ?? 'text-amber-100/95'
                   }`}
                   style={{
                     textShadow:
                       '0 2px 10px rgba(0,0,0,0.98), 0 0 12px rgba(245,186,86,0.55)',
-                    paddingLeft: '0.26em',
+                    paddingLeft: '0.2em',
                   }}
                 >
                   {tag.code}
@@ -186,23 +195,22 @@ export function TitleScreen({
           ))}
         </div>
 
-        {/* Dramatic Chiaroscuro Twilight & Amber Vignette */}
+        {/* Chiaroscuro Twilight & Warm Sepia Vignette */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse at 50% 42%, rgba(245, 179, 86, 0.06) 0%, rgba(9, 14, 28, 0.34) 55%, rgba(6, 10, 20, 0.88) 100%)',
+              'radial-gradient(ellipse at 50% 42%, rgba(245, 179, 86, 0.08) 0%, rgba(24, 16, 10, 0.36) 55%, rgba(16, 10, 6, 0.9) 100%)',
           }}
         />
         <div
-          className="absolute inset-x-0 bottom-0 h-[48%]"
+          className="absolute inset-x-0 bottom-0 h-[50%]"
           style={{
             background:
-              'linear-gradient(180deg, rgba(7, 11, 22, 0) 0%, rgba(7, 11, 22, 0.62) 44%, rgba(6, 9, 18, 0.96) 100%)',
+              'linear-gradient(180deg, rgba(16, 10, 6, 0) 0%, rgba(18, 11, 7, 0.68) 44%, rgba(14, 9, 6, 0.97) 100%)',
           }}
         />
 
-        {/* Floating Lantern Embers */}
         {EMBERS.map((e, i) => (
           <span
             key={i}
@@ -219,19 +227,43 @@ export function TitleScreen({
         ))}
       </div>
 
-      {/* Top Bar: Left Subtle Crest + Right Natural Dark-Gold Aethereal Company Logo */}
+      {/* Top Bar: Left Chronicle + Audio Toggles & Right Gold Aethereal Logo */}
       <div className="relative z-10 flex items-start justify-between px-5 pt-4 sm:px-9 sm:pt-6">
-        <div className="mt-1.5 flex items-center gap-2 text-[11px] font-bold tracking-[0.24em] text-amber-200/75 uppercase">
-          <Compass className="h-4 w-4 text-amber-300/90" />
-          <span className="hidden sm:inline">24 MONTHS · 2 FISCAL YEARS CHRONICLE</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 rounded-full border border-[#C59449]/60 bg-[#23170F]/80 px-3.5 py-1.5 text-[11px] font-bold tracking-[0.2em] text-amber-200/90 uppercase backdrop-blur-xs">
+            <Compass className="h-3.5 w-3.5 text-amber-300" />
+            <span className="hidden sm:inline">24 MONTHS CHRONICLE · V2.0</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleBgm}
+            className="flex items-center gap-1.5 rounded-full border border-[#C59449]/65 bg-[#23170F]/85 px-3 py-1.5 text-[11px] font-bold text-amber-100 transition hover:border-amber-300 hover:bg-[#3A271A]"
+            title="开关背景音乐 BGM"
+          >
+            {audioPrefs.bgmEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 text-amber-300" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 text-rose-300" />
+            )}
+            <span>BGM {audioPrefs.bgmEnabled ? '开' : '关'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSfx}
+            className="flex items-center gap-1.5 rounded-full border border-[#C59449]/65 bg-[#23170F]/85 px-3 py-1.5 text-[11px] font-bold text-amber-100 transition hover:border-amber-300 hover:bg-[#3A271A]"
+            title="开关交互音效 SFX"
+          >
+            <span>音效 {audioPrefs.sfxEnabled ? '开' : '关'}</span>
+          </button>
         </div>
 
-        {/* Company Logo — Black-Gold Feathered Integration in Upper-Right */}
         <div
           className="relative flex items-center justify-center rounded-xl px-4 py-2"
           style={{
             background:
-              'radial-gradient(ellipse at center, rgba(7, 11, 20, 0.78) 0%, rgba(7, 11, 20, 0.42) 60%, rgba(7, 11, 20, 0) 100%)',
+              'radial-gradient(ellipse at center, rgba(16, 10, 6, 0.78) 0%, rgba(16, 10, 6, 0.4) 60%, rgba(16, 10, 6, 0) 100%)',
           }}
         >
           <img
@@ -246,13 +278,13 @@ export function TitleScreen({
         </div>
       </div>
 
-      {/* Lower-Center Monumental Octopath II Title Lockup & Menu */}
-      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-5 pb-7 pt-36 text-center sm:pt-52">
+      {/* Lower-Center Monumental Title Lockup & Menu */}
+      <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-5 pb-7 pt-32 text-center sm:pt-48">
         <div className="relative flex flex-col items-center">
           <svg
             aria-hidden="true"
             viewBox="0 0 120 120"
-            className="pointer-events-none absolute -top-9 h-40 w-40 opacity-22 sm:h-48 sm:w-48"
+            className="pointer-events-none absolute -top-9 h-40 w-40 opacity-24 sm:h-48 sm:w-48"
           >
             <polygon
               points="60,4 72,48 116,60 72,72 60,116 48,72 4,60 48,48"
@@ -271,16 +303,14 @@ export function TitleScreen({
             />
           </svg>
 
-          {/* Subtitle */}
           <div className="mb-1.5 flex items-center gap-3 text-xs font-bold tracking-[0.34em] text-amber-200/90 uppercase sm:text-sm">
             <span className="h-[1px] w-8 bg-gradient-to-r from-transparent to-amber-300/80 sm:w-14" />
-            <span>职场经营卡牌史诗</span>
+            <span>维多利亚手账 · 职场经营卡牌史诗</span>
             <span className="h-[1px] w-8 bg-gradient-to-l from-transparent to-amber-300/80 sm:w-14" />
           </div>
 
-          {/* Primary Monumental Chinese Title */}
           <h1
-            className="font-octo-serif text-5xl font-black tracking-[0.26em] text-transparent sm:text-7xl"
+            className="font-storybook text-5xl font-black tracking-[0.26em] text-transparent sm:text-7xl"
             style={{
               backgroundImage:
                 'linear-gradient(180deg, #ffffff 0%, #fef3c7 48%, #d9a04a 100%)',
@@ -293,7 +323,6 @@ export function TitleScreen({
             何以美好
           </h1>
 
-          {/* Octopath-style Gold Hairlines + Embossed English Title */}
           <div className="mt-2.5 flex w-full max-w-xl flex-col items-center">
             <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" />
             <div
@@ -309,23 +338,23 @@ export function TitleScreen({
             <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-amber-200/90 to-transparent" />
           </div>
 
-          <p className="mt-2.5 max-w-xl text-xs font-medium tracking-wider text-amber-100/80 sm:text-sm">
-            顶住内审风暴与甲方梦游 · 统筹职场七大英杰 · 带领科技子公司跨越两年荣光
+          <p className="mt-2.5 max-w-xl text-xs font-medium tracking-wider text-amber-100/85 sm:text-sm">
+            深耕港陆商政风云 · 统筹七大职场英杰 · 带领科技子公司跨越 24 个月冲刺敲钟
           </p>
         </div>
 
-        {/* AAA Start Menu Actions */}
-        <div className="mt-6 flex w-full max-w-md flex-col gap-3 sm:flex-row sm:justify-center">
+        {/* Start Menu Actions: 继续游戏 / 开启新局 / 游戏说明 */}
+        <div className="mt-6 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:flex-row">
           {hasProgress ? (
             <>
               <button
                 type="button"
                 onClick={onContinue}
-                className="octo-menu-btn group flex flex-1 cursor-pointer flex-col items-center justify-center rounded-md px-6 py-3.5 text-amber-100"
+                className="octo-menu-btn group flex flex-1 flex-col items-center justify-center rounded-full px-6 py-3 text-amber-100"
               >
-                <span className="font-octo-serif flex items-center gap-2 text-base font-black tracking-[0.18em] text-amber-200 group-hover:text-white">
+                <span className="font-storybook flex items-center gap-2 text-base font-black tracking-[0.16em] text-amber-200 group-hover:text-white">
                   <Play className="h-4 w-4 fill-amber-300 text-amber-300" />
-                  继续征程
+                  继续游戏
                 </span>
                 <span className="mt-0.5 text-[11px] font-bold text-amber-200/75">
                   FY{fiscalYear} · 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
@@ -336,10 +365,10 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={handleNewGameClick}
-                className="octo-menu-btn group flex cursor-pointer items-center justify-center gap-2 rounded-md px-5 py-3.5 text-amber-100/90"
+                className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-6 py-3 text-amber-100/95"
               >
                 <RotateCcw className="h-4 w-4 text-amber-300" />
-                <span className="font-octo-serif text-sm font-black tracking-[0.16em] group-hover:text-white">
+                <span className="font-storybook text-sm font-black tracking-[0.14em] group-hover:text-white">
                   开启新局
                 </span>
               </button>
@@ -348,24 +377,31 @@ export function TitleScreen({
             <button
               type="button"
               onClick={onStartNew}
-              className="octo-menu-btn group flex w-full max-w-xs cursor-pointer items-center justify-center gap-2.5 rounded-md px-8 py-4 text-amber-100"
+              className="victorian-primary-btn flex-1 px-8 py-3.5 text-base tracking-[0.2em]"
             >
-              <Sparkles className="h-5 w-5 text-amber-300 transition-transform group-hover:scale-110" />
-              <span className="font-octo-serif text-lg font-black tracking-[0.22em] text-amber-100 group-hover:text-white">
-                踏上征程
-              </span>
+              <Sparkles className="h-5 w-5" />
+              踏上征程 · 开始新局
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-6 py-3 text-amber-100/95"
+          >
+            <BookOpen className="h-4 w-4 text-amber-300" />
+            <span className="font-storybook text-sm font-black tracking-[0.14em] group-hover:text-white">
+              游戏说明
+            </span>
+          </button>
         </div>
       </div>
 
-      {/* Bottom Atmospheric Chronicle Strip */}
-      <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 border-t border-amber-200/15 bg-[#070b15]/80 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-amber-100/60">
-        <span>SI_ENG · SEC · DEV · FDE · PMO · FIN · BD</span>
-        <span className="hidden sm:inline">◆</span>
-        <span>自研 / 外包管理双轨竞标</span>
-        <span className="hidden sm:inline">◆</span>
-        <span>月度损益报表 · 审计清算 · 岁末年终奖</span>
+      {/* Bottom Chronicle Strip */}
+      <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-amber-200/15 bg-[#120b07]/85 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-amber-100/65">
+        <span>项目管理 · 客户关系 · 财务招采 · 方案研发 · 弱电工程 · 网络安全 · FDE</span>
+        <span className="hidden sm:inline">❖</span>
+        <span>50 突发事件 · 38 系列项目 · 9 种手绘结局 · 6 首动态配乐</span>
       </footer>
     </div>
   );

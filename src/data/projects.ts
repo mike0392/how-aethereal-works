@@ -10,14 +10,11 @@ import type {
 } from '../types/game';
 
 /**
- * 项目模板库（随规模递进人员数量与种类，部分大单/超大单要求固定职业搭配；交付口碑奖励小幅上调）：
- * - SMALL (口碑>=0): 1~2 人，口碑 +3~4
- * - MEDIUM (口碑>=25): 2~3 人，口碑 +4~6
- * - LARGE (口碑>=50): 3~4 人（个别大单带固定职业搭配），口碑 +6~8
- * - MEGA (口碑>=65): 4~5 人（强制固定多职业搭配），口碑 +8~10
+ * 38 个项目完整牌库（原 18 个 + 新增 20 个，覆盖科技创新、航天、网络安全、基础建设、弱电装修、系统开发）
+ * 包含 5 条多阶段系列链（prerequisiteTemplateId：完成上一期后才解锁二期/衍生大单！）
  */
 export const PROJECT_TEMPLATES: ProjectTemplate[] = [
-  // ==================== SMALL 小单（1-2 人，口碑 >= 0） ====================
+  // ==================== SMALL 小单（口碑 >= 0） ====================
   {
     templateId: 'sm_sw_miniapp',
     name: '市民智能报修与工单小程序',
@@ -82,7 +79,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'INTEGRATION',
     scaleTier: 'SMALL',
     clientName: '下属制造子公司',
-    description: '打通考勤、报销与金蝶凭证同步，接口文档残缺但体量可控。',
+    description: '打通考勤、报销与凭证同步，接口文档残缺但体量可控。',
     minBudget: 50,
     maxBudget: 85,
     upfrontRatio: 0.12,
@@ -101,7 +98,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'CYBERSECURITY',
     scaleTier: 'SMALL',
     clientName: '城投数字化办',
-    description: '高危端口排查+基线核验，需要网安专家兜底。',
+    description: '高危端口排查+基线核验，需要网络安全专员兜底。',
     minBudget: 48,
     maxBudget: 78,
     upfrontRatio: 0.06,
@@ -121,7 +118,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'OUTSOURCING',
     scaleTier: 'SMALL',
     clientName: '区行政审批局',
-    description: '零垫资按月结算，金额不大但能稳住现金流，会持续消耗士气。',
+    description: '零垫资按月结算，稳住现金流，次月锁死人手且不可使用道具。',
     minBudget: 45,
     maxBudget: 72,
     upfrontRatio: 0,
@@ -135,8 +132,128 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     internalChance: 0.3,
     minReputation: 0,
   },
+  // --- 新增小单（6个，含系列一期） ---
+  {
+    templateId: 'sm_aero_ground_s1',
+    name: '商业微小卫星地面站数据接入一期',
+    category: 'INTEGRATION',
+    scaleTier: 'SMALL',
+    clientName: '星海 commercial 航天实验室',
+    description: '对接低轨微小卫星下传遥测帧，做好本期将解锁二期星座云控大单！',
+    minBudget: 56,
+    maxBudget: 90,
+    upfrontRatio: 0.1,
+    minDuration: 2,
+    maxDuration: 3,
+    requiredRoles: ['DEV', 'SI_ENG'],
+    complianceRequirement: 72,
+    kpiReward: 6,
+    reputationReward: 4,
+    internalChance: 0.1,
+    minReputation: 0,
+    seriesTag: '低轨航天系列 · I期',
+  },
+  {
+    templateId: 'sm_ai_vision_s1',
+    name: '具身智能视觉质检原型验证一期',
+    category: 'SOFTWARE',
+    scaleTier: 'SMALL',
+    clientName: '湾区精密智造中心',
+    description: '在一条试点产线部署视觉缺陷识别模型，完成后可解锁工业大模型二期！',
+    minBudget: 52,
+    maxBudget: 86,
+    upfrontRatio: 0.08,
+    minDuration: 2,
+    maxDuration: 3,
+    requiredRoles: ['DEV', 'BD'],
+    complianceRequirement: 66,
+    kpiReward: 6,
+    reputationReward: 4,
+    internalChance: 0.15,
+    minReputation: 0,
+    seriesTag: 'AI智造系列 · I期',
+  },
+  {
+    templateId: 'sm_elv_meeting_fitout',
+    name: '写字楼无纸化智慧会议室弱电装修',
+    category: 'ELV',
+    scaleTier: 'SMALL',
+    clientName: '中环置地物业',
+    description: '布线、LED 小间距屏与中控音响一体化弱电装修，短平快回款稳。',
+    minBudget: 48,
+    maxBudget: 84,
+    upfrontRatio: 0.22,
+    minDuration: 2,
+    maxDuration: 3,
+    requiredRoles: ['SI_ENG', 'FIN'],
+    hardGateRoles: ['SI_ENG'],
+    complianceRequirement: 62,
+    kpiReward: 5,
+    reputationReward: 3,
+    internalChance: 0.2,
+    minReputation: 0,
+  },
+  {
+    templateId: 'sm_sec_phishing_drill',
+    name: '跨国商行全员反钓鱼攻防演练',
+    category: 'CYBERSECURITY',
+    scaleTier: 'SMALL',
+    clientName: '汇联商业银行',
+    description: '模拟逼真邮件钓鱼并出具培训报告，顺手帮行长抓出三位爱点陌生链接的高管。',
+    minBudget: 44,
+    maxBudget: 76,
+    upfrontRatio: 0.05,
+    minDuration: 2,
+    maxDuration: 2,
+    requiredRoles: ['SEC', 'BD'],
+    hardGateRoles: ['SEC'],
+    complianceRequirement: 78,
+    kpiReward: 5,
+    reputationReward: 4,
+    internalChance: 0.1,
+    minReputation: 0,
+  },
+  {
+    templateId: 'sm_infra_water_iot',
+    name: '老旧管网智慧水务声波漏损监测',
+    category: 'ELV',
+    scaleTier: 'SMALL',
+    clientName: '水务基础设施运营署',
+    description: '在 80 处主干阀井安装 NB-IoT 漏水传感器并汇聚告警大屏。',
+    minBudget: 54,
+    maxBudget: 88,
+    upfrontRatio: 0.2,
+    minDuration: 2,
+    maxDuration: 3,
+    requiredRoles: ['SI_ENG', 'DEV'],
+    hardGateRoles: ['SI_ENG'],
+    complianceRequirement: 66,
+    kpiReward: 6,
+    reputationReward: 3,
+    internalChance: 0.25,
+    minReputation: 0,
+  },
+  {
+    templateId: 'sm_sw_hr_payroll',
+    name: '港陆跨境考勤与强积金算薪系统',
+    category: 'SOFTWARE',
+    scaleTier: 'SMALL',
+    clientName: '大湾区商贸控股',
+    description: '打通两地假期、税表与 MPF 自动核算，财务和 HR 每天都在群里催细节。',
+    minBudget: 46,
+    maxBudget: 80,
+    upfrontRatio: 0.06,
+    minDuration: 2,
+    maxDuration: 3,
+    requiredRoles: ['DEV', 'FIN'],
+    complianceRequirement: 70,
+    kpiReward: 6,
+    reputationReward: 3,
+    internalChance: 0.2,
+    minReputation: 0,
+  },
 
-  // ==================== MEDIUM 中单（2-3 人，口碑 >= 25 解锁） ====================
+  // ==================== MEDIUM 中单（口碑 >= 25） ====================
   {
     templateId: 'md_sw_ai_contract',
     name: 'AI 合同智能审查工作台',
@@ -162,7 +279,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'ELV',
     scaleTier: 'MEDIUM',
     clientName: '万象星城置业',
-    description: '替换 600 路老旧球机并上架边缘分析盒子，需设备招采与弱电协同。',
+    description: '替换 600 路老旧球机并上架边缘分析盒子，需招采与弱电协同。',
     minBudget: 135,
     maxBudget: 225,
     upfrontRatio: 0.28,
@@ -221,7 +338,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'OUTSOURCING',
     scaleTier: 'MEDIUM',
     clientName: '某股份制银行研发中心',
-    description: '零垫资按月高额结算，需配置研发与商务对接人。',
+    description: '零垫资按月高额结算，需配置研发与客户关系对接人。',
     minBudget: 130,
     maxBudget: 195,
     upfrontRatio: 0,
@@ -235,15 +352,135 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     internalChance: 0.1,
     minReputation: 25,
   },
+  // --- 新增中单（6个，含系列一期） ---
+  {
+    templateId: 'md_fin_clearing_s1',
+    name: '跨境多币种清算合规网关一期',
+    category: 'SOFTWARE',
+    scaleTier: 'MEDIUM',
+    clientName: '太平金融清算中心',
+    description: '打通港币/人民币实时对账与反洗钱风控，完成后解锁亚太风控中枢二期！',
+    minBudget: 145,
+    maxBudget: 220,
+    upfrontRatio: 0.1,
+    minDuration: 3,
+    maxDuration: 5,
+    requiredRoles: ['DEV', 'SEC', 'FIN'],
+    hardGateRoles: ['DEV'],
+    complianceRequirement: 84,
+    kpiReward: 9,
+    reputationReward: 6,
+    internalChance: 0.15,
+    minReputation: 25,
+    seriesTag: '跨境金融系列 · I期',
+  },
+  {
+    templateId: 'md_port_customs_s1',
+    name: '智慧口岸旅客通关感知一期',
+    category: 'INTEGRATION',
+    scaleTier: 'MEDIUM',
+    clientName: '深港陆路口岸建管办',
+    description: '客流热力预警与智能闸机联调，交付成功可承接国际航空枢纽二期超大单！',
+    minBudget: 150,
+    maxBudget: 235,
+    upfrontRatio: 0.16,
+    minDuration: 4,
+    maxDuration: 5,
+    requiredRoles: ['SI_ENG', 'DEV', 'PMO'],
+    complianceRequirement: 78,
+    kpiReward: 10,
+    reputationReward: 6,
+    internalChance: 0.2,
+    minReputation: 25,
+    seriesTag: '智慧枢纽系列 · I期',
+  },
+  {
+    templateId: 'md_infra_bridge_twin',
+    name: '跨海大桥结构健康数字孪生平台',
+    category: 'INTEGRATION',
+    scaleTier: 'MEDIUM',
+    clientName: '粤港交通基建集团',
+    description: '接入 3000 个桥塔应力与风速传感器，台风天实时预警桥梁形变。',
+    minBudget: 155,
+    maxBudget: 240,
+    upfrontRatio: 0.15,
+    minDuration: 4,
+    maxDuration: 5,
+    requiredRoles: ['SI_ENG', 'DEV', 'PMO'],
+    complianceRequirement: 76,
+    kpiReward: 9,
+    reputationReward: 6,
+    internalChance: 0.2,
+    minReputation: 25,
+  },
+  {
+    templateId: 'md_elv_hotel_smart',
+    name: '五星级海景酒店全楼智能化弱电装修',
+    category: 'ELV',
+    scaleTier: 'MEDIUM',
+    clientName: '维港丽景酒店集团',
+    description: '客房客控、光纤全覆盖与宴会厅声光电总包，验收标准极其挑剔。',
+    minBudget: 140,
+    maxBudget: 230,
+    upfrontRatio: 0.25,
+    minDuration: 3,
+    maxDuration: 5,
+    requiredRoles: ['SI_ENG', 'FIN', 'BD'],
+    hardGateRoles: ['SI_ENG'],
+    complianceRequirement: 70,
+    kpiReward: 7,
+    reputationReward: 5,
+    internalChance: 0.1,
+    minReputation: 25,
+  },
+  {
+    templateId: 'md_sec_soc_cloud',
+    name: '跨国药企全球 SOC 安全运营中心搭建',
+    category: 'CYBERSECURITY',
+    scaleTier: 'MEDIUM',
+    clientName: '康泰生物科技',
+    description: '7×24 日志态势感知与自动化编排响应，守住新药研发核心配方数据。',
+    minBudget: 138,
+    maxBudget: 215,
+    upfrontRatio: 0.08,
+    minDuration: 3,
+    maxDuration: 4,
+    requiredRoles: ['SEC', 'DEV', 'PMO'],
+    hardGateRoles: ['SEC'],
+    complianceRequirement: 86,
+    kpiReward: 9,
+    reputationReward: 6,
+    internalChance: 0.1,
+    minReputation: 25,
+  },
+  {
+    templateId: 'md_sw_low_alt_drone',
+    name: '低空经济无人机航路调度管理平台',
+    category: 'SOFTWARE',
+    scaleTier: 'MEDIUM',
+    clientName: '都市低空物流示范区',
+    description: '三维电子围栏与物流无人机空域防撞调度，科创展厅必看明星项目。',
+    minBudget: 135,
+    maxBudget: 215,
+    upfrontRatio: 0.1,
+    minDuration: 3,
+    maxDuration: 5,
+    requiredRoles: ['DEV', 'SI_ENG', 'BD'],
+    complianceRequirement: 76,
+    kpiReward: 9,
+    reputationReward: 6,
+    internalChance: 0.15,
+    minReputation: 25,
+  },
 
-  // ==================== LARGE 大单（3-4 人，个别需固定职业搭配，口碑 >= 50） ====================
+  // ==================== LARGE 大单（3-4 人，个别固定职业搭配，口碑 >= 50） ====================
   {
     templateId: 'lg_int_ioc',
     name: '智慧园区 IOC 一体化平台',
     category: 'INTEGRATION',
     scaleTier: 'LARGE',
     clientName: '高新产业集团',
-    description: '打通 14 个子系统大屏联动，要求弱电与软件研发深度联调，逾期按月重罚！',
+    description: '打通 14 个子系统大屏联动，要求弱电与方案研发深度联调，逾期按月重罚！',
     minBudget: 290,
     maxBudget: 440,
     upfrontRatio: 0.16,
@@ -264,7 +501,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'ELV',
     scaleTier: 'LARGE',
     clientName: '省第一人民医院',
-    description: '零停机割接 UPS、精密空调与全院安防，设备采买繁重，逾期违约条款极严。',
+    description: '零停机割接 UPS、精密空调与全院安防，完成后可解锁智慧医院二期超大单！',
     minBudget: 280,
     maxBudget: 410,
     upfrontRatio: 0.28,
@@ -277,6 +514,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     reputationReward: 6,
     internalChance: 0.15,
     minReputation: 50,
+    seriesTag: '智慧医疗系列 · I期',
   },
   {
     templateId: 'lg_sec_llm_honeypot',
@@ -284,7 +522,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'CYBERSECURITY',
     scaleTier: 'LARGE',
     clientName: '省政务云安全中心',
-    description: '高毛利重磅安全大单，必须由网安专家与研发核心联合坐镇。',
+    description: '高毛利重磅安全大单，必须由网络安全与方案研发核心联合坐镇。',
     minBudget: 300,
     maxBudget: 460,
     upfrontRatio: 0.1,
@@ -305,7 +543,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'SOFTWARE',
     scaleTier: 'LARGE',
     clientName: '华东物流控股集团',
-    description: '替换十年祖传业财 ERP，强制要求研发与财务采购专家搭档落地。',
+    description: '替换十年祖传业财 ERP，强制要求方案研发与财务招采专家搭档落地。',
     minBudget: 280,
     maxBudget: 420,
     upfrontRatio: 0.1,
@@ -318,6 +556,118 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 10,
     reputationReward: 7,
     internalChance: 0.2,
+    minReputation: 50,
+  },
+  // --- 新增系列二期大单 + 独立大单（5个） ---
+  {
+    templateId: 'lg_aero_constellation_s2',
+    name: '低轨星座多星遥测云控平台二期',
+    category: 'SOFTWARE',
+    scaleTier: 'LARGE',
+    clientName: '星海商业航天集团',
+    description: '【一期衍生大单】支撑 64 颗在轨低轨卫星自动编排与星间链路告警，完工后解锁航天总包三期！',
+    minBudget: 330,
+    maxBudget: 480,
+    upfrontRatio: 0.12,
+    minDuration: 5,
+    maxDuration: 6,
+    requiredRoles: ['DEV', 'SEC', 'PMO', 'SI_ENG'],
+    hardGateRoles: ['DEV', 'SEC'],
+    fixedComboRequired: true,
+    complianceRequirement: 86,
+    kpiReward: 13,
+    reputationReward: 8,
+    internalChance: 0.1,
+    minReputation: 45,
+    prerequisiteTemplateId: 'sm_aero_ground_s1',
+    seriesTag: '低轨航天系列 · II期',
+  },
+  {
+    templateId: 'lg_ai_factory_s2',
+    name: '工业大模型多产线智造平台二期',
+    category: 'SOFTWARE',
+    scaleTier: 'LARGE',
+    clientName: '湾区精密智造集团',
+    description: '【一期衍生大单】将视觉质检扩展至 12 座灯塔工厂并接入排产大模型！',
+    minBudget: 310,
+    maxBudget: 450,
+    upfrontRatio: 0.12,
+    minDuration: 5,
+    maxDuration: 6,
+    requiredRoles: ['DEV', 'SI_ENG', 'BD', 'PMO'],
+    hardGateRoles: ['DEV', 'SI_ENG'],
+    fixedComboRequired: true,
+    complianceRequirement: 78,
+    kpiReward: 12,
+    reputationReward: 8,
+    internalChance: 0.15,
+    minReputation: 45,
+    prerequisiteTemplateId: 'sm_ai_vision_s1',
+    seriesTag: 'AI智造系列 · II期',
+  },
+  {
+    templateId: 'lg_fin_risk_hub_s2',
+    name: '亚太区数字资产实时风控中枢二期',
+    category: 'CYBERSECURITY',
+    scaleTier: 'LARGE',
+    clientName: '太平金融清算总部',
+    description: '【一期衍生大单】毫秒级跨境反欺诈与隐私计算引擎，要求网安+研发+财务铁三角！',
+    minBudget: 340,
+    maxBudget: 490,
+    upfrontRatio: 0.1,
+    minDuration: 5,
+    maxDuration: 6,
+    requiredRoles: ['SEC', 'DEV', 'FIN', 'PMO'],
+    hardGateRoles: ['SEC', 'DEV'],
+    fixedComboRequired: true,
+    complianceRequirement: 90,
+    kpiReward: 13,
+    reputationReward: 8,
+    internalChance: 0.1,
+    minReputation: 48,
+    prerequisiteTemplateId: 'md_fin_clearing_s1',
+    seriesTag: '跨境金融系列 · II期',
+  },
+  {
+    templateId: 'lg_infra_green_dc',
+    name: '液冷超算智算中心机电与弱电总包',
+    category: 'ELV',
+    scaleTier: 'LARGE',
+    clientName: '华南绿电智算控股',
+    description: '高密度液冷机柜、万兆光网与动环智能巡检机器人整体建设。',
+    minBudget: 310,
+    maxBudget: 460,
+    upfrontRatio: 0.24,
+    minDuration: 5,
+    maxDuration: 7,
+    requiredRoles: ['SI_ENG', 'FIN', 'PMO', 'BD'],
+    hardGateRoles: ['SI_ENG', 'FIN'],
+    fixedComboRequired: true,
+    complianceRequirement: 80,
+    kpiReward: 11,
+    reputationReward: 7,
+    internalChance: 0.15,
+    minReputation: 50,
+  },
+  {
+    templateId: 'lg_sec_quantum_vpn',
+    name: '后量子密码金融专线加密升级工程',
+    category: 'CYBERSECURITY',
+    scaleTier: 'LARGE',
+    clientName: '港粤金融数据走廊',
+    description: '抗量子计算密钥分发与边界加密网关部署，技术含金量行业顶尖。',
+    minBudget: 320,
+    maxBudget: 470,
+    upfrontRatio: 0.1,
+    minDuration: 5,
+    maxDuration: 6,
+    requiredRoles: ['SEC', 'DEV', 'SI_ENG'],
+    hardGateRoles: ['SEC', 'DEV'],
+    fixedComboRequired: true,
+    complianceRequirement: 90,
+    kpiReward: 12,
+    reputationReward: 8,
+    internalChance: 0.15,
     minReputation: 50,
   },
 
@@ -349,7 +699,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'CYBERSECURITY',
     scaleTier: 'MEGA',
     clientName: '国家能源区域调度中心',
-    description: '行业天花板级安全大单，强制要求网安 + 集成 + 研发铁三角组合！',
+    description: '行业天花板级安全大单，强制要求网络安全 + 弱电工程 + 方案研发铁三角组合！',
     minBudget: 520,
     maxBudget: 740,
     upfrontRatio: 0.12,
@@ -370,7 +720,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'ELV',
     scaleTier: 'MEGA',
     clientName: '未来科学城管委会',
-    description: '超大规模硬件采购与工程铺设，必须由弱电专家 + 财务采购搭档护航！',
+    description: '超大规模硬件采购与工程铺设，必须由弱电工程 + 财务招采搭档护航！',
     minBudget: 560,
     maxBudget: 800,
     upfrontRatio: 0.24,
@@ -385,14 +735,84 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     internalChance: 0.1,
     minReputation: 65,
   },
+  // --- 新增系列三期 / 二期超级大单（3个） ---
+  {
+    templateId: 'mg_aero_mission_s3',
+    name: '商业航天深空测控中心总包工程三期',
+    category: 'INTEGRATION',
+    scaleTier: 'MEGA',
+    clientName: '星海商业航天集团',
+    description: '【航天系列终极巨单】全栈地面天线阵联调 + 飞控云平台 + 航天级安全加固，行业传世之作！',
+    minBudget: 620,
+    maxBudget: 880,
+    upfrontRatio: 0.16,
+    minDuration: 7,
+    maxDuration: 9,
+    requiredRoles: ['DEV', 'SEC', 'SI_ENG', 'PMO', 'FIN'],
+    hardGateRoles: ['DEV', 'SEC', 'SI_ENG'],
+    fixedComboRequired: true,
+    complianceRequirement: 90,
+    kpiReward: 18,
+    reputationReward: 10,
+    internalChance: 0.1,
+    minReputation: 60,
+    prerequisiteTemplateId: 'lg_aero_constellation_s2',
+    seriesTag: '低轨航天系列 · III期终章',
+  },
+  {
+    templateId: 'mg_airport_hub_s2',
+    name: '国际航空枢纽全栈弱电与联调二期',
+    category: 'ELV',
+    scaleTier: 'MEGA',
+    clientName: '湾区国际机场管理局',
+    description: '【智慧枢纽衍生巨单】T3 航站楼行李追踪、生物识别登机与全栈弱电总集成！',
+    minBudget: 580,
+    maxBudget: 840,
+    upfrontRatio: 0.22,
+    minDuration: 7,
+    maxDuration: 9,
+    requiredRoles: ['SI_ENG', 'DEV', 'PMO', 'FIN', 'BD'],
+    hardGateRoles: ['SI_ENG', 'PMO', 'FIN'],
+    fixedComboRequired: true,
+    complianceRequirement: 86,
+    kpiReward: 17,
+    reputationReward: 10,
+    internalChance: 0.1,
+    minReputation: 60,
+    prerequisiteTemplateId: 'md_port_customs_s1',
+    seriesTag: '智慧枢纽系列 · II期巨单',
+  },
+  {
+    templateId: 'mg_hospital_ai_s2',
+    name: '智慧医院全院 AI 诊疗协同底座二期',
+    category: 'SOFTWARE',
+    scaleTier: 'MEGA',
+    clientName: '省第一人民医院',
+    description: '【医疗系列衍生巨单】打通全院影像大模型、电子病历隐私防线与手术室物联网！',
+    minBudget: 550,
+    maxBudget: 790,
+    upfrontRatio: 0.14,
+    minDuration: 6,
+    maxDuration: 8,
+    requiredRoles: ['DEV', 'SEC', 'PMO', 'BD'],
+    hardGateRoles: ['DEV', 'SEC', 'PMO'],
+    fixedComboRequired: true,
+    complianceRequirement: 90,
+    kpiReward: 17,
+    reputationReward: 10,
+    internalChance: 0.15,
+    minReputation: 60,
+    prerequisiteTemplateId: 'lg_elv_hospital_room',
+    seriesTag: '智慧医疗系列 · II期巨单',
+  },
 ];
 
 const COMPETITOR_NAMES = [
   '某上市大厂生态集成部',
   '头部央企数科铁军',
-  '华东低价卷王总包商',
+  '亚太低价卷王总包商',
   '知名安全独角兽渠道队',
-  '老牌软件巨头区域分公司',
+  '老牌跨国咨询科技部',
 ];
 
 let projUidCounter = 500;
@@ -419,8 +839,8 @@ export function getUnlockedMaxScaleTier(reputation: number): ProjectScaleTier {
 }
 
 /**
- * 计算含竞争者项目的综合中标率（保底 50%，上限 100%）：
- * 合规、员工人数、现金流及在职财务采购（FIN）资信包装小幅度提升最终中标率
+ * 计算含竞争者项目的综合中标率（保底从 50% 降为 30%，上限 100%）：
+ * 合规、员工人数、现金流及财务招采（FIN）资信包装小幅度提升最终中标率
  */
 export function calculateEffectiveBidWinRate(
   opp: Pick<ProjectOpportunity, 'hasCompetitor' | 'baseBidWinRate'>,
@@ -444,7 +864,7 @@ export function calculateEffectiveBidWinRate(
       finalRate: 100,
     };
   }
-  const base = Math.max(50, Math.min(100, opp.baseBidWinRate));
+  const base = Math.max(30, Math.min(100, opp.baseBidWinRate));
   const complianceBonus = Math.max(
     0,
     Math.min(10, Math.round((metrics.compliance - 60) * 0.25)),
@@ -454,51 +874,72 @@ export function calculateEffectiveBidWinRate(
     Math.min(8, Math.round((staff.length - 4) * 1.5)),
   );
   const cashBonus = metrics.cash >= 260 ? 6 : metrics.cash >= 130 ? 3 : 0;
-  // 财务采购角色（FIN）提升投标现金流与资信评分加成
   const finCount = staff.filter((s) => s.role === 'FIN').length;
   const finBonus = finCount >= 2 ? 6 : finCount === 1 ? 4 : 0;
 
   const finalRate = Math.max(
-    50,
+    30,
     Math.min(100, base + complianceBonus + staffBonus + cashBonus + finBonus),
   );
   return { base, complianceBonus, staffBonus, cashBonus, finBonus, finalRate };
 }
 
+/**
+ * 10 张暗牌盲选发牌器：
+ * - 每次发 10 张不重复（或尽量不重复）的暗牌，玩家按公司规模翻开 3/4/5 张后决定是否投标；
+ * - 只有完成 prerequisiteTemplateId 的系列上一期，二期/衍生项目才会进入牌池；
+ * - 高口碑高规模下仍保留一定比例小单（避免后期清一色超大单）。
+ */
 export function drawProjectOpportunities(
   reputation: number,
   activeTemplateIds: string[],
+  completedTemplateIds: string[],
   turn: number,
 ): ProjectOpportunity[] {
   const activeSet = new Set(activeTemplateIds);
+  const completedSet = new Set(completedTemplateIds);
 
-  const unlockedTemplates = PROJECT_TEMPLATES.filter((t) => {
-    if (activeSet.has(t.templateId)) return false;
+  const isEligible = (t: ProjectTemplate) => {
+    if (t.prerequisiteTemplateId && !completedSet.has(t.prerequisiteTemplateId)) {
+      return false;
+    }
     return reputation >= t.minReputation;
-  });
+  };
 
-  const fallbackTemplates = PROJECT_TEMPLATES.filter(
-    (t) => reputation >= t.minReputation,
+  const unlockedNotActive = PROJECT_TEMPLATES.filter(
+    (t) => isEligible(t) && !activeSet.has(t.templateId),
   );
-  const pool =
-    unlockedTemplates.length >= 3 ? [...unlockedTemplates] : [...fallbackTemplates];
+  const allEligible = PROJECT_TEMPLATES.filter(isEligible);
+  const smallPool = allEligible.filter((t) => t.scaleTier === 'SMALL');
 
   const picked: ProjectTemplate[] = [];
-  const usedCategories = new Set<string>();
+  const deckSize = 10;
 
-  for (let i = 0; i < 3; i += 1) {
-    const candidates = pool.filter((p) => !picked.includes(p));
-    const distinctCategoryPool = candidates.filter((p) => !usedCategories.has(p.category));
-    const source = distinctCategoryPool.length > 0 ? distinctCategoryPool : candidates;
+  // 若已解锁系列二期/三期项目，优先以高概率混入 1-2 张进 10 张暗牌池
+  const unlockedSequels = unlockedNotActive.filter((t) => Boolean(t.prerequisiteTemplateId));
+  for (const seq of unlockedSequels.slice(0, 2)) {
+    if (Math.random() < 0.8) picked.push(seq);
+  }
+
+  // 即使口碑高、公司规模大，仍保证 10 张暗牌中混入 2 张小单，保留抽到小单的概率
+  if (smallPool.length > 0) {
+    const shuffledSmall = [...smallPool].sort(() => Math.random() - 0.5);
+    for (const sm of shuffledSmall.slice(0, 2)) {
+      if (!picked.includes(sm)) picked.push(sm);
+    }
+  }
+
+  while (picked.length < deckSize) {
+    const unused = unlockedNotActive.filter((t) => !picked.includes(t));
+    const source = unused.length > 0 ? unused : allEligible;
     if (source.length === 0) break;
 
     const weights = source.map((t) => {
-      let w = 1.0;
-      if (t.scaleTier === 'MEGA') w = 1.75;
-      else if (t.scaleTier === 'LARGE') w = 1.5;
-      else if (t.scaleTier === 'MEDIUM') w = 1.3;
-      else if (reputation >= 50 && t.scaleTier === 'SMALL') w = 0.55;
-      return w;
+      if (t.prerequisiteTemplateId) return 2.0;
+      if (t.scaleTier === 'MEGA') return 1.5;
+      if (t.scaleTier === 'LARGE') return 1.45;
+      if (t.scaleTier === 'MEDIUM') return 1.35;
+      return reputation >= 50 ? 0.75 : 1.2;
     });
     const totalW = weights.reduce((a, b) => a + b, 0);
     let cursor = Math.random() * totalW;
@@ -511,11 +952,13 @@ export function drawProjectOpportunities(
       }
     }
     picked.push(chosen);
-    usedCategories.add(chosen.category);
   }
 
+  // 打乱 10 张暗牌顺序，增加盲翻桌游悬念
+  const shuffledDeck = picked.sort(() => Math.random() - 0.5);
   const outProb = getOutsourcedMgmtProbability(turn);
-  return picked.map((tpl) => {
+
+  return shuffledDeck.map((tpl) => {
     const mode: ProjectDeliveryMode =
       Math.random() < outProb ? 'OUTSOURCED_MGMT' : 'IN_HOUSE';
     return instantiateOpportunity(tpl, reputation, mode);
@@ -533,7 +976,6 @@ function instantiateOpportunity(
   const rawBudget = randInt(tpl.minBudget, tpl.maxBudget) * repMultiplier;
   const totalBudget = Math.round(isInternal ? rawBudget * 0.78 : rawBudget);
 
-  // 外包管理项目：部分单据（~42%）需要 DEV 介入且利润涨至 30%-50%；其余免 DEV 利润 20%
   let requiredRoles: StaffRole[] = [...tpl.requiredRoles];
   let hardGateRoles: StaffRole[] = [...(tpl.hardGateRoles ?? [])];
   let profitMarginRate = 1.0;
@@ -574,7 +1016,6 @@ function instantiateOpportunity(
   const finalTotalBudget =
     tpl.category === 'OUTSOURCING' ? monthlyPayout * durationMonths : totalBudget;
 
-  // 交付口碑增加值略微上调（常规单保底 >= 3，外包管理单不减半）
   const reputationReward = isInternal
     ? Math.max(2, Math.round(tpl.reputationReward * 0.65))
     : Math.max(3, tpl.reputationReward);
@@ -585,8 +1026,9 @@ function instantiateOpportunity(
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
 
+  // 有竞争的投标保底中标率从 50% 降为 30%（基础 30%~88%）
   const hasCompetitor = !isInternal && isLargeOrder && reputation >= 60;
-  const baseBidWinRate = hasCompetitor ? randInt(50, 92) : 100;
+  const baseBidWinRate = hasCompetitor ? randInt(30, 88) : 100;
   const competitorName = hasCompetitor
     ? COMPETITOR_NAMES[Math.floor(Math.random() * COMPETITOR_NAMES.length)]
     : undefined;
@@ -603,6 +1045,7 @@ function instantiateOpportunity(
     clientName: isInternal ? `${tpl.clientName}（内部指令）` : tpl.clientName,
     description: tpl.description,
     isInternal,
+    seriesTag: tpl.seriesTag,
     totalBudget: finalTotalBudget,
     upfrontCost,
     monthlyPayout,
@@ -620,6 +1063,7 @@ function instantiateOpportunity(
     lockedStaffIds: [],
     budgetTier: 'STANDARD',
     activeBuffs: [],
+    purchasedBuffThisTurn: false,
     vendorCouponApplied: false,
     secretaryShieldActive: false,
     bossRescuedThisTurn: false,
@@ -644,7 +1088,7 @@ export function createStarterProject(): Project {
     scaleTier: 'SMALL',
     isLargeOrder: false,
     clientName: '集团企划部（内部指令）',
-    description: '上任前遗留的小型自研内控项目，已推进 25%，务必按期交付保住开局考核分。',
+    description: '上任前遗留的小型自研内控项目，已推进 25%，由 Rona 与 CoCo 联手跟进。',
     isInternal: true,
     totalBudget: 62,
     upfrontCost: 0,
@@ -659,10 +1103,11 @@ export function createStarterProject(): Project {
     complianceShield: 0,
     kpiReward: 11,
     reputationReward: 3,
-    assignedStaffIds: ['starter_dev_1', 'starter_bd_1'],
+    assignedStaffIds: ['starter_rona', 'starter_coco'],
     lockedStaffIds: [],
     budgetTier: 'STANDARD',
     activeBuffs: [],
+    purchasedBuffThisTurn: false,
     vendorCouponApplied: false,
     secretaryShieldActive: false,
     bossRescuedThisTurn: false,

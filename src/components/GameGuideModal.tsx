@@ -1,0 +1,349 @@
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  Briefcase,
+  Crown,
+  Music,
+  ShieldAlert,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  BUFF_ITEM_LIST,
+  COMPANY_SCALE_TIERS,
+  MAX_BUFF_STACK,
+  PROJECT_SCALE_META,
+  STAFF_ROLE_META,
+} from '../data/buffItems';
+import { EVENT_CARDS } from '../data/events';
+import { PROJECT_TEMPLATES } from '../data/projects';
+import { FDE_TRAINING_COST, HR_REROLL_COST } from '../engine/gameReducer';
+import { BGM_MOOD_META } from '../engine/audioEngine';
+import { VICTORY_ENDINGS } from '../data/endings';
+
+interface GameGuideModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+type GuideTab = 'RULES' | 'PROJECTS' | 'STAFF' | 'ACTIONS' | 'ENDINGS';
+
+/**
+ * 动态游戏说明手账：
+ * 所有关键数值、公司档位、项目数、事件数、道具价格与结局说明均直接读取运行时配置，
+ * 后续版本更新调整数值或扩充内容后，此说明书会自动同步！
+ */
+export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose }) => {
+  const [tab, setTab] = useState<GuideTab>('RULES');
+
+  if (!open) return null;
+
+  const hkEventCount = EVENT_CARDS.filter((e) => e.category === 'HK_SPECIAL').length;
+  const seriesProjectCount = PROJECT_TEMPLATES.filter((p) => p.seriesTag).length;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#231710]/70 p-3 backdrop-blur-xs sm:p-5">
+      <div className="storybook-panel relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden">
+        {/* 顶部深棕标题条 */}
+        <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+          <div className="flex items-center gap-2.5">
+            <span className="brass-icon-btn flex h-8 w-8 items-center justify-center">
+              <BookOpen className="h-4 w-4 text-[#322318]" />
+            </span>
+            <div>
+              <h2 className="font-storybook text-lg font-black tracking-wide">
+                《何以美好》经营手账 · 游戏说明
+              </h2>
+              <p className="text-[11px] text-[#E6CFA3]">
+                实时同步当前版本规则 · {PROJECT_TEMPLATES.length} 个项目模板 · {EVENT_CARDS.length} 个突发事件 · {Object.keys(VICTORY_ENDINGS).length} 种通关结局
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
+            aria-label="关闭说明"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* 实体文件夹分页签 */}
+        <div className="flex flex-wrap gap-1.5 border-b-2 border-[#322318] bg-[#EADBC0] px-4 pt-2.5">
+          {(
+            [
+              { id: 'RULES', label: '核心规则与胜负', icon: ShieldAlert },
+              { id: 'PROJECTS', label: '公司规模与项目', icon: Briefcase },
+              { id: 'STAFF', label: '员工·管培生·FDE', icon: Users },
+              { id: 'ACTIONS', label: '道具与领导行动', icon: Sparkles },
+              { id: 'ENDINGS', label: '评级·结局·BGM', icon: Crown },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center gap-1.5 rounded-t-xl border-2 border-b-0 border-[#322318] px-3.5 py-2 text-xs font-extrabold transition ${
+                  active
+                    ? '-mb-[2px] bg-[#FAF3E0] text-[#322318]'
+                    : 'bg-[#DFCCA8] text-[#5C4532] hover:bg-[#EFE2C8]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 正文滚动区 */}
+        <div className="flex-1 space-y-4 overflow-y-auto bg-[#FAF3E0] p-5 text-sm text-[#322318]">
+          {tab === 'RULES' && (
+            <>
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black text-[#322318]">
+                  🎯 游戏目标与单回合五阶段流转
+                </h3>
+                <p className="leading-relaxed text-[#4B3626]">
+                  你将在 <strong>24 个月（2 个财年）</strong> 中执掌 IT 子公司《何以美好》，平衡现金流、集团内部考核、审计合规、团队士气与市场口碑。每个月严格按以下 5 步推进：
+                </p>
+                <ol className="mt-2.5 grid gap-2 sm:grid-cols-5">
+                  {[
+                    ['1. 月度结算', '30天流水动画 + 四大月报模块'],
+                    ['2. 招聘人事', '翻牌招人 / 辞退 / FDE 培养'],
+                    ['3. 商机与交付', '10 牌盲抽 + 员工/资金/道具调配'],
+                    ['4. 突发事件', '三选一决策（确认前可自由改选）'],
+                    ['5. 领导行动', '消耗精力执行管理动作并结转下月'],
+                  ].map(([t, d]) => (
+                    <li
+                      key={t}
+                      className="rounded-lg border border-[#322318]/40 bg-[#FAF3E0] p-2.5 text-xs"
+                    >
+                      <div className="font-black text-[#8B4A1B]">{t}</div>
+                      <div className="mt-1 text-[11px] text-[#5C4532]">{d}</div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black text-[#8C1D18]">
+                  ⚠️ 三大出局红线（触发任一立即结束）
+                </h3>
+                <ul className="space-y-1.5 text-xs leading-relaxed text-[#54211D]">
+                  <li>• <strong>资金链断裂破产</strong>：账面现金 <strong>连续 3 个回合 &lt; 0 万</strong>。</li>
+                  <li>• <strong>审计熔断出局</strong>：审计合规值随时跌破 <strong>20 / 100</strong>，当场停业调查。</li>
+                  <li>• <strong>年度考核免职</strong>：每年 12 月末（第 12 / 24 月）内部考核分 <strong>&lt; 60 分</strong>。</li>
+                  <li>• <strong>过劳送医警告</strong>：领导精力 ≤ 0 将在下月强制跳过领导行动并扣考核分 -8。</li>
+                </ul>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#322318]/60 bg-[#FAF3E0] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black">
+                  🏙️ 突发事件与香港特色机制
+                </h3>
+                <p className="text-xs leading-relaxed text-[#4B3626]">
+                  当前内置 <strong>{EVENT_CARDS.length} 个突发事件</strong>（含 <strong>{hkEventCount} 个香港商政与民生特色事件</strong>：廉政公署防贪、劳工处巡查、港铁故障、八号风球、4 月复活节与 12 月圣诞短假、创科局基金、网罪科巡检、数字办转型、税务局绿色信封等，以及正向红利事件）。事件涉及的金钱增减会随公司规模自动放大（1 档 1.0x / 2 档 1.4x / 3 档 1.8x）。
+                </p>
+              </section>
+            </>
+          )}
+
+          {tab === 'PROJECTS' && (
+            <>
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black">
+                  🏢 三档公司规模扩容（升级触发花篮庆典）
+                </h3>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {([1, 2, 3] as const).map((tier) => {
+                    const cfg = COMPANY_SCALE_TIERS[tier];
+                    return (
+                      <div
+                        key={tier}
+                        className="rounded-lg border-2 border-[#322318] bg-[#FAF3E0] p-3 text-xs"
+                      >
+                        <div className="font-black text-[#8B4A1B]">{cfg.label}</div>
+                        <div className="mt-1 space-y-0.5 text-[#4B3626]">
+                          <div>• 员工上限：<strong>{cfg.maxHeadcount} 人</strong></div>
+                          <div>• 并行项目上限：<strong>{cfg.maxActiveProjects} 个</strong></div>
+                          <div>• 商机盲翻配额：<strong>10 选 {cfg.projectFlipQuota} 张</strong></div>
+                          <div>• 事件金额倍率：<strong>{cfg.eventMoneyMultiplier}x</strong></div>
+                        </div>
+                        <div className="mt-1.5 text-[11px] text-[#7A614A]">{cfg.requirementText}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#322318]/70 bg-[#FAF3E0] p-4 space-y-2 text-xs leading-relaxed">
+                <h3 className="font-storybook text-base font-black">
+                  📋 商机盲抽、竞标与交付规则（共 {PROJECT_TEMPLATES.length} 个模板，含 {seriesProjectCount} 个系列连贯单）
+                </h3>
+                <p>
+                  • <strong>10 牌盲选</strong>：每月发牌 10 张扣置合同，按公司规模可翻开 3/4/5 张并决定是否投标。即便高口碑大公司仍有机会刷到灵活小单。
+                </p>
+                <p>
+                  • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
+                </p>
+                <p>
+                  • <strong>竞争者投标</strong>：口碑 ≥ 60 后大单/超大单出现竞对，基础中标率保底 <strong>30%</strong>，合规、团队人数、现金流与财务招采均可抬升中标率。
+                </p>
+                <p>
+                  • <strong>资金投入与外包规则</strong>：自研项目的「抠门省钱 / 砸钱加速」对进度影响为 <strong>±10%</strong>，省钱/加价金额为项目利润的 <strong>10%</strong>。外包类项目无加速/省钱选项，次月起已选人员锁死不可撤换（可继续增派）；<strong>人员外包类严禁使用增益道具</strong>。
+                </p>
+              </section>
+            </>
+          )}
+
+          {tab === 'STAFF' && (
+            <>
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black">
+                  👥 七大专业岗位与初始元老
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(Object.keys(STAFF_ROLE_META) as (keyof typeof STAFF_ROLE_META)[]).map(
+                    (role) => {
+                      const m = STAFF_ROLE_META[role];
+                      return (
+                        <div
+                          key={role}
+                          className="flex items-start gap-2 rounded-lg border border-[#322318]/40 bg-[#FAF3E0] p-2.5 text-xs"
+                        >
+                          <span
+                            className={`shrink-0 rounded-full border border-[#322318] px-2 py-0.5 text-[11px] font-black ${m.badgeClass}`}
+                          >
+                            {m.label}
+                          </span>
+                          <span className="text-[#4B3626]">{m.coreDuty}</span>
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+                <p className="mt-2.5 text-xs text-[#5C4532]">
+                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力均 ≥110，且均在入职 9 个月后（第 10 月起）解锁 FDE 培养潜质。
+                </p>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#322318]/70 bg-[#FAF3E0] p-4 space-y-1.5 text-xs leading-relaxed">
+                <h3 className="font-storybook text-base font-black">
+                  🎓 管培生、FDE 调薪与职场动态
+                </h3>
+                <p>• <strong>管培生（TRAINEE）</strong>：极低月薪、能力偏低，但可满足项目硬性工种门槛！参加完 <strong>3 个验收项目</strong> 后自动转正为正式员工，能力 <strong>+35 且不涨薪</strong>。</p>
+                <p>• <strong>猎头与 FDE 培养</strong>：猎头重抽需 <strong>{HR_REROLL_COST} 万</strong>；培养 FDE 需 <strong>{FDE_TRAINING_COST} 万</strong>（3 回合毕业）。FDE 在入职/晋升满 <strong>6 个月</strong> 后会在月报人力模块提出至少 +20% 的加薪申请：同意后 6 个月内稳定并涨士气；拒绝有 30–40% 概率离职（若留任 3 个月后再提，连续两次拒绝必离职）。</p>
+                <p>• <strong>员工动态与士气 90 护盾</strong>：入职满 3 个月有小概率出现传闲话、怠工摸鱼、病假（每人每年最多一次）及 0.1% 中六合彩头奖裸辞；能力 ≥150 的王牌每年最多面临一次高薪挖角（即便在项目锁定期也可被挖走）。<strong>当全员士气 ≥ 90 时，免疫一切挖角与离职（仅中六合彩除外）！</strong></p>
+              </section>
+            </>
+          )}
+
+          {tab === 'ACTIONS' && (
+            <>
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black">
+                  🧰 公司道具箱（同类库存上限 {MAX_BUFF_STACK}，每项目每月限购 1 款）
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {BUFF_ITEM_LIST.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-lg border border-[#322318]/40 bg-[#FAF3E0] p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between font-black">
+                        <span>{item.name}</span>
+                        <span className="text-[#B45309]">
+                          {item.purchasable ? `${item.price}万` : '非卖品'}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-[#4B3626]">{item.effectSummary}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#322318]/70 bg-[#FAF3E0] p-4 space-y-1.5 text-xs leading-relaxed">
+                <h3 className="font-storybook text-base font-black">
+                  🧭 领导行动台（常规每回合 2 次，锻炼身体后下月 3 次）
+                </h3>
+                <p>• <strong>亲自下场救火</strong>：-30 HP，指定项目进度 +10% 并无视本月硬门槛。</p>
+                <p>• <strong>市场寻才挖角</strong>：-15 HP，下月招聘增至 3 张并提高 FDE 出现率（不保证必出）。</p>
+                <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、降 1–5 口碑合规，但下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
+                <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
+                <p>• <strong>企业宣传</strong>：-20 HP，提升 2–5 点市场口碑。</p>
+                <p>• <strong>休息回血</strong>：回 30 HP（15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
+                <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10，10% 概率获得母公司注资（最高 50 万）。</p>
+                <p>• <strong>挪用公款买六合彩</strong>：需现金 &gt;50万，-10 HP、合规 -5（1% 百倍 / 19% 翻倍 / 30% 保本 / 50% 血本无归）。</p>
+                <p>• <strong>锻炼身体</strong>：-30 HP，永久提升精力上限 +5 且下月领导行动增至 3 次！</p>
+              </section>
+            </>
+          )}
+
+          {tab === 'ENDINGS' && (
+            <>
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
+                <h3 className="font-storybook mb-2 text-base font-black">
+                  🏆 24 个月双维度评级与 9 种手绘结局
+                </h3>
+                <p className="mb-2.5 text-xs text-[#4B3626]">
+                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并分别给出 <strong>管理评价（S–D，非财务维度）</strong> 与 <strong>运营评价（S–D，财务规模维度）</strong> 及专属幽默评语，两者组合解锁 9 种八方旅人风手绘结局：
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {Object.values(VICTORY_ENDINGS).map((end) => (
+                    <div
+                      key={end.type}
+                      className="rounded-lg border border-[#322318]/40 bg-[#FAF3E0] p-2.5 text-xs"
+                    >
+                      <div className="font-black text-[#322318]">{end.title}</div>
+                      <div className="mt-0.5 text-[11px] text-[#7A614A]">{end.subtitle}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-xl border-2 border-[#322318]/70 bg-[#FAF3E0] p-4">
+                <h3 className="font-storybook mb-2 flex items-center gap-1.5 text-base font-black">
+                  <Music className="h-4 w-4 text-[#B45309]" /> 6 首情景自适应 BGM 与音效
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                  {(Object.keys(BGM_MOOD_META) as (keyof typeof BGM_MOOD_META)[]).map(
+                    (mood) => (
+                      <div
+                        key={mood}
+                        className="rounded-lg border border-[#322318]/30 bg-[#F5EAD2] px-3 py-2"
+                      >
+                        <div className="font-black" style={{ color: BGM_MOOD_META[mood].color }}>
+                          ♪ {BGM_MOOD_META[mood].label}
+                        </div>
+                        <div className="text-[11px] text-[#5C4532]">
+                          触发情景：{BGM_MOOD_META[mood].subtitle}
+                        </div>
+                      </div>
+                    ),
+                  )}
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+
+        {/* 底部按钮 */}
+        <div className="flex justify-end border-t-2 border-[#322318] bg-[#EADBC0] px-5 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="victorian-primary-btn px-7 py-2 text-sm"
+          >
+            合上手账，返回桌面
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

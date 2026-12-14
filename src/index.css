@@ -1,21 +1,55 @@
 @import "tailwindcss";
 
+/* =========================================================================
+   《何以美好》v2.0 视觉体系：日系复古解谜手账 × 维多利亚绘本精密工艺
+   - 底色：做旧羊皮纸米白 (#FAF3E0) 与暖奶油色 (#F2E5C9)
+   - 主色：深浓缩咖啡棕 (#322318) + 古铜金 (#C59449) + 暖橙琥珀 (#D97724)
+   - 点缀：暗红火漆印 (#9B2C2C) + 低饱和莫兰迪色系（灰绿/灰蓝/梅子紫）
+   - 全局交互光标：经典复古白手套指点手势
+   ========================================================================= */
+
 @layer base {
+  html,
   body {
-    background-color: #0f1624;
+    /* 经典卡通白手套默认指针（32x32 矢量深棕描边白手套，热点在指尖 6 2） */
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23322318' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%23FFFDF7' d='M9 3.5 C10.6 3.5 11.8 4.6 11.8 6.2 L11.8 12.2 C12.5 11.6 13.7 11.4 14.8 12 C15.4 12.3 15.8 12.8 16 13.3 C16.9 12.7 18.2 12.8 19.1 13.6 C19.6 14 19.9 14.6 20 15.1 C21.1 14.8 22.4 15.5 22.8 16.7 C23.3 18.3 23.1 21.8 21.4 24.4 C20 26.6 17.5 27.6 14.5 27.6 C11.4 27.6 8.9 26.2 7.4 23.6 L4.6 18.4 C3.8 17 4.3 15.2 5.7 14.5 C6.9 13.9 8.3 14.4 9 15.5 L9 6.2 C9 4.6 7.4 3.5 9 3.5 Z'/%3E%3Cline x1='12.2' y1='17.8' x2='12.2' y2='22.2' stroke-width='1.5'/%3E%3Cline x1='15.6' y1='18.2' x2='15.6' y2='22.5' stroke-width='1.5'/%3E%3Cline x1='18.8' y1='18.8' x2='18.8' y2='22.2' stroke-width='1.5'/%3E%3Crect x='9.5' y='26.8' width='10.5' height='3.4' rx='1.5' fill='%23E5C58A'/%3E%3C/g%3E%3C/svg%3E") 9 3, auto;
+    color: #322318;
+    background-color: #EFE4CE;
     background-image:
-      radial-gradient(circle at 50% 18%, rgba(245, 179, 86, 0.14), transparent 55%),
-      linear-gradient(180deg, rgba(11, 17, 30, 0.55) 0%, rgba(11, 17, 30, 0.72) 100%),
-      url('/images/tabletop-bg.jpg');
-    background-size: cover;
-    background-position: center;
+      radial-gradient(circle at 18% 12%, rgba(217, 119, 36, 0.08), transparent 46%),
+      radial-gradient(circle at 86% 84%, rgba(197, 148, 73, 0.12), transparent 50%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(50, 35, 24, 0.032) 0px,
+        rgba(50, 35, 24, 0.032) 1px,
+        transparent 1px,
+        transparent 28px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(50, 35, 24, 0.032) 0px,
+        rgba(50, 35, 24, 0.032) 1px,
+        transparent 1px,
+        transparent 28px
+      ),
+      linear-gradient(180deg, #F6ECDA 0%, #EFE2C8 55%, #E8D7B7 100%);
     background-attachment: fixed;
     font-family:
       "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
       ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
+
+  button:not(:disabled),
+  a,
+  select,
+  [role="button"],
+  .cursor-pointer {
+    /* 悬停可交互元素时的金色袖口白手套指点手势 */
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23322318' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9.5' cy='4' r='3' fill='%23F59E0B' fill-opacity='0.32' stroke='none'/%3E%3Cpath fill='%23FFFFFF' d='M8.5 3 C10.3 3 11.6 4.2 11.6 5.9 L11.6 12 C12.4 11.3 13.7 11.2 14.8 11.8 C15.4 12.1 15.8 12.7 16 13.2 C17 12.6 18.3 12.7 19.2 13.5 C19.7 14 20 14.6 20.1 15.1 C21.2 14.8 22.5 15.5 22.9 16.8 C23.4 18.5 23.1 21.8 21.3 24.4 C19.9 26.5 17.4 27.6 14.4 27.6 C11.3 27.6 8.8 26.1 7.3 23.5 L4.5 18.2 C3.7 16.8 4.2 15 5.6 14.3 C6.8 13.7 8.1 14.2 8.7 15.3 L8.7 5.9 C8.7 4.2 7 3 8.5 3 Z'/%3E%3Cline x1='12.2' y1='17.8' x2='12.2' y2='22.2' stroke-width='1.6'/%3E%3Cline x1='15.6' y1='18.2' x2='15.6' y2='22.5' stroke-width='1.6'/%3E%3Cline x1='18.8' y1='18.8' x2='18.8' y2='22.2' stroke-width='1.6'/%3E%3Crect x='9.2' y='26.6' width='11' height='3.8' rx='1.6' fill='%23D97724'/%3E%3C/g%3E%3C/svg%3E") 9 3, pointer;
+  }
 }
 
+.font-storybook,
 .font-octo-serif {
   font-family: "Noto Serif SC", "Cinzel", "Songti SC", "STSong", Georgia, serif;
 }
@@ -24,72 +58,126 @@
   font-family: "Cinzel", "Noto Serif SC", Georgia, serif;
 }
 
-/* Vintage Illustrated Scroll & Octopath Traveler II Parchment Panels */
-.comic-box {
-  position: relative;
-  background: linear-gradient(180deg, #fcf6e8 0%, #f5ebd4 60%, #efe1c4 100%);
-  border: 2px solid #2b2117;
-  border-top: 4px solid #4a3520;
-  border-bottom: 4px solid #4a3520;
-  box-shadow:
-    inset 0 0 0 1px rgba(206, 162, 86, 0.58),
-    inset 0 12px 24px rgba(176, 134, 72, 0.12),
-    inset 0 -12px 24px rgba(138, 98, 46, 0.14),
-    0 14px 32px rgba(4, 8, 20, 0.52),
-    4px 4px 0px #16110c;
+/* 维多利亚精密工艺水印层（极低透明度齿轮/罗盘暗纹） */
+.victorian-watermark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23322318' stroke-opacity='0.045' stroke-width='1.2'%3E%3Ccircle cx='110' cy='110' r='74' stroke-dasharray='6 5'/%3E%3Ccircle cx='110' cy='110' r='52'/%3E%3Ccircle cx='110' cy='110' r='16'/%3E%3Cline x1='110' y1='22' x2='110' y2='198'/%3E%3Cline x1='22' y1='110' x2='198' y2='110'/%3E%3Cpolygon points='110,48 118,102 172,110 118,118 110,172 102,118 48,110 102,102'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 240px 240px;
 }
 
-.comic-box::before,
-.comic-box::after {
+/* 维多利亚手账双层细线框主面板 */
+.storybook-panel,
+.comic-box {
+  position: relative;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #FCF6E7 0%, #F7EDD6 58%, #F1E3C6 100%);
+  border: 2px solid #322318;
+  box-shadow:
+    inset 0 0 0 1px rgba(197, 148, 73, 0.72),
+    inset 0 0 0 4px rgba(250, 243, 224, 0.55),
+    inset 0 0 0 5px rgba(50, 35, 24, 0.14),
+    0 10px 26px rgba(50, 35, 24, 0.16),
+    4px 4px 0px #322318;
+}
+
+.storybook-panel::before,
+.comic-box::before {
   content: "";
   position: absolute;
-  left: 14px;
-  right: 14px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(189, 143, 68, 0.72) 20%,
-    rgba(189, 143, 68, 0.72) 80%,
-    transparent 100%
-  );
+  inset: 7px;
+  border-radius: 0.72rem;
+  border: 1px solid rgba(197, 148, 73, 0.42);
   pointer-events: none;
 }
 
-.comic-box::before {
-  top: 5px;
-}
-
-.comic-box::after {
-  bottom: 5px;
-}
-
 .comic-box-sm {
-  border: 1.5px solid #2d2319;
+  border-radius: 0.75rem;
+  border: 1.5px solid #322318;
   box-shadow:
-    inset 0 0 0 1px rgba(206, 162, 86, 0.34),
-    0 4px 12px rgba(4, 8, 20, 0.2),
-    2px 2px 0px #19130e;
+    inset 0 0 0 1px rgba(197, 148, 73, 0.38),
+    2px 2px 0px #322318;
 }
 
-/* Antique-gold framed Octopath watercolor portraits */
-.octo-portrait-frame {
-  border: 2px solid #3a2a18;
+/* 圆形黄铜镶边矢量图标按钮 */
+.brass-icon-btn {
+  border-radius: 9999px;
+  border: 2px solid #322318;
+  background: linear-gradient(160deg, #FDF1D1 0%, #DFB76A 52%, #B88635 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(247, 214, 138, 0.65),
-    0 3px 10px rgba(8, 12, 24, 0.45),
-    2px 2px 0px #1b140d;
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.7),
+    inset 0 -2px 3px rgba(92, 58, 16, 0.35),
+    2px 2px 0px #322318;
+  transition: transform 100ms ease, box-shadow 100ms ease, filter 120ms ease;
+}
+
+.brass-icon-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.85),
+    3px 3px 0px #322318;
+}
+
+.brass-icon-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* 宽幅高饱和暖橙琥珀胶囊主确认按钮 */
+.victorian-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 2px solid #322318;
+  background: linear-gradient(180deg, #F59E2D 0%, #D97724 55%, #BC5A12 100%);
+  color: #FFFBF0;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 1px rgba(50, 35, 24, 0.45);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 242, 204, 0.6),
+    inset 0 -2px 0 rgba(120, 48, 8, 0.45),
+    3px 3px 0px #322318;
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 130ms ease;
+}
+
+.victorian-primary-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 245, 214, 0.72),
+    4px 4px 0px #322318;
+}
+
+.victorian-primary-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.victorian-primary-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: 1px 1px 0px #78695a;
+}
+
+/* 古铜金镶边水彩肖像框 */
+.octo-portrait-frame {
+  border: 2px solid #322318;
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 198, 128, 0.75),
+    2px 2px 0px #322318;
 }
 
 .octo-portrait-fde {
-  border: 2px solid #925c12;
+  border: 2px solid #8A5410;
   box-shadow:
-    inset 0 0 0 1.5px rgba(254, 240, 138, 0.9),
-    0 0 14px rgba(245, 179, 66, 0.65),
-    2px 2px 0px #2b1d09;
+    inset 0 0 0 1.5px rgba(254, 240, 138, 0.92),
+    0 0 14px rgba(217, 146, 38, 0.65),
+    2px 2px 0px #322318;
 }
 
-/* Vintage scroll hairline divider */
+/* 卷轴装饰分隔线 */
 .scroll-divider {
   display: flex;
   align-items: center;
@@ -104,38 +192,39 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(138, 99, 44, 0.55),
+    rgba(138, 99, 44, 0.58),
     transparent
   );
 }
 
+/* 顶部深浓缩咖啡棕半透明 HUD 信息栏 */
 .octo-hud {
-  background: linear-gradient(180deg, rgba(15, 22, 38, 0.96) 0%, rgba(19, 27, 45, 0.93) 100%);
-  border-bottom: 2px solid rgba(212, 170, 96, 0.65);
-  box-shadow: 0 8px 26px rgba(3, 6, 16, 0.6);
+  background: linear-gradient(180deg, rgba(44, 30, 20, 0.96) 0%, rgba(56, 39, 26, 0.94) 100%);
+  border-bottom: 2.5px solid #C59449;
+  box-shadow: 0 8px 22px rgba(34, 22, 14, 0.34);
 }
 
 .octo-metric-card {
-  background: linear-gradient(180deg, rgba(25, 35, 57, 0.92) 0%, rgba(17, 24, 40, 0.96) 100%);
-  border: 1.5px solid rgba(212, 170, 96, 0.45);
+  background: linear-gradient(180deg, rgba(66, 47, 32, 0.92) 0%, rgba(44, 30, 20, 0.96) 100%);
+  border: 1.5px solid rgba(197, 148, 73, 0.52);
   box-shadow:
-    inset 0 1px 0 rgba(255, 236, 190, 0.12),
-    0 3px 10px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 240, 204, 0.14),
+    0 3px 8px rgba(18, 11, 7, 0.28);
 }
 
 .comic-btn {
-  border: 2px solid #241d17;
+  border: 2px solid #322318;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    3px 3px 0px #16120e;
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    3px 3px 0px #322318;
   transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease, filter 140ms ease;
 }
 
 .comic-btn:hover:not(:disabled) {
   transform: translate(-1px, -1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    4px 4px 0px #16120e;
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    4px 4px 0px #322318;
   filter: brightness(1.03);
 }
 
@@ -147,26 +236,26 @@
 .comic-btn:disabled {
   opacity: 0.48;
   cursor: not-allowed;
-  box-shadow: 1px 1px 0px #52525b;
+  box-shadow: 1px 1px 0px #78695a;
 }
 
-/* Title screen AAA Octopath-style gold menu buttons */
+/* 开场标题页维多利亚烫金按钮 */
 .octo-menu-btn {
   position: relative;
-  border: 1.5px solid rgba(232, 194, 122, 0.78);
-  background: linear-gradient(180deg, rgba(26, 35, 56, 0.86) 0%, rgba(12, 18, 31, 0.94) 100%);
+  border: 1.5px solid rgba(232, 194, 122, 0.85);
+  background: linear-gradient(180deg, rgba(44, 30, 20, 0.88) 0%, rgba(25, 17, 11, 0.95) 100%);
   box-shadow:
-    inset 0 0 18px rgba(245, 189, 98, 0.14),
-    0 10px 28px rgba(0, 0, 0, 0.65);
+    inset 0 0 18px rgba(245, 189, 98, 0.16),
+    0 10px 28px rgba(0, 0, 0, 0.62);
   transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .octo-menu-btn:hover {
   border-color: #fde68a;
-  background: linear-gradient(180deg, rgba(58, 43, 25, 0.92) 0%, rgba(28, 22, 18, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(84, 54, 26, 0.94) 0%, rgba(44, 28, 15, 0.96) 100%);
   box-shadow:
-    inset 0 0 24px rgba(251, 191, 36, 0.28),
-    0 0 24px rgba(245, 179, 86, 0.32),
+    inset 0 0 24px rgba(251, 191, 36, 0.3),
+    0 0 24px rgba(217, 119, 36, 0.38),
     0 12px 30px rgba(0, 0, 0, 0.72);
   transform: translateY(-2px);
 }
@@ -175,7 +264,7 @@
   transform: translateY(1px);
 }
 
-/* 3D Card Flip */
+/* 3D 翻牌动画 */
 .flip-perspective {
   perspective: 1100px;
 }
@@ -184,7 +273,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
   transform-style: preserve-3d;
 }
 
@@ -203,34 +292,34 @@
   transform: rotateY(180deg);
 }
 
-/* Ornate Octopath midnight-gold card backs */
+/* 复古维多利亚铜版花纹卡背 */
 .card-back-pattern {
-  background-color: #161d2f;
+  background-color: #362519;
   background-image:
-    radial-gradient(circle at 50% 45%, rgba(245, 184, 86, 0.22), transparent 62%),
+    radial-gradient(circle at 50% 45%, rgba(217, 148, 56, 0.25), transparent 62%),
     repeating-linear-gradient(
       45deg,
-      rgba(218, 174, 96, 0.12) 0px,
-      rgba(218, 174, 96, 0.12) 4px,
+      rgba(197, 148, 73, 0.14) 0px,
+      rgba(197, 148, 73, 0.14) 4px,
       transparent 4px,
       transparent 16px
     );
 }
 
 .card-back-project-pattern {
-  background-color: #122130;
+  background-color: #2A343B;
   background-image:
-    radial-gradient(circle at 50% 45%, rgba(96, 184, 218, 0.2), transparent 62%),
+    radial-gradient(circle at 50% 45%, rgba(197, 148, 73, 0.24), transparent 62%),
     repeating-linear-gradient(
       -45deg,
-      rgba(212, 170, 96, 0.13) 0px,
-      rgba(212, 170, 96, 0.13) 4px,
+      rgba(197, 148, 73, 0.14) 0px,
+      rgba(197, 148, 73, 0.14) 4px,
       transparent 4px,
       transparent 16px
     );
 }
 
-/* Comic / Wax-seal rubber stamp */
+/* 暗红/墨绿/琥珀火漆印章样式 */
 .comic-stamp {
   display: inline-flex;
   align-items: center;
@@ -241,12 +330,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transform: rotate(-7deg);
-  padding: 0.15rem 0.55rem;
-  border-radius: 0.25rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 9999px;
   user-select: none;
 }
 
-/* Comic speech bubble tail */
+/* 漫画对白气泡 */
 .speech-bubble {
   position: relative;
 }
@@ -260,7 +349,7 @@
   height: 0;
   border-top: 10px solid transparent;
   border-bottom: 10px solid transparent;
-  border-right: 14px solid #241d17;
+  border-right: 14px solid #322318;
 }
 
 .speech-bubble::after {
@@ -272,18 +361,16 @@
   height: 0;
   border-top: 8px solid transparent;
   border-bottom: 8px solid transparent;
-  border-right: 12px solid #faf4e6;
+  border-right: 12px solid #FAF3E0;
 }
 
-/* Subtle halftone / parchment grain */
 .halftone-bg {
-  background-image: radial-gradient(rgba(36, 29, 23, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(50, 35, 24, 0.11) 1px, transparent 1px);
   background-size: 8px 8px;
 }
 
-/* FDE Gold SSR shine */
 .fde-gold-card {
-  background: linear-gradient(135deg, #fef3c7 0%, #f5c85c 48%, #d9912c 100%);
+  background: linear-gradient(135deg, #FEF5D4 0%, #F2C96B 48%, #D6902E 100%);
 }
 
 @keyframes popIn {
@@ -320,22 +407,6 @@
   animation: stampSlam 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes slowKenBurns {
-  0% {
-    transform: scale(1.0);
-  }
-  50% {
-    transform: scale(1.045);
-  }
-  100% {
-    transform: scale(1.0);
-  }
-}
-
-.animate-ken-burns {
-  animation: slowKenBurns 26s ease-in-out infinite;
-}
-
 @keyframes floatEmber {
   0% {
     transform: translateY(0) translateX(0) scale(0.7);
@@ -364,7 +435,6 @@
   pointer-events: none;
 }
 
-/* Pixel-locked 16:9 stage wrapper (behaves like object-cover while keeping % overlays glued to artwork) */
 .title-stage-16x9 {
   position: absolute;
   top: 50%;
@@ -390,7 +460,6 @@
   animation: stageKenBurns 28s ease-in-out infinite;
 }
 
-/* Ethereal breathing fade (若隐若现) for character profession abbreviations */
 @keyframes etherealRoleFade {
   0%,
   100% {
@@ -417,7 +486,6 @@
   pointer-events: none;
 }
 
-/* Intermittent crimson red-eye glint for SEC cybersecurity character */
 @keyframes secEyeGlint {
   0%,
   64%,
@@ -471,5 +539,22 @@
 
 .sec-red-wisp {
   animation: secRedWisp 7.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(-20px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(280px) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  animation: confettiFall 2.6s linear infinite;
   pointer-events: none;
 }

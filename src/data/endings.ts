@@ -1,0 +1,276 @@
+import type { EndingType, EvaluationGrade, GameState } from '../types/game';
+
+export interface GradeReview {
+  grade: EvaluationGrade;
+  score: number;
+  title: string;
+  comment: string;
+}
+
+export interface VictoryEndingMeta {
+  type: EndingType;
+  title: string;
+  subtitle: string;
+  stamp: string;
+  artwork: string;
+  headline: string;
+  epilogue: string;
+  badgeColor: string;
+}
+
+export interface FinalEvaluationReport {
+  management: GradeReview;
+  operation: GradeReview;
+  ending: VictoryEndingMeta;
+}
+
+const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
+  S: {
+    title: '治理典范 · 教科书级掌舵人',
+    comment:
+      '审计组来查你最后变成向你取经，员工离职率低得像编外铁饭碗，甲方提起来直呼“你们公司居然真按流程办事”！',
+  },
+  A: {
+    title: '稳舵能臣 · 人心合规两手硬',
+    comment:
+      '虽偶尔在深夜 PPT 和突发黑雨间走钢丝，但团队凝聚力与内控口碑始终在线，集团领导逢会必点名表扬。',
+  },
+  B: {
+    title: '务实管家 · 磕磕绊绊也过关',
+    comment:
+      '台账偶尔补签、团建时有时无，全靠你一张能说会道的嘴和抗压铁胃，把这艘 IT 小船稳稳开过了两年暗礁区。',
+  },
+  C: {
+    title: '救火队长 · 随时在边缘试探',
+    comment:
+      '茶水间天天流传你的传说，合规红线被你踩成了跳绳，好在每次暴雷前总能惊险打上补丁。',
+  },
+  D: {
+    title: '草台班子艺术总监',
+    comment:
+      '能靠这套极其松散的内部管理撑满 24 个月不被免职也不触发熔断，本身就是现代企业管理史上的未解之谜。',
+  },
+};
+
+const OPERATION_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
+  S: {
+    title: '印钞机级商业奇迹',
+    comment:
+      '现金流厚到财务每天数利息数到手抽筋，自研大单与外包现金牛齐飞，连投行保荐人都排着队在楼下等你喝咖啡！',
+  },
+  A: {
+    title: '高增长利润引擎',
+    comment:
+      '从初创小作坊一路扩容至行业精锐，营收与现金储备节节攀升，年终奖发得让隔壁兄弟单位集体眼红。',
+  },
+  B: {
+    title: '稳健盈利小确幸',
+    comment:
+      '虽没一夜暴富，但账上始终留着安全垫，该赚的钱一分没少赚，稳稳跑赢了 80% 的同行 IT 子公司。',
+  },
+  C: {
+    title: '贴地飞行现金流杂技团',
+    comment:
+      '账面余额像心电图一样起起伏伏，每次发薪日前夕全靠回款和化缘续命，愣是没断过气。',
+  },
+  D: {
+    title: '慈善型 IT 生存样本',
+    comment:
+      '忙活整整两年回头一看账本，利润全贡献给了房租、工资和云厂商，唯一赚到的是沉甸甸的行业阅历。',
+  },
+};
+
+export const VICTORY_ENDINGS: Record<
+  Exclude<EndingType, 'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'>,
+  VictoryEndingMeta
+> = {
+  END_IPO_BELL: {
+    type: 'END_IPO_BELL',
+    title: '主板上市 · 荣耀敲钟！',
+    subtitle: '管理巅峰 × 运营巅峰 · 时代传奇结局',
+    stamp: '上市敲钟',
+    artwork: '/images/endings/end_ipo_bell.jpg',
+    headline: '《奇迹！“何以美好”科技登陆主板，港交所铜锣响彻维港！》',
+    epilogue:
+      '两年 24 个月，你带领团队从一间五人小办公室出发，以无懈可击的合规口碑与爆发式自研业绩征服资本市场。聚光灯下，你与核心骨干共同敲响上市铜锣——这一刻，所有通宵救火与夹缝求生都化作了金色传说！',
+    badgeColor: '#B8860B',
+  },
+  END_TECH_TITAN: {
+    type: 'END_TECH_TITAN',
+    title: '行业独角兽 · 商业霸主',
+    subtitle: '稳健管理 × 运营巅峰 · 巨擘崛起结局',
+    stamp: '行业独角兽',
+    artwork: '/images/endings/end_tech_titan.jpg',
+    headline: '《营收狂飙！何以美好跃居大湾区头部数字化巨头》',
+    epilogue:
+      '凭借凶悍的拿单手腕与滚雪球般的现金储备，公司迅速扩编并垄断多个大型标杆工程。虽然内部偶有加班吐槽，但丰厚的回报让所有人甘之如饴，行业峰会第一排永远为你留着 C 位。',
+    badgeColor: '#C57B27',
+  },
+  END_RICH_TYCOON: {
+    type: 'END_RICH_TYCOON',
+    title: '野蛮生长 · 暴富奇才',
+    subtitle: '松散管理 × 运营巅峰 · 传奇土豪结局',
+    stamp: '账上躺金',
+    artwork: '/images/endings/end_rich_tycoon.jpg',
+    headline: '《魔幻商战！管理全靠直觉，账上现金却多到装不下》',
+    epilogue:
+      '谁也没想到这家天天在茶水间吵架、台账全靠突击补齐的奇葩 IT 公司，居然靠着惊人的商业嗅觉（或者逆天手气）攒下了金山银山。审计组摇着头感叹：“算了，谁让人家真能赚钱呢！”',
+    badgeColor: '#A16207',
+  },
+  END_GROUP_PILLAR: {
+    type: 'END_GROUP_PILLAR',
+    title: '集团柱石 · 数字化中枢',
+    subtitle: '管理巅峰 × 稳健运营 · 钦定王牌结局',
+    stamp: '集团柱石',
+    artwork: '/images/endings/end_group_pillar.jpg',
+    headline: '《定海神针！何以美好正式升格为集团一级数字化总部》',
+    epilogue:
+      '你用两年时间打造出一支高士气、零重大缺陷、交付极稳的铁军。集团董事会全票通过决议，授予你更高编制与战略话语权——从此再也不用看兄弟部门脸色接免费大屏了！',
+    badgeColor: '#2E6B5E',
+  },
+  END_STEADY_CRAFT: {
+    type: 'END_STEADY_CRAFT',
+    title: '小而美工坊 · 稳健长青',
+    subtitle: '稳健管理 × 稳健运营 · 百年匠心结局',
+    stamp: '稳健长青',
+    artwork: '/images/endings/end_steady_craft.jpg',
+    headline: '《不卷不垮！一家让打工人安心买房的口碑 IT 公司》',
+    epilogue:
+      '你没有盲目追逐虚火风口，也没有把员工榨干。在风浪迭起的科技寒冬里，公司像一间温暖明亮的维多利亚精工工坊，准点发薪、按期交付、利润稳健，成了无数打工人羡慕的“神仙去处”。',
+    badgeColor: '#4A6B82',
+  },
+  END_SURVIVOR_GRIT: {
+    type: 'END_SURVIVOR_GRIT',
+    title: '夹缝战神 · 极限生还者',
+    subtitle: '松散管理 × 稳健运营 · 铁血生存结局',
+    stamp: '极限通关',
+    artwork: '/images/endings/end_survivor_grit.jpg',
+    headline: '《惊魂 730 天！他们在重重危机中硬生生杀出一条血路》',
+    epilogue:
+      '这两年像坐过山车一样刺激——黑雨抢修、友商失联、审计突袭轮番上演，团队换过几轮血，可你愣是凭着顽强意志把账面稳在了安全线以上。江湖人送外号：打不死的 IT 战神！',
+    badgeColor: '#8B5A2B',
+  },
+  END_IDEALIST_POOR: {
+    type: 'END_IDEALIST_POOR',
+    title: '口碑封神 · 清贫理想家',
+    subtitle: '管理巅峰 × 资金吃紧 · 侠客口碑结局',
+    stamp: '口碑封神',
+    artwork: '/images/endings/end_idealist_poor.jpg',
+    headline: '《账上没剩多少钱，却收获了全行业的尊敬与锦旗》',
+    epilogue:
+      '客户办公室挂满你的锦旗，员工逢人就夸你是难得一见的良心好老板，内审报告更是干净得像白纸。唯一的小遗憾是利润率实在太薄——但投资人已经看中了你们的口碑底色，正准备下一轮注资！',
+    badgeColor: '#6D4C7D',
+  },
+  END_PAPER_TIGER: {
+    type: 'END_PAPER_TIGER',
+    title: '面子大师 · 虚胖求生录',
+    subtitle: '稳健管理 × 资金吃紧 · 职场戏精结局',
+    stamp: '体面过关',
+    artwork: '/images/endings/end_paper_tiger.jpg',
+    headline: '《PPT 美如画、账本薄如纸：高超汇报艺术赢得两年续约》',
+    epilogue:
+      '虽然营收增长略显乏力、现金流始终紧绷，但你凭借恰到好处的向上管理、漂亮的阶段汇报和勉强及格的合规表现，成功让董事会签下了下一个两年任期！',
+    badgeColor: '#8C6239',
+  },
+  END_QUIET_RESET: {
+    type: 'END_QUIET_RESET',
+    title: '体面转身 · 静待春风',
+    subtitle: '松散管理 × 资金吃紧 · 平凡重启结局',
+    stamp: '安稳收官',
+    artwork: '/images/endings/end_quiet_reset.jpg',
+    headline: '《两年历练落幕：虽未封神，亦无大错，收拾行囊再出发》',
+    epilogue:
+      '在预算吃紧与内耗频发的夹缝中，你艰难熬满了 24 个月的任期，既没破产也没被免职。夕阳洒满空荡的办公桌，你合上手账本深吸一口气——下一局，你知道该如何真正“何以美好”了。',
+    badgeColor: '#6B5B4E',
+  },
+};
+
+function scoreToGrade(score: number): EvaluationGrade {
+  if (score >= 86) return 'S';
+  if (score >= 74) return 'A';
+  if (score >= 60) return 'B';
+  if (score >= 46) return 'C';
+  return 'D';
+}
+
+function gradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
+  if (g === 'S' || g === 'A') return 'HIGH';
+  if (g === 'B') return 'MID';
+  return 'LOW';
+}
+
+/**
+ * 24 个月通关综合评级计算器：
+ * - 管理评价（非财务）：KPI (28%) + 合规 (28%) + 士气 (22%) + 口碑 (22%) - 暴雷/未闭环扣分 + FDE/规模加分
+ * - 运营评价（财务）：期末现金 + 累计营收 + 净利表现 + 完工项目数 + 公司规模档位
+ * - 3×3 矩阵映射到 9 种手绘结局（最高档 HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
+ */
+export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
+  const { metrics, stats, companyScaleTier, auditRisks, staff } = state;
+
+  // 1. 管理评价得分（非财务指标）
+  const rawMgmt =
+    metrics.kpi * 0.28 +
+    metrics.compliance * 0.28 +
+    metrics.morale * 0.22 +
+    metrics.reputation * 0.22 +
+    Math.min(8, stats.fdeCultivatedCount * 3 + staff.filter((s) => s.role === 'FDE').length * 2) -
+    Math.min(12, auditRisks.length * 2 + stats.risksExploded * 2);
+  const mgmtScore = Math.max(10, Math.min(100, Math.round(rawMgmt)));
+  const mgmtGrade = scoreToGrade(mgmtScore);
+
+  // 2. 运营评价得分（财务与业务规模指标）
+  const netProfitTotal = stats.totalRevenue - stats.totalExpense;
+  const cashScore = Math.max(0, Math.min(42, (metrics.cash / 550) * 42));
+  const revScore = Math.max(0, Math.min(26, (stats.totalRevenue / 1600) * 26));
+  const profitScore =
+    netProfitTotal >= 0
+      ? Math.min(16, (netProfitTotal / 450) * 16)
+      : Math.max(-10, (netProfitTotal / 200) * 10);
+  const scaleAndProjectScore =
+    (companyScaleTier - 1) * 6 + Math.min(12, stats.completedProjects * 1.1);
+  const opScore = Math.max(
+    10,
+    Math.min(100, Math.round(cashScore + revScore + profitScore + scaleAndProjectScore)),
+  );
+  const opGrade = scoreToGrade(opScore);
+
+  // 3. 3×3 矩阵映射至 9 大结局
+  const mBand = gradeBand(mgmtGrade);
+  const oBand = gradeBand(opGrade);
+
+  let endingType: Exclude<
+    EndingType,
+    'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'
+  >;
+
+  if (oBand === 'HIGH') {
+    if (mBand === 'HIGH') endingType = 'END_IPO_BELL';
+    else if (mBand === 'MID') endingType = 'END_TECH_TITAN';
+    else endingType = 'END_RICH_TYCOON';
+  } else if (oBand === 'MID') {
+    if (mBand === 'HIGH') endingType = 'END_GROUP_PILLAR';
+    else if (mBand === 'MID') endingType = 'END_STEADY_CRAFT';
+    else endingType = 'END_SURVIVOR_GRIT';
+  } else {
+    if (mBand === 'HIGH') endingType = 'END_IDEALIST_POOR';
+    else if (mBand === 'MID') endingType = 'END_PAPER_TIGER';
+    else endingType = 'END_QUIET_RESET';
+  }
+
+  return {
+    management: {
+      grade: mgmtGrade,
+      score: mgmtScore,
+      title: MANAGEMENT_REVIEWS[mgmtGrade].title,
+      comment: MANAGEMENT_REVIEWS[mgmtGrade].comment,
+    },
+    operation: {
+      grade: opGrade,
+      score: opScore,
+      title: OPERATION_REVIEWS[opGrade].title,
+      comment: OPERATION_REVIEWS[opGrade].comment,
+    },
+    ending: VICTORY_ENDINGS[endingType],
+  };
+}

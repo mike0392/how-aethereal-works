@@ -16,21 +16,48 @@ const SURNAMES = [
 const GIVEN_NAMES = [
   '志强', '雨桐', '建国', '思远', '子涵', '浩然', '明轩', '嘉禾', '俊杰', '欣怡',
   '伟涛', '晓峰', '文博', '梓豪', '诗琪', '宇航', '晨曦', '佳宁', '泽宇', '若曦',
-  '海波', '晓敏', '志明', '小伟', '婉清', '大壮', '凌霜', '老周', '舒雅', '凯文',
+  '海波', '晓敏', '志明', '婉清', '凌霜', '舒雅', '家豪', '咏琪', '景行', '芷晴',
+];
+
+/** 外籍/英文名员工库（约 35% 概率出现） */
+const EXPAT_NAMES = [
+  'Oliver', 'Ethan', 'Sophia', 'Chloe', 'Lucas', 'Marcus', 'Vivian', 'Daniel',
+  'Claire', 'Nathan', 'Grace', 'Victor', 'Arthur', 'Elena', 'Julian', 'Hannah',
+  'Raymond', 'Fiona', 'Derek', 'Natalie', 'Sebastian', 'Audrey', 'Liam', 'Isabella',
+  'Kenneth', 'Rachel', 'Vincent', 'Evelyn', 'Adrian', 'Celeste',
+];
+
+/** 按角色优先分配的 36 张八方旅人/维多利亚水彩头像索引（1..36） */
+const ROLE_AVATAR_POOLS: Record<StaffRole, number[]> = {
+  PMO: [1, 14, 29, 24],
+  BD: [2, 9, 16, 25],
+  FIN: [3, 15, 32, 23],
+  DEV: [4, 8, 13, 17, 30],
+  SI_ENG: [5, 12, 31, 35],
+  SEC: [10, 11, 22, 34],
+  FDE: [18, 28],
+};
+
+const TRAINEE_AVATAR_POOL = [6, 7, 35, 30];
+
+const TRAINEE_TRAITS: StaffTrait[] = [
+  { name: '管培新苗', description: '精力旺盛肯学肯干，参与交付满 3 个项目即可转正大幅提效且不涨薪！' },
+  { name: '校园学霸', description: '理论扎实实战尚浅，可顶专业硬门槛，磨炼 3 单后蜕变正式主力' },
+  { name: '职场海绵', description: '低薪高性价比，跟着前辈打满 3 个验收项目即免费升级' },
 ];
 
 const JUNIOR_TRAITS: StaffTrait[] = [
-  { name: '摸鱼达人', description: '带薪拉屎一小时，交付效率 -10%', efficiencyDelta: -10 },
+  { name: '摸鱼达人', description: '带薪喝茶一小时，交付效率 -10%', efficiencyDelta: -10 },
   { name: '复制粘贴侠', description: 'CV 大法好，效率 -6%，偶发质量隐患', efficiencyDelta: -6, riskChanceDelta: 0.08 },
   { name: '甩锅学徒', description: '遇事先拉群，推进偏慢 -8%', efficiencyDelta: -8 },
-  { name: '应届小白', description: '薪资便宜好说话，效率偏低但可塑性尚可', efficiencyDelta: -4 },
+  { name: '应届小白', description: '薪资便宜好说话，效率偏低但稳定性尚可', efficiencyDelta: -4 },
 ];
 
 const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
   BD: [
-    { name: '画饼大师', description: '项目推进 +8%，但偶尔过度承诺', efficiencyDelta: 8, riskChanceDelta: 0.06 },
-    { name: '人脉王', description: '商务沟通顺畅，项目效率 +16%', efficiencyDelta: 16 },
-    { name: '酒桌战神', description: '客情维护极佳，推进 +14%，士气 +2', efficiencyDelta: 14, moraleDelta: 2 },
+    { name: '画饼大师', description: '客户推进 +8%，但偶尔过度承诺', efficiencyDelta: 8, riskChanceDelta: 0.06 },
+    { name: '人脉女王', description: '商务沟通丝滑，项目效率 +16%', efficiencyDelta: 16 },
+    { name: '港岛社交家', description: '客情维护极佳，推进 +14%，士气 +2', efficiencyDelta: 14, moraleDelta: 2 },
     { name: 'PPT造梦师', description: '汇报极佳但落地吃力，效率 +4%', efficiencyDelta: 4 },
     { name: '催款狠人', description: '盯回款毫不手软，效率 +12%', efficiencyDelta: 12 },
   ],
@@ -45,7 +72,7 @@ const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
     { name: '工地战神', description: '机房弱电一手抓，现场效率 +20%', efficiencyDelta: 20 },
     { name: '老实人', description: '兢兢业业不甩锅，忠诚度高且降隐患', efficiencyDelta: 8, riskShield: 1 },
     { name: '线缆魔术师', description: '布线强迫症，验收一次过，效率 +16%', efficiencyDelta: 16, riskShield: 1 },
-    { name: '差旅达人', description: '全年 200 天在客户现场，效率 +12%', efficiencyDelta: 12 },
+    { name: '差旅达人', description: '全年奔波客户现场，效率 +12%', efficiencyDelta: 12 },
     { name: '焊枪老炮', description: '啥老旧设备都能救活，效率 +18%', efficiencyDelta: 18 },
   ],
   SEC: [
@@ -73,7 +100,6 @@ const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
   ],
 };
 
-/** 5 种平衡可控的 FDE 专属被动技能（直聘或培养毕业时自动觉醒其一） */
 export const FDE_PASSIVE_SKILLS: FdePassiveSkill[] = [
   {
     id: 'ARCH_TEMPLATE',
@@ -114,28 +140,29 @@ export function rollFdePassiveSkill(): FdePassiveSkill {
 interface RoleGenerationSpec {
   minSalary: number;
   maxSalary: number;
-  signingFeeRange: [number, number];
-  fdePotentialChance: number;
+  fdePotentialChance: number; // 新人能培养成 FDE 的极少！
 }
 
 const ROLE_SPECS: Record<StaffRole, RoleGenerationSpec> = {
-  BD: { minSalary: 1.8, maxSalary: 3.6, signingFeeRange: [2, 8], fdePotentialChance: 0.25 },
-  DEV: { minSalary: 2.4, maxSalary: 5.4, signingFeeRange: [3, 12], fdePotentialChance: 0.35 },
-  SI_ENG: { minSalary: 2.0, maxSalary: 4.4, signingFeeRange: [2, 9], fdePotentialChance: 0.3 },
-  SEC: { minSalary: 3.6, maxSalary: 6.4, signingFeeRange: [9, 18], fdePotentialChance: 0 },
-  PMO: { minSalary: 1.8, maxSalary: 3.8, signingFeeRange: [2, 7], fdePotentialChance: 0 },
-  FIN: { minSalary: 2.2, maxSalary: 4.0, signingFeeRange: [2, 6], fdePotentialChance: 0 },
-  FDE: { minSalary: 6.2, maxSalary: 7.8, signingFeeRange: [26, 32], fdePotentialChance: 0 },
+  BD: { minSalary: 1.8, maxSalary: 3.6, fdePotentialChance: 0.05 },
+  DEV: { minSalary: 2.4, maxSalary: 5.4, fdePotentialChance: 0.07 },
+  SI_ENG: { minSalary: 2.0, maxSalary: 4.4, fdePotentialChance: 0.06 },
+  SEC: { minSalary: 3.6, maxSalary: 6.4, fdePotentialChance: 0.03 },
+  PMO: { minSalary: 1.8, maxSalary: 3.8, fdePotentialChance: 0.04 },
+  FIN: { minSalary: 2.2, maxSalary: 4.0, fdePotentialChance: 0.03 },
+  FDE: { minSalary: 6.2, maxSalary: 7.8, fdePotentialChance: 0 },
 };
 
 const TIER_EFFICIENCY_BASE: Record<StaffTier, [number, number]> = {
-  JUNIOR: [62, 78],
-  STANDARD: [88, 108],
-  ELITE: [118, 136],
-  ACE: [140, 158],
+  TRAINEE: [52, 66], // 管培生能力低但月薪极低、可满足硬门槛
+  JUNIOR: [68, 82],
+  STANDARD: [92, 112],
+  ELITE: [122, 142],
+  ACE: [148, 166], // 150+ 高能精英每年可能被挖角
 };
 
 const TIER_SALARY_FACTOR: Record<StaffTier, number> = {
+  TRAINEE: 0.32,
   JUNIOR: 0.72,
   STANDARD: 1.0,
   ELITE: 1.24,
@@ -162,32 +189,37 @@ function pickRandom<T>(arr: T[]): T {
 }
 
 function pickUniqueName(existingNames: Set<string>): string {
-  for (let i = 0; i < 30; i += 1) {
-    const candidate = `${pickRandom(SURNAMES)}${pickRandom(GIVEN_NAMES)}`;
+  for (let i = 0; i < 35; i += 1) {
+    // 约 38% 概率为英文名外籍/港岛国际化员工
+    const candidate =
+      Math.random() < 0.38
+        ? pickRandom(EXPAT_NAMES)
+        : `${pickRandom(SURNAMES)}${pickRandom(GIVEN_NAMES)}`;
     if (!existingNames.has(candidate)) {
       existingNames.add(candidate);
       return candidate;
     }
   }
-  return `${pickRandom(SURNAMES)}工#${randInt(10, 99)}`;
+  return `Alex-${randInt(10, 99)}`;
 }
 
+/** 搜索人才仅提高下月 FDE 概率，并不保底一定出现 FDE */
 function rollRole(headhuntBoost: boolean): StaffRole {
   const r = Math.random();
   if (headhuntBoost) {
-    if (r < 0.22) return 'FDE';
-    if (r < 0.44) return 'SEC';
-    if (r < 0.58) return 'DEV';
-    if (r < 0.71) return 'SI_ENG';
-    if (r < 0.81) return 'FIN';
-    if (r < 0.91) return 'BD';
+    if (r < 0.16) return 'FDE'; // 提高概率，绝不保底
+    if (r < 0.33) return 'SEC';
+    if (r < 0.50) return 'DEV';
+    if (r < 0.65) return 'SI_ENG';
+    if (r < 0.77) return 'FIN';
+    if (r < 0.89) return 'BD';
     return 'PMO';
   }
-  if (r < 0.05) return 'FDE';
-  if (r < 0.15) return 'SEC';
-  if (r < 0.36) return 'DEV';
+  if (r < 0.04) return 'FDE';
+  if (r < 0.16) return 'SEC';
+  if (r < 0.37) return 'DEV';
   if (r < 0.56) return 'SI_ENG';
-  if (r < 0.70) return 'FIN';
+  if (r < 0.71) return 'FIN';
   if (r < 0.86) return 'BD';
   return 'PMO';
 }
@@ -196,18 +228,19 @@ function rollTier(role: StaffRole, headhuntBoost: boolean): StaffTier {
   if (role === 'FDE') return 'ACE';
   const r = Math.random();
   if (headhuntBoost) {
-    if (r < 0.10) return 'JUNIOR';
-    if (r < 0.42) return 'STANDARD';
-    if (r < 0.78) return 'ELITE';
+    if (r < 0.12) return 'TRAINEE';
+    if (r < 0.22) return 'JUNIOR';
+    if (r < 0.52) return 'STANDARD';
+    if (r < 0.82) return 'ELITE';
     return 'ACE';
   }
-  if (r < 0.32) return 'JUNIOR';
-  if (r < 0.68) return 'STANDARD';
-  if (r < 0.90) return 'ELITE';
+  if (r < 0.22) return 'TRAINEE'; // 管培生等级
+  if (r < 0.42) return 'JUNIOR';
+  if (r < 0.74) return 'STANDARD';
+  if (r < 0.91) return 'ELITE';
   return 'ACE';
 }
 
-/** 解雇成本统一为 1 个月工资 */
 export function calculateSeveranceCost(staff: Staff, _currentTurn?: number): number {
   return Math.round(staff.monthlySalary * 10) / 10;
 }
@@ -222,39 +255,53 @@ export function generateCandidate(
   const spec = ROLE_SPECS[role];
 
   const trait =
-    tier === 'JUNIOR'
-      ? pickRandom(JUNIOR_TRAITS)
-      : pickRandom(ROLE_TRAITS[role]);
+    tier === 'TRAINEE'
+      ? pickRandom(TRAINEE_TRAITS)
+      : tier === 'JUNIOR'
+        ? pickRandom(JUNIOR_TRAITS)
+        : pickRandom(ROLE_TRAITS[role]);
 
   const [effMin, effMax] = TIER_EFFICIENCY_BASE[tier];
   const baseEff = randInt(effMin, effMax);
-  const finalEff = Math.max(55, Math.min(175, baseEff + (trait.efficiencyDelta ?? 0)));
+  const finalEff = Math.max(48, Math.min(176, baseEff + (trait.efficiencyDelta ?? 0)));
 
-  const baseSalary = randFloat(spec.minSalary, spec.maxSalary);
-  const monthlySalary = Math.max(
-    1.5,
-    Math.round(baseSalary * TIER_SALARY_FACTOR[tier] * 10) / 10,
-  );
+  const monthlySalary =
+    tier === 'TRAINEE'
+      ? randFloat(0.8, 1.2) // 管培生月薪极低
+      : Math.max(
+          1.5,
+          Math.round(randFloat(spec.minSalary, spec.maxSalary) * TIER_SALARY_FACTOR[tier] * 10) /
+            10,
+        );
 
   // 签约金额严格不超过 1.5 倍实际月薪
   const maxAllowedFee = Math.round(monthlySalary * 1.5 * 10) / 10;
   const tierFeeRatio =
-    tier === 'JUNIOR'
-      ? randFloat(0.4, 0.75)
-      : tier === 'STANDARD'
-        ? randFloat(0.6, 1.0)
-        : tier === 'ELITE'
-          ? randFloat(0.9, 1.3)
-          : randFloat(1.15, 1.5);
+    tier === 'TRAINEE'
+      ? randFloat(0.4, 0.8)
+      : tier === 'JUNIOR'
+        ? randFloat(0.4, 0.75)
+        : tier === 'STANDARD'
+          ? randFloat(0.6, 1.0)
+          : tier === 'ELITE'
+            ? randFloat(0.9, 1.3)
+            : randFloat(1.15, 1.5);
   const signingFee = Math.min(
     maxAllowedFee,
-    Math.max(0.8, Math.round(monthlySalary * tierFeeRatio * 10) / 10),
+    Math.max(0.5, Math.round(monthlySalary * tierFeeRatio * 10) / 10),
   );
 
+  // 能培养成为 FDE 的员工极少
   const hasFdePotential =
+    role !== 'FDE' &&
+    tier !== 'TRAINEE' &&
     tier !== 'JUNIOR' &&
-    (role === 'DEV' || role === 'SI_ENG' || role === 'BD') &&
-    Math.random() < (headhuntBoost ? spec.fdePotentialChance + 0.15 : spec.fdePotentialChance);
+    Math.random() < spec.fdePotentialChance;
+
+  const avatarIndex =
+    tier === 'TRAINEE'
+      ? pickRandom(TRAINEE_AVATAR_POOL)
+      : pickRandom(ROLE_AVATAR_POOLS[role]);
 
   return {
     id: nextStaffId(),
@@ -264,7 +311,7 @@ export function generateCandidate(
     monthlySalary,
     signingFee,
     efficiency: finalEff,
-    loyalty: role === 'FDE' ? randInt(75, 88) : randInt(58, 82),
+    loyalty: role === 'FDE' ? randInt(75, 88) : randInt(60, 84),
     traits: [trait],
     fdeSkill: role === 'FDE' ? rollFdePassiveSkill() : undefined,
     hasFdePotential,
@@ -272,12 +319,16 @@ export function generateCandidate(
     assignedProjectId: null,
     fdeTrainingRemaining: 0,
     hiredTurn: 0,
-    avatarSeed: randInt(1, 9999),
+    avatarIndex,
+    traineeCompletedProjects: 0,
+    raiseRefusalCount: 0,
+    activeDebuff: null,
     revealed: false,
     hired: false,
   };
 }
 
+/** 每月招聘 2 张牌（搜索人才挖角不保证必出 FDE，但提供 3 张牌并提高 FDE 出现率） */
 export function drawHrCandidates(
   currentStaff: Staff[],
   headhuntBoost: boolean,
@@ -286,84 +337,127 @@ export function drawHrCandidates(
   const count = headhuntBoost ? 3 : 2;
   const list: StaffCandidate[] = [];
   for (let i = 0; i < count; i += 1) {
-    let forcedRole: StaffRole | undefined;
-    if (headhuntBoost && i === 0) {
-      forcedRole = Math.random() < 0.45 ? 'FDE' : 'SEC';
-    }
-    list.push(generateCandidate(existingNames, headhuntBoost, forcedRole));
+    list.push(generateCandidate(existingNames, headhuntBoost));
   }
   return list;
 }
 
+/**
+ * 初始 5 名核心员工：每次开局能力值随机设定且不低于 110，
+ * 均具备在 9 个月后（第 10 回合起）才能被培养成为 FDE 的潜质！
+ */
 export function createStarterStaff(): Staff[] {
+  const rollStarterEff = () => randInt(110, 128);
   return [
     {
-      id: 'starter_bd_1',
-      name: '林婉清',
-      role: 'BD',
-      tier: 'STANDARD',
-      monthlySalary: 2.5,
+      id: 'starter_peter',
+      name: 'Peter',
+      role: 'PMO',
+      tier: 'ELITE',
+      monthlySalary: 2.8,
       signingFee: 0,
-      efficiency: 98,
-      loyalty: 78,
-      traits: [ROLE_TRAITS.BD[1]],
-      hasFdePotential: false,
+      efficiency: rollStarterEff(),
+      loyalty: 85,
+      traits: [ROLE_TRAITS.PMO[0]],
+      hasFdePotential: true,
+      fdePotentialUnlockTurn: 10, // 9 个月后解锁培养
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarSeed: 101,
+      avatarIndex: 1,
+      isStarter: true,
+      traineeCompletedProjects: 0,
+      raiseRefusalCount: 0,
+      activeDebuff: null,
     },
     {
-      id: 'starter_dev_1',
-      name: '陈默',
+      id: 'starter_coco',
+      name: 'CoCo',
+      role: 'BD',
+      tier: 'ELITE',
+      monthlySalary: 2.8,
+      signingFee: 0,
+      efficiency: rollStarterEff(),
+      loyalty: 84,
+      traits: [ROLE_TRAITS.BD[1]],
+      hasFdePotential: true,
+      fdePotentialUnlockTurn: 10,
+      status: 'IDLE',
+      assignedProjectId: null,
+      fdeTrainingRemaining: 0,
+      hiredTurn: 1,
+      avatarIndex: 2,
+      isStarter: true,
+      traineeCompletedProjects: 0,
+      raiseRefusalCount: 0,
+      activeDebuff: null,
+    },
+    {
+      id: 'starter_leona',
+      name: 'Leona',
+      role: 'FIN',
+      tier: 'ELITE',
+      monthlySalary: 2.9,
+      signingFee: 0,
+      efficiency: rollStarterEff(),
+      loyalty: 86,
+      traits: [ROLE_TRAITS.FIN[2]],
+      hasFdePotential: true,
+      fdePotentialUnlockTurn: 10,
+      status: 'IDLE',
+      assignedProjectId: null,
+      fdeTrainingRemaining: 0,
+      hiredTurn: 1,
+      avatarIndex: 3,
+      isStarter: true,
+      traineeCompletedProjects: 0,
+      raiseRefusalCount: 0,
+      activeDebuff: null,
+    },
+    {
+      id: 'starter_rona',
+      name: 'Rona',
       role: 'DEV',
       tier: 'ELITE',
-      monthlySalary: 3.8,
+      monthlySalary: 3.6,
       signingFee: 0,
-      efficiency: 118,
-      loyalty: 82,
+      efficiency: rollStarterEff(),
+      loyalty: 85,
       traits: [ROLE_TRAITS.DEV[0]],
       hasFdePotential: true,
+      fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarSeed: 202,
+      avatarIndex: 4,
+      isStarter: true,
+      traineeCompletedProjects: 0,
+      raiseRefusalCount: 0,
+      activeDebuff: null,
     },
     {
-      id: 'starter_si_1',
-      name: '张铁柱',
+      id: 'starter_william',
+      name: 'William',
       role: 'SI_ENG',
-      tier: 'STANDARD',
-      monthlySalary: 3.0,
+      tier: 'ELITE',
+      monthlySalary: 3.1,
       signingFee: 0,
-      efficiency: 102,
-      loyalty: 85,
+      efficiency: rollStarterEff(),
+      loyalty: 86,
       traits: [ROLE_TRAITS.SI_ENG[0]],
       hasFdePotential: true,
+      fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarSeed: 303,
-    },
-    {
-      id: 'starter_pmo_1',
-      name: '周静雅',
-      role: 'PMO',
-      tier: 'STANDARD',
-      monthlySalary: 2.4,
-      signingFee: 0,
-      efficiency: 96,
-      loyalty: 84,
-      traits: [ROLE_TRAITS.PMO[0]],
-      hasFdePotential: false,
-      status: 'IDLE',
-      assignedProjectId: null,
-      fdeTrainingRemaining: 0,
-      hiredTurn: 1,
-      avatarSeed: 404,
+      avatarIndex: 5,
+      isStarter: true,
+      traineeCompletedProjects: 0,
+      raiseRefusalCount: 0,
+      activeDebuff: null,
     },
   ];
 }

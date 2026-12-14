@@ -5,7 +5,20 @@ export type TurnPhase =
   | 'EVENT'
   | 'EXEC_ACTION';
 
+/**
+ * 7 大核心职业（除 FDE 外，前台统一使用中文岗位名：
+ * 客户关系 / 方案研发 / 弱电工程 / 网络安全 / 项目管理 / 财务招采 / FDE）
+ */
 export type StaffRole = 'BD' | 'DEV' | 'SI_ENG' | 'SEC' | 'PMO' | 'FIN' | 'FDE';
+
+export type StaffStatus =
+  | 'IDLE'
+  | 'ASSIGNED'
+  | 'LOCKED_OUTSOURCING'
+  | 'TRAINING_FDE';
+
+/** 员工能力档位：新增 TRAINEE（管培生） */
+export type StaffTier = 'TRAINEE' | 'JUNIOR' | 'STANDARD' | 'ELITE' | 'ACE';
 
 export type FdeSkillId =
   | 'ARCH_TEMPLATE'
@@ -23,13 +36,16 @@ export interface FdePassiveSkill {
 
 export type CompanyScaleTier = 1 | 2 | 3;
 
-export type StaffStatus =
-  | 'IDLE'
-  | 'ASSIGNED'
-  | 'LOCKED_OUTSOURCING'
-  | 'TRAINING_FDE';
+export type StaffNegativeEventType =
+  | 'GOSSIP' // 传闲话：1-3月每月降 1 士气
+  | 'SLACKING' // 怠工摸鱼：1-6月自身效率 -30%
+  | 'SICK_LEAVE'; // 病假：当月不能工作
 
-export type StaffTier = 'JUNIOR' | 'STANDARD' | 'ELITE' | 'ACE';
+export interface StaffActiveDebuff {
+  type: StaffNegativeEventType;
+  label: string;
+  remainingMonths: number;
+}
 
 export interface StaffTrait {
   name: string;
@@ -47,16 +63,31 @@ export interface Staff {
   tier: StaffTier;
   monthlySalary: number; // 万元/月
   signingFee: number; // 一次性签约费（万元）
-  efficiency: number; // 能力差距拉大：60 ~ 170
+  efficiency: number;
   loyalty: number; // 0-100
   traits: StaffTrait[];
-  fdeSkill?: FdePassiveSkill; // FDE 角色专属被动技能（平衡可控）
+  fdeSkill?: FdePassiveSkill;
   hasFdePotential: boolean;
+  fdePotentialUnlockTurn?: number; // 初始 5 人需 9 个月后（第 10 回合）方可开启培养
   status: StaffStatus;
   assignedProjectId: string | null;
   fdeTrainingRemaining: number; // 0 表示未在培养
   hiredTurn: number;
-  avatarSeed: number;
+  avatarIndex: number; // 1..36 对应 public/images/portraits/char_XX.jpg
+  isStarter?: boolean;
+
+  // 管培生转正进度（参加完 3 个验收项目后转正，+35 能力且不涨薪）
+  traineeCompletedProjects: number;
+
+  // FDE 加薪周期追踪（入职/晋升满 6 个月后要求加薪 >= 20%）
+  fdeActivatedTurn?: number;
+  nextRaiseDemandTurn?: number;
+  raiseRefusalCount: number;
+
+  // 负面事件与防重复年度追踪（每名员工每年最多 1 次负面事件 / 150+ 每年最多 1 次被挖角）
+  activeDebuff?: StaffActiveDebuff | null;
+  lastNegativeEventYear?: number;
+  lastPoachAttemptYear?: number;
 }
 
 export interface StaffCandidate extends Staff {
@@ -71,12 +102,8 @@ export type ProjectCategory =
   | 'SOFTWARE'
   | 'OUTSOURCING';
 
-/** 外包管理项目 vs 自研项目 */
 export type ProjectDeliveryMode = 'OUTSOURCED_MGMT' | 'IN_HOUSE';
-
-/** 项目规模档位（随市场口碑解锁） */
 export type ProjectScaleTier = 'SMALL' | 'MEDIUM' | 'LARGE' | 'MEGA';
-
 export type BudgetTier = 'FRUGAL' | 'STANDARD' | 'ACCELERATE';
 
 export type BuffItemId =
@@ -90,7 +117,7 @@ export type BuffItemId =
 export interface BuffItemConfig {
   id: BuffItemId;
   name: string;
-  price: number; // 0 表示不可直接购买（仅老板行动获取）
+  price: number;
   purchasable: boolean;
   badge: string;
   description: string;
@@ -107,19 +134,21 @@ export interface ProjectTemplate {
   description: string;
   minBudget: number;
   maxBudget: number;
-  upfrontRatio: number; // 自研项目垫资比例（外包管理单在验收时扣减90%成本，前期垫资极低）
+  upfrontRatio: number;
   minDuration: number;
   maxDuration: number;
   requiredRoles: StaffRole[];
   hardGateRoles?: StaffRole[];
-  fixedComboRequired?: boolean; // 大单/超大单固定职业搭配要求
+  fixedComboRequired?: boolean;
   complianceRequirement: number;
   kpiReward: number;
   reputationReward: number;
-  monthlyPayoutRange?: [number, number]; // 仅外包驻场类按月回款
+  monthlyPayoutRange?: [number, number];
   internalChance: number;
-  minReputation: number; // 口碑门槛
-  allowOutsourcedMgmt?: boolean; // 是否允许生成外包管理项目（默认 true）
+  minReputation: number;
+  /** 系列项目前置模板 ID：完成上一期后才会进入抽牌池 */
+  prerequisiteTemplateId?: string;
+  seriesTag?: string;
 }
 
 export interface Project {
@@ -128,29 +157,31 @@ export interface Project {
   name: string;
   category: ProjectCategory;
   deliveryMode: ProjectDeliveryMode;
-  profitMarginRate: number; // 1.0 = 自研全额毛利，0.2 = 免DEV外包管理，0.30~0.50 = 含DEV外包管理
+  profitMarginRate: number;
   scaleTier: ProjectScaleTier;
-  isLargeOrder: boolean; // 大单/超大单：逾期交付触发严厉违约罚款
+  isLargeOrder: boolean;
   clientName: string;
   description: string;
   isInternal: boolean;
-  totalBudget: number; // 总合同额（万元）
-  upfrontCost: number; // 承接垫资/投标费（万元）
-  monthlyPayout: number; // 人员外包类月结合同额（万元/月）
+  seriesTag?: string;
+  totalBudget: number;
+  upfrontCost: number;
+  monthlyPayout: number;
   durationMonths: number;
   elapsedMonths: number;
-  progress: number; // 0-100
+  progress: number;
   requiredRoles: StaffRole[];
   hardGateRoles: StaffRole[];
   fixedComboRequired: boolean;
   complianceRequirement: number;
-  complianceShield: number; // 书记规劝提供的项目合规保护
+  complianceShield: number;
   kpiReward: number;
   reputationReward: number;
   assignedStaffIds: string[];
-  lockedStaffIds: string[]; // 外包项目次月起已选人员不可撤换减少，但可继续增加
+  lockedStaffIds: string[];
   budgetTier: BudgetTier;
-  activeBuffs: BuffItemId[]; // 本回合贴在该项目上的增益道具
+  activeBuffs: BuffItemId[];
+  purchasedBuffThisTurn: boolean; // 每月每个项目最多购买一款付费道具
   vendorCouponApplied: boolean;
   secretaryShieldActive: boolean;
   bossRescuedThisTurn: boolean;
@@ -161,7 +192,7 @@ export interface ProjectOpportunity extends Project {
   revealed: boolean;
   decision: 'PENDING' | 'ACCEPTED' | 'SKIPPED' | 'BID_LOST';
   hasCompetitor: boolean;
-  baseBidWinRate: number; // 50..100（无竞争者为 100）
+  baseBidWinRate: number; // 30..100（无竞争者为 100）
   competitorName?: string;
   lastBidRollNote?: string;
 }
@@ -184,7 +215,9 @@ export type EventCategory =
   | 'PARTNER_SLEEPWALK'
   | 'AUDIT_STORM'
   | 'CLIENT_CHAOS'
-  | 'TEAM_CRISIS';
+  | 'TEAM_CRISIS'
+  | 'HK_SPECIAL'
+  | 'POSITIVE_OPPORTUNITY';
 
 export type NpcAvatarType =
   | 'leader'
@@ -194,7 +227,11 @@ export type NpcAvatarType =
   | 'engineer'
   | 'vendor'
   | 'hr'
-  | 'sec';
+  | 'sec'
+  | 'icac'
+  | 'labour'
+  | 'itib'
+  | 'ird';
 
 export interface MetricDelta {
   cash?: number;
@@ -233,30 +270,31 @@ export interface EventCard {
   npcName: string;
   npcRole: string;
   npcAvatar: NpcAvatarType;
+  sketchImage: string; // /images/events/{id}.jpg 独立素描插画
   dialogue: string;
   contextNote: string;
   requiredCategory?: ProjectCategory;
+  requiredMonth?: number; // 4 = 复活节, 12 = 圣诞节等
   minTurn?: number;
   triggerWhenLowCash?: boolean;
   triggerWhenHasFdeOrSenior?: boolean;
   options: [EventOption, EventOption, EventOption];
 }
 
-/** 月结时间推进期间小概率弹出的即时抉择事件（每月 0~2 次） */
 export type MidMonthEventKind = 'EXTRA_EXPENSE_MORALE' | 'EXTRA_INCOME_COMPLIANCE';
 
 export interface MidMonthPopupEvent {
   id: string;
-  day: number; // 触发日期 5..26
+  day: number;
   kind: MidMonthEventKind;
   title: string;
   npcName: string;
   npcRole: string;
   npcAvatar: NpcAvatarType;
   description: string;
-  cashDelta: number; // 负数=额外费用，正数=额外收入
-  moraleDelta?: number; // 接受后提升士气
-  complianceDelta?: number; // 接受后减少合规
+  cashDelta: number;
+  moraleDelta?: number;
+  complianceDelta?: number;
   auditRiskChance?: number;
   auditRiskTitle?: string;
   acceptLabel: string;
@@ -267,10 +305,13 @@ export interface MidMonthPopupEvent {
 export type ExecActionId =
   | 'FIREFIGHT'
   | 'HEADHUNT'
-  | 'DINE_VENDOR'
+  | 'BIZ_RECEPTION' // 原请供应商吃饭 -> 商务接待
   | 'BEG_FUNDS'
   | 'PR_PROMOTION'
-  | 'REST_RECOVER';
+  | 'REST_RECOVER'
+  | 'HQ_MEETING' // 新增：和母公司开会疏通关系
+  | 'EMBEZZLE_LOTTERY' // 新增：挪用公款50万买六合彩
+  | 'WORKOUT'; // 新增：锻炼身体
 
 export interface ExecActionLog {
   actionId: ExecActionId;
@@ -278,10 +319,16 @@ export interface ExecActionLog {
   summary: string;
   stampText: string;
   stampTone: 'green' | 'red' | 'amber';
+  specialModal?: {
+    title: string;
+    description: string;
+    image: string;
+    effectsLine: string;
+  };
 }
 
 export interface DailyLogEntry {
-  day: number; // 1..30
+  day: number;
   title: string;
   detail: string;
   tone: 'income' | 'expense' | 'progress' | 'warning' | 'milestone';
@@ -326,40 +373,73 @@ export interface MonthlyProjectSummary {
   completed: boolean;
   overdue: boolean;
   payoutCash: number;
-  subcontractCost: number; // 外包管理项目验收扣减成本
-  overdueFine: number; // 大单逾期罚款
+  subcontractCost: number;
+  overdueFine: number;
   kpiDelta: number;
   reputationDelta: number;
   statusStamp?: string;
 }
 
-/** 月结财务报表（利润表 + 现金流结构） */
+/** 月结人力模块中的 FDE 加薪请求（交互式：玩家需选择同意或拒绝） */
+export interface FdeRaiseRequest {
+  id: string;
+  staffId: string;
+  staffName: string;
+  avatarIndex: number;
+  currentSalary: number;
+  raisePct: number; // >= 20%
+  proposedSalary: number;
+  refusalCountBefore: number;
+  status: 'PENDING' | 'ACCEPTED' | 'REFUSED_STAYED' | 'REFUSED_QUIT';
+  outcomeNote?: string;
+}
+
+export interface StaffHrReportEvent {
+  id: string;
+  staffName: string;
+  role: StaffRole;
+  kind:
+    | 'TRAINEE_PROMOTED'
+    | 'FDE_GRADUATED'
+    | 'GOSSIP'
+    | 'SLACKING'
+    | 'SICK_LEAVE'
+    | 'LOTTERY_JACKPOT'
+    | 'POACHED'
+    | 'POACH_BLOCKED_MORALE'
+    | 'ATTRITION';
+  title: string;
+  detail: string;
+  tone: 'positive' | 'warning' | 'danger' | 'celebration';
+}
+
 export interface MonthlyFinancialStatement {
-  // 一、营业收入构成
-  inHouseProjectRevenue: number; // 自研项目验收收入
-  outsourcedMgmtRevenue: number; // 外包管理项目合同收入
-  staffOutsourcingRevenue: number; // 人员外包月结收入
-  otherRevenue: number; // 补贴 / 化缘 / 折扣返利 / 月中表外增收
+  inHouseProjectRevenue: number;
+  outsourcedMgmtRevenue: number;
+  staffOutsourcingRevenue: number;
+  otherRevenue: number;
   totalRevenue: number;
 
-  // 二、营业直接成本
-  subcontractCost: number; // 外包管理项目 90% 分包结算成本
-  projectDirectCost: number; // 项目加速费 / 扣减折让（不含前期已付垫资）
+  subcontractCost: number;
+  projectDirectCost: number;
   totalDirectCost: number;
   grossProfit: number;
   grossMarginPct: number;
 
-  // 三、期间费用与营业外支出
-  payrollExpense: number; // 薪酬福利
-  overheadExpense: number; // 办公室房租 + 云服务 + 工位
-  moraleWelfareExpense: number; // 月中额外团建福利费用
-  fineAndAuditExpense: number; // 大单逾期罚款 + 违约金 + 审计罚款
+  payrollExpense: number;
+  overheadExpense: number;
+  moraleWelfareExpense: number;
+  fineAndAuditExpense: number;
   totalOperatingExpense: number;
 
-  // 四、净利润与现金结余
   netProfit: number;
   openingCash: number;
   closingCash: number;
+
+  // 环比上月对比
+  prevMonthRevenue?: number;
+  prevMonthNetProfit?: number;
+  prevMonthCash?: number;
 }
 
 export interface MonthlyReport {
@@ -381,6 +461,8 @@ export interface MonthlyReport {
     tier: CompanyScaleTier;
     label: string;
     newMaxHeadcount: number;
+    newMaxActiveProjects: number;
+    sketchImage: string;
   };
   fdePassiveTriggers?: string[];
   productizationAwardedCount?: number;
@@ -388,15 +470,40 @@ export interface MonthlyReport {
   attritionStaffNames: string[];
   hospitalizedNotice?: string;
   auditLiquidation?: AuditLiquidationSummary;
+
+  // 月报人力模块新增事件
+  hrEvents: StaffHrReportEvent[];
+  fdeRaiseRequests: FdeRaiseRequest[];
+  annualBonusDecision?: {
+    fiscalYear: number;
+    totalPayroll: number;
+    chosenOptionId: 'PENDING' | 'NONE' | 'NORMAL' | 'GENEROUS';
+    outcomeNote?: string;
+  };
+  lotteryWinnerPopup?: {
+    staffName: string;
+    role: StaffRole;
+    prizeText: string;
+    dismissed: boolean;
+  };
 }
+
+export type EvaluationGrade = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export type EndingType =
   | 'BANKRUPT'
   | 'KPI_DISMISSED'
   | 'AUDIT_MELTDOWN'
-  | 'VICTORY_UNICORN'
-  | 'VICTORY_STEADY'
-  | 'VICTORY_SURVIVOR';
+  // 9 种 24 个月通关结局（管理等级 × 运营等级 3×3 矩阵）
+  | 'END_IPO_BELL' // 高管 × 高营：港交所上市敲钟传奇！
+  | 'END_TECH_TITAN' // 中管 × 高营：行业霸主独角兽
+  | 'END_RICH_TYCOON' // 低管 × 高营：土豪暴发户传奇
+  | 'END_GROUP_PILLAR' // 高管 × 中营：集团数字化柱石
+  | 'END_STEADY_CRAFT' // 中管 × 中营：稳健小而美工坊
+  | 'END_SURVIVOR_GRIT' // 低管 × 中营：夹缝极限生还者
+  | 'END_IDEALIST_POOR' // 高管 × 低营：口碑封神穷开心
+  | 'END_PAPER_TIGER' // 中管 × 低营：面子工程大师
+  | 'END_QUIET_RESET'; // 低管 × 低营：体面转身再出发
 
 export interface GameMetrics {
   cash: number;
@@ -405,6 +512,7 @@ export interface GameMetrics {
   morale: number;
   reputation: number;
   bossHp: number;
+  maxBossHp: number; // 可通过【锻炼身体】永久提升 +5
 }
 
 export interface HistoryPoint {
@@ -435,40 +543,50 @@ export interface CareerStats {
   auditsSurvived: number;
   risksExploded: number;
   beggingCount: number;
+  poachedCount: number;
+  lotteryWinnersCount: number;
 }
 
 export interface GameState {
   version: number;
-  turn: number; // 1..36
-  maxTurns: number; // 36
+  turn: number;
+  maxTurns: number;
   phase: TurnPhase;
   metrics: GameMetrics;
   negativeCashStreak: number;
-  companyScaleTier: CompanyScaleTier; // 1=12人, 2=18人, 3=25人(封顶)
+  companyScaleTier: CompanyScaleTier; // 1=10人/5单, 2=15人/7单, 3=20人/9单
   maxHeadcount: number;
   maxActiveProjects: number;
   staff: Staff[];
   activeProjects: Project[];
+  completedTemplateIds: string[]; // 记录已完成的模板 ID，用于解锁系列二期/衍生项目
   buffInventory: Record<BuffItemId, number>;
   auditRisks: AuditRisk[];
   internalCompletedThisQuarter: number;
-  inHouseProductCounter: number; // 自研项目每完成 3 单获得 1-2 次产品化道具
+  inHouseProductCounter: number;
 
   // Phase 1 月结数据
   pendingReport: MonthlyReport | null;
 
-  // Phase 2 HR 抽卡池（默认 2 张，挖角 3 张）
+  // Phase 2 HR 抽卡池
   hrCandidates: StaffCandidate[];
   hrRerolledThisTurn: boolean;
   headhuntBoostActive: boolean;
   headhuntBoostNextTurn: boolean;
 
-  // Phase 3 项目抽卡池
+  // Phase 3 项目 10 牌盲选池（按公司规模每月可翻 3/4/5 张）
   projectOpportunities: ProjectOpportunity[];
-  vendorDinnerShieldTurns: number;
+  projectFlipQuota: number;
+  projectFlipsUsed: number;
 
-  // Phase 4 突发事件
+  // 商务接待 / 特殊升级增益
+  vendorDinnerShieldTurns: number;
+  vendorPerfectShieldNextTurn: boolean; // KTV/赛马升级：完全消除下月伙伴梦游
+  outsourceCostBonusDiscountNextTurn: number; // KTV/赛马升级：下月外包成本额外 -5%
+
+  // Phase 4 突发事件（支持确认前自由切换选项）
   currentEvent: EventCard | null;
+  draftEventOptionId: string | null;
   selectedEventOptionId: string | null;
   lastEventResult: {
     optionLabel: string;
@@ -479,7 +597,9 @@ export interface GameState {
   } | null;
   recentEventIds: string[];
 
-  // Phase 5 老板自由事项
+  // Phase 5 领导行动（锻炼身体可让下月行动 3 次）
+  execActionsLimitThisTurn: number;
+  execActionsLimitNextTurn: number;
   execActionsUsed: ExecActionId[];
   execActionLogs: ExecActionLog[];
   bossHospitalizedThisTurn: boolean;

@@ -1,214 +1,347 @@
-import { Award, Newspaper, RotateCcw, Skull, TrendingUp } from 'lucide-react';
-import type { EndingType, GameState } from '../types/game';
+import { useState } from 'react';
+import {
+  Award,
+  BarChart3,
+  Crown,
+  RotateCcw,
+  Skull,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { evaluateFinalRun } from '../data/endings';
+import { audioEngine } from '../engine/audioEngine';
+import type { GameAction } from '../engine/gameReducer';
+import type { EndingType, EvaluationGrade, GameState } from '../types/game';
 import { ComicStamp } from './ComicVisuals';
 
 interface EndingModalProps {
   state: GameState;
-  onRestart: () => void;
+  dispatch: React.Dispatch<GameAction>;
 }
 
-const ENDING_META: Record<
-  EndingType,
-  {
-    isVictory: boolean;
-    headline: string;
-    subhead: string;
-    stampText: string;
-    stampTone: 'red' | 'green' | 'amber';
-  }
+const GRADE_STYLE: Record<
+  EvaluationGrade,
+  { bg: string; text: string; border: string }
+> = {
+  S: { bg: 'bg-[#F2C96B]', text: 'text-[#322318]', border: 'border-[#8A5410]' },
+  A: { bg: 'bg-[#D7EBE2]', text: 'text-[#1D4E3E]', border: 'border-[#2E6B5E]' },
+  B: { bg: 'bg-[#DCE8F2]', text: 'text-[#1F4A66]', border: 'border-[#3A637B]' },
+  C: { bg: 'bg-[#F5E4BE]', text: 'text-[#7A4B16]', border: 'border-[#B45309]' },
+  D: { bg: 'bg-[#FDF2EE]', text: 'text-[#9B2C2C]', border: 'border-[#9B2C2C]' },
+};
+
+const FAILURE_META: Record<
+  'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN',
+  { title: string; headline: string; stamp: string }
 > = {
   BANKRUPT: {
-    isVictory: false,
-    headline: '突发快讯：知名 IT 子公司现金流彻底枯竭，宣告破产清算！',
-    subhead: '“项目回款永远在路上，发薪日却从未迟到。”',
-    stampText: '破产清算',
-    stampTone: 'red',
+    title: '资金链断裂 · 宣告破产',
+    headline: '《突发！何以美好 IT 子公司现金连续三月赤字，正式启动清算！》',
+    stamp: '资金断裂',
   },
   KPI_DISMISSED: {
-    isVictory: false,
-    headline: '集团人事任免通报：年度考核未达标，子公司负责人就地免职！',
-    subhead: '“光活下来不够，年底那张考核打分表才是生死状。”',
-    stampText: '考核免职',
-    stampTone: 'red',
+    title: '年度考核未达标 · 就地免职',
+    headline: '《集团人事快报：因财年末内部考核未及 60 分，子公司总经理即刻调离！》',
+    stamp: '考核免职',
   },
   AUDIT_MELTDOWN: {
-    isVictory: false,
-    headline: '特大号外：审计合规值跌破熔断红线，专案组连夜进驻接管！',
-    subhead: '“所有曾经偷过的懒和补过的假截图，审计都会替你记着。”',
-    stampText: '审计熔断',
-    stampTone: 'red',
-  },
-  VICTORY_UNICORN: {
-    isVictory: true,
-    headline: '行业传奇：《何以美好》两年逆风翻盘，加冕科技标杆独角兽！',
-    subhead: '“顶住内审高压，熬死梦游友商，利润、口碑、考核全面登顶！”',
-    stampText: '独角兽传奇',
-    stampTone: 'green',
-  },
-  VICTORY_STEADY: {
-    isVictory: true,
-    headline: '年度喜报：《何以美好》两年稳健收官，荣升集团核心柱石！',
-    subhead: '“一手紧抓合规红线，一手死守项目交付，堪称职场经营教科书。”',
-    stampText: '集团柱石',
-    stampTone: 'green',
-  },
-  VICTORY_SURVIVOR: {
-    isVictory: true,
-    headline: '奇迹生还：历经 24 个月腥风血雨，《何以美好》硬生生活下来了！',
-    subhead: '“虽几度濒临破产与过劳送医，但你终究带着团队熬完了全部两个财年！”',
-    stampText: '夹缝生还',
-    stampTone: 'amber',
+    title: '审计合规熔断 · 停业调查',
+    headline: '《重磅通报！内控合规值跌破 20 红线，全司业务紧急封存核查！》',
+    stamp: '审计熔断',
   },
 };
 
-export function EndingModal({ state, onRestart }: EndingModalProps) {
-  if (!state.ending) return null;
-
-  const meta = ENDING_META[state.ending];
-  const { metrics, stats, history } = state;
-  const maxAbsCash = Math.max(
-    100,
-    ...history.map((h) => Math.abs(h.cash)),
-  );
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/75 p-4 backdrop-blur-xs">
-      <div className="comic-box animate-pop-in max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-[#F8F3E8] p-5 sm:p-7">
-        {/* Newspaper Masthead */}
-        <div className="border-y-4 border-double border-zinc-900 py-3 text-center">
-          <div className="flex items-center justify-center gap-2 text-xs font-black tracking-[0.25em] text-zinc-600">
-            <Newspaper className="h-4 w-4" />
-            THE AETHEREAL CHRONICLE · 职场经营结算特刊
-          </div>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-zinc-950 sm:text-3xl">
-            《何以美好》终局号外
-          </h1>
-          <div className="mt-1 flex items-center justify-center gap-4 text-[11px] font-bold text-zinc-600">
-            <span>
-              存活周期：第 {Math.min(state.turn - 1, state.maxTurns)} / {state.maxTurns} 个月
-            </span>
-            <span>·</span>
-            <span>最终在职团队：{state.staff.length} 人</span>
-            <span>·</span>
-            <span>剩余未闭环隐患：{state.auditRisks.length} 条</span>
-          </div>
-        </div>
-
-        {/* Headline + Big Rubber Stamp */}
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 border-b-2 border-zinc-900 pb-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="flex items-center gap-2">
-              {meta.isVictory ? (
-                <Award className="h-6 w-6 shrink-0 text-emerald-700" />
-              ) : (
-                <Skull className="h-6 w-6 shrink-0 text-red-700" />
-              )}
-              <h2 className="text-lg font-black leading-snug text-zinc-950 sm:text-xl">
-                {meta.headline}
-              </h2>
-            </div>
-            <p className="mt-1.5 text-sm font-bold italic text-zinc-600">
-              {meta.subhead}
-            </p>
-            {state.endingReason && (
-              <p className="mt-2 rounded-lg border-2 border-zinc-900 bg-white p-3 text-xs font-bold text-zinc-800">
-                {state.endingReason}
-              </p>
-            )}
-          </div>
-          <ComicStamp
-            text={meta.stampText}
-            tone={meta.stampTone}
-            size="lg"
-            animate
-            className="shrink-0"
-          />
-        </div>
-
-        {/* Final Metrics & Career Scorecard */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          <StatTile label="最终账面现金" value={`${metrics.cash} 万`} />
-          <StatTile label="最终内部考核" value={`${metrics.kpi} / 100`} />
-          <StatTile label="最终审计合规" value={`${metrics.compliance} / 100`} />
-          <StatTile label="最终市场口碑" value={`${metrics.reputation} / 100`} />
-          <StatTile
-            label="自研 / 外包管理交付"
-            value={`${stats.inHouseCompleted} / ${stats.outsourcedMgmtCompleted} 个`}
-          />
-          <StatTile
-            label="大单累计逾期罚款"
-            value={`-${stats.totalOverdueFines} 万`}
-          />
-          <StatTile
-            label="培养 SSR FDE"
-            value={`${stats.fdeCultivatedCount} 人`}
-          />
-          <StatTile label="累计总营收" value={`+${stats.totalRevenue} 万`} />
-          <StatTile label="累计总支出" value={`-${stats.totalExpense} 万`} />
-          <StatTile
-            label="历经审计 / 爆雷"
-            value={`${stats.auditsSurvived} 次 / ${stats.risksExploded} 雷`}
-          />
-        </div>
-
-        {/* Simple Cash History Mini Bar Chart */}
-        {history.length > 1 && (
-          <div className="comic-box-sm mt-4 rounded-lg bg-white p-3.5">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-black text-zinc-800">
-              <TrendingUp className="h-4 w-4 text-emerald-700" />
-              全周期现金流走势（按月）
-            </div>
-            <div className="flex h-20 items-end gap-1 overflow-x-auto pt-2">
-              {history.map((pt) => {
-                const heightPct = Math.max(
-                  8,
-                  Math.round((Math.abs(pt.cash) / maxAbsCash) * 100),
-                );
-                return (
-                  <div
-                    key={pt.turn}
-                    className="group relative flex min-w-[10px] flex-1 flex-col items-center justify-end h-full"
-                    title={`M${pt.turn}: 现金 ${pt.cash}万 | KPI ${pt.kpi} | 合规 ${pt.compliance}`}
-                  >
-                    <div
-                      className={`w-full rounded-t border border-zinc-900 ${
-                        pt.cash < 0 ? 'bg-red-500' : 'bg-emerald-400'
-                      }`}
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-1 flex justify-between text-[10px] font-bold text-zinc-500">
-              <span>开局 M0</span>
-              <span>悬停柱体查看各月现金/KPI/合规</span>
-              <span>终局 M{history[history.length - 1].turn}</span>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-6 flex justify-center">
-          <button
-            type="button"
-            onClick={onRestart}
-            className="comic-btn flex items-center gap-2 rounded-lg bg-amber-300 px-7 py-3 text-base font-black text-zinc-950 hover:bg-amber-400"
-          >
-            <RotateCcw className="h-5 w-5" />
-            撕掉这份报纸，重开一局！
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+function isFailureEnding(
+  e: EndingType,
+): e is 'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN' {
+  return e === 'BANKRUPT' || e === 'KPI_DISMISSED' || e === 'AUDIT_MELTDOWN';
 }
 
-function StatTile({ label, value }: { label: string; value: string }) {
+export function EndingModal({ state, dispatch }: EndingModalProps) {
+  const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
+
+  if (!state.ending) return null;
+
+  const isFailure = isFailureEnding(state.ending);
+  const evalReport = !isFailure ? evaluateFinalRun(state) : null;
+  const failMeta = isFailureEnding(state.ending)
+    ? FAILURE_META[state.ending]
+    : null;
+  const chartData = state.history.map((h) => ({
+    name: h.turn === 0 ? '开局' : `M${h.turn}`,
+    现金: h.cash,
+    净利: h.netProfit,
+    考核: h.kpi,
+    合规: h.compliance,
+    士气: h.morale,
+    口碑: h.reputation,
+  }));
+
+  const handleRestart = () => {
+    audioEngine.playSfx('click');
+    dispatch({ type: 'RESET_GAME' });
+  };
+
   return (
-    <div className="comic-box-sm rounded-lg bg-white p-2.5 text-center">
-      <div className="text-[11px] font-bold text-zinc-500">{label}</div>
-      <div className="mt-0.5 text-base font-black text-zinc-950 tabular-nums">
-        {value}
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#1A110A]/85 p-3 backdrop-blur-sm sm:p-5">
+      <div className="storybook-panel animate-pop-in my-auto max-h-[94vh] w-full max-w-5xl overflow-y-auto">
+        {/* Top Banner */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] px-6 py-4 text-[#FAF3E0] ${
+            isFailure ? 'bg-[#7A1E1A]' : 'bg-[#322318]'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <span className="brass-icon-btn flex h-10 w-10 items-center justify-center text-[#322318]">
+              {isFailure ? (
+                <Skull className="h-5 w-5 text-[#9B2C2C]" />
+              ) : (
+                <Crown className="h-5 w-5 text-[#8A5410]" />
+              )}
+            </span>
+            <div>
+              <div className="text-[11px] font-black tracking-[0.2em] text-amber-200 uppercase">
+                {isFailure
+                  ? `第 ${Math.min(state.turn - 1, state.maxTurns)} 月 · 经营终结特刊`
+                  : '24 MONTHS COMPLETE · 两年大通关终局结算'}
+              </div>
+              <h1 className="font-storybook text-xl font-black sm:text-2xl">
+                {evalReport ? evalReport.ending.title : failMeta?.title}
+              </h1>
+            </div>
+          </div>
+
+          <ComicStamp
+            text={evalReport ? evalReport.ending.stamp : failMeta?.stamp ?? '终局'}
+            tone={isFailure ? 'red' : 'amber'}
+            size="lg"
+            animate
+          />
+        </div>
+
+        <div className="space-y-5 bg-[#FAF3E0] p-5 sm:p-6">
+          {/* Victory Hand-Drawn Octopath Ending Artwork + Dual Grade Review */}
+          {evalReport ? (
+            <div className="grid gap-5 lg:grid-cols-12">
+              {/* Left: Octopath Ending Artwork */}
+              <div className="lg:col-span-6">
+                <div className="relative overflow-hidden rounded-2xl border-2 border-[#322318] bg-[#241810] shadow-[4px_4px_0px_#322318]">
+                  <img
+                    src={evalReport.ending.artwork}
+                    alt={evalReport.ending.title}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                  <div className="border-t-2 border-[#C59449] bg-[#322318] px-4 py-3 text-[#FAF3E0]">
+                    <div className="text-[11px] font-bold text-amber-300">
+                      {evalReport.ending.subtitle}
+                    </div>
+                    <div className="font-storybook mt-0.5 text-sm font-black">
+                      {evalReport.ending.headline}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 rounded-xl border-2 border-[#322318]/40 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#322318]">
+                  {evalReport.ending.epilogue}
+                </p>
+              </div>
+
+              {/* Right: Dual Grade Cards (Management S-D + Operation S-D) */}
+              <div className="flex flex-col justify-between gap-3.5 lg:col-span-6">
+                {/* 1. Management Grade (Non-Financial) */}
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[3px_3px_0px_#322318]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
+                        <Award className="h-4 w-4 text-[#2E6B5E]" />
+                        管理评价（非财务维度：考核/合规/士气/口碑）
+                      </div>
+                      <div className="font-storybook mt-1 text-base font-black text-[#322318]">
+                        {evalReport.management.title}
+                      </div>
+                    </div>
+                    <div
+                      className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border-2 shadow-[2px_2px_0px_#322318] ${GRADE_STYLE[evalReport.management.grade].bg} ${GRADE_STYLE[evalReport.management.grade].border} ${GRADE_STYLE[evalReport.management.grade].text}`}
+                    >
+                      <span className="font-octo-latin text-2xl font-black leading-none">
+                        {evalReport.management.grade}
+                      </span>
+                      <span className="text-[10px] font-black">
+                        {evalReport.management.score}分
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2.5 rounded-xl bg-[#FAF3E0] p-3 text-xs font-bold leading-relaxed text-[#4B3626]">
+                    “{evalReport.management.comment}”
+                  </p>
+                </div>
+
+                {/* 2. Operation Grade (Financial) */}
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[3px_3px_0px_#322318]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
+                        <TrendingUp className="h-4 w-4 text-[#D97724]" />
+                        运营评价（财务维度：现金/营收/盈利/规模）
+                      </div>
+                      <div className="font-storybook mt-1 text-base font-black text-[#322318]">
+                        {evalReport.operation.title}
+                      </div>
+                    </div>
+                    <div
+                      className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border-2 shadow-[2px_2px_0px_#322318] ${GRADE_STYLE[evalReport.operation.grade].bg} ${GRADE_STYLE[evalReport.operation.grade].border} ${GRADE_STYLE[evalReport.operation.grade].text}`}
+                    >
+                      <span className="font-octo-latin text-2xl font-black leading-none">
+                        {evalReport.operation.grade}
+                      </span>
+                      <span className="text-[10px] font-black">
+                        {evalReport.operation.score}分
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2.5 rounded-xl bg-[#FAF3E0] p-3 text-xs font-bold leading-relaxed text-[#4B3626]">
+                    “{evalReport.operation.comment}”
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-5">
+              <div className="font-storybook text-lg font-black text-[#8C1D18]">
+                {failMeta?.headline}
+              </div>
+              <p className="mt-2 text-sm font-bold leading-relaxed text-[#4B3626]">
+                {state.endingReason}
+              </p>
+            </div>
+          )}
+
+          {/* 24-Month Multi-Metric Recharts Line Chart */}
+          <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[3px_3px_0px_#322318]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-[#8B4A1B]" />
+                <h2 className="font-storybook text-sm font-black text-[#322318]">
+                  📈 24 个月经营指标演变折线图
+                </h2>
+              </div>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setChartTab('METRICS')}
+                  className={`rounded-full border px-3 py-1 text-xs font-black ${
+                    chartTab === 'METRICS'
+                      ? 'border-[#322318] bg-[#322318] text-amber-200'
+                      : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532]'
+                  }`}
+                >
+                  四维管理指标（0–100）
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartTab('CASH')}
+                  className={`rounded-full border px-3 py-1 text-xs font-black ${
+                    chartTab === 'CASH'
+                      ? 'border-[#322318] bg-[#322318] text-amber-200'
+                      : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532]'
+                  }`}
+                >
+                  现金与月净利曲线（万元）
+                </button>
+              </div>
+            </div>
+
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                {chartTab === 'METRICS' ? (
+                  <LineChart
+                    data={chartData}
+                    margin={{ top: 6, right: 18, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2D3B8" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5C4532' }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#5C4532' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FAF3E0',
+                        border: '2px solid #322318',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Line type="monotone" dataKey="考核" stroke="#3A637B" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="合规" stroke="#6E4F7D" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="士气" stroke="#B84B4B" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="口碑" stroke="#D97724" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                  </LineChart>
+                ) : (
+                  <LineChart
+                    data={chartData}
+                    margin={{ top: 6, right: 18, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2D3B8" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5C4532' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#5C4532' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FAF3E0',
+                        border: '2px solid #322318',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Line type="monotone" dataKey="现金" stroke="#2E6B5E" strokeWidth={2.8} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="净利" stroke="#D97724" strokeWidth={2.2} dot={{ r: 2.5 }} />
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Career Summary Strip */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+            {[
+              ['期末现金', `${state.metrics.cash} 万`],
+              ['累计总营收', `${state.stats.totalRevenue} 万`],
+              ['验收总项目', `${state.stats.completedProjects} 单`],
+              ['公司最终规模', `${state.companyScaleTier} 档 (${state.staff.length}人)`],
+              ['自研 / 外包完工', `${state.stats.inHouseCompleted} / ${state.stats.outsourcedMgmtCompleted}`],
+              ['被挖角 / 中彩票', `${state.stats.poachedCount} / ${state.stats.lotteryWinnersCount} 人`],
+            ].map(([label, val]) => (
+              <div
+                key={label}
+                className="rounded-xl border border-[#322318]/40 bg-[#F5EAD2] px-3 py-2 text-center"
+              >
+                <div className="text-[10px] font-bold text-[#7A614A]">{label}</div>
+                <div className="mt-0.5 text-sm font-black text-[#322318]">
+                  {val}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Restart CTA */}
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="victorian-primary-btn px-9 py-3 text-base"
+            >
+              <RotateCcw className="h-5 w-5" />
+              开启全新 24 个月征程（冲刺其他结局！）
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

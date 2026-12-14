@@ -1,508 +1,444 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertOctagon,
+  AlertTriangle,
   ArrowRight,
+  Briefcase,
+  Building2,
   CalendarDays,
   CheckCircle2,
   FastForward,
   FileSpreadsheet,
+  Gift,
+  PartyPopper,
   Play,
-  Receipt,
   ShieldAlert,
-  SkipForward,
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   PROJECT_CATEGORY_META,
   PROJECT_DELIVERY_META,
-  PROJECT_SCALE_META,
   STAFF_ROLE_META,
 } from '../data/buffItems';
+import { buildAnnualBonusOptions } from '../data/events';
+import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
-import type { GameState, MidMonthPopupEvent } from '../types/game';
+import type { GameState } from '../types/game';
 import { ComicStamp, NpcComicAvatar, StaffComicAvatar } from './ComicVisuals';
+import { SketchArtwork } from './SketchArtwork';
 
 interface SettlementPhaseProps {
   state: GameState;
   dispatch: React.Dispatch<GameAction>;
-  onConfirm: () => void;
-  onOpenEnding: () => void;
 }
 
-export function SettlementPhase({
-  state,
-  dispatch,
-  onConfirm,
-  onOpenEnding,
-}: SettlementPhaseProps) {
+type ReportTab = 'BUSINESS' | 'FINANCE' | 'HR' | 'RISK';
+
+const CONFETTI_PIECES = Array.from({ length: 18 }, (_, i) => ({
+  left: `${5 + ((i * 19) % 90)}%`,
+  delay: `${(i % 6) * 0.35}s`,
+  color: ['#D97724', '#F2C96B', '#9B2C2C', '#4F7768', '#FAF3E0'][i % 5],
+}));
+
+function formatMomDelta(curr: number, prev?: number, unit = '万') {
+  if (prev === undefined) return null;
+  const diff = Math.round((curr - prev) * 10) / 10;
+  const pct =
+    prev !== 0 ? Math.round(((curr - prev) / Math.abs(prev)) * 100) : null;
+  const positive = diff >= 0;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-black ${
+        positive
+          ? 'bg-[#E7F4EE] text-[#1F5447]'
+          : 'bg-[#FDF2EE] text-[#9B2C2C]'
+      }`}
+    >
+      {positive ? (
+        <TrendingUp className="h-3 w-3" />
+      ) : (
+        <TrendingDown className="h-3 w-3" />
+      )}
+      环比 {diff >= 0 ? '+' : ''}
+      {diff}
+      {unit}
+      {pct !== null ? ` (${pct >= 0 ? '+' : ''}${pct}%)` : ''}
+    </span>
+  );
+}
+
+export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
   const report = state.pendingReport;
 
-  // 第一回合：开局就职简报
-  if (state.turn === 1 || !report) {
+  // ========== 第 1 回合开局简报（彻底修复标题与背景色块重叠！） ==========
+  if (!report) {
     return (
-      <section className="mx-auto max-w-5xl space-y-5">
-        <div className="comic-box relative overflow-hidden rounded-xl p-6">
-          <div className="halftone-bg absolute inset-x-0 top-0 h-20 border-b-2 border-zinc-900 bg-amber-300/80" />
-          <div className="relative flex flex-wrap items-start justify-between gap-4 pt-2">
+      <section className="mx-auto max-w-4xl">
+        <div className="storybook-panel overflow-hidden">
+          {/* 顶部独立深棕标题栏，避免任何文字与色块重叠 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] bg-[#322318] px-6 py-4 text-[#FAF3E0]">
             <div>
-              <span className="inline-block rounded border-2 border-zinc-900 bg-zinc-900 px-2.5 py-0.5 text-xs font-black text-amber-300">
-                第 1 回合 · 上任就职简报（硬核经营版）
+              <span className="inline-block rounded-full bg-[#D97724] px-3 py-0.5 text-[11px] font-black text-white">
+                FY1 · 第 1 个月 · 任职就位简报
               </span>
-              <h1 className="font-octo-serif mt-2 text-2xl font-black tracking-wide text-zinc-950 sm:text-3xl">
+              <h1 className="font-storybook mt-2 text-2xl font-black tracking-wide text-[#FAF3E0] sm:text-3xl">
                 欢迎接手《何以美好》IT 子公司！
               </h1>
-              <p className="mt-1.5 max-w-2xl text-sm font-medium text-zinc-700">
-                未来 <strong>24 个月（2 个财年）</strong>，你将从<strong>初期小单</strong>与
-                <strong>外包管理项目（免 DEV 20% 利 / 含 DEV 30%–50% 利）</strong>起步，攒取口碑解锁中/大/超大单并迎战竞标对手，
-                每完成 3 单自研更能沉淀<strong>产品化资产包</strong>！
-              </p>
             </div>
-            <ComicStamp text="走马上任" tone="red" size="lg" animate />
+            <ComicStamp text="正式履新" tone="amber" size="lg" animate />
           </div>
 
-          {/* 3 Survival Redlines */}
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            <div className="comic-box-sm rounded-lg bg-rose-50 p-3.5">
-              <div className="text-xs font-black text-rose-800">红线 1 · 现金流与外包新规</div>
-              <p className="mt-1 text-xs font-medium text-zinc-700">
-                初始 <strong>200万</strong>，连续 <strong>3 个回合 &lt; 0</strong> 破产。外包项目首月可自由调人、次月锁死只增不减且无加速/抠门选项；大单逾期即罚 <strong>12%–15%</strong>！
-              </p>
-            </div>
-            <div className="comic-box-sm rounded-lg bg-blue-50 p-3.5">
-              <div className="text-xs font-black text-blue-900">红线 2 · 两年考核与竞标成长</div>
-              <p className="mt-1 text-xs font-medium text-zinc-700">
-                第 <strong>12 / 24 月末</strong> 考核 ≥ 60 方可过关（每年 12 月底还将面临年终奖发放抉择）。口碑达 <strong>25 / 50 / 65</strong> 解锁中/大/超大单，口碑 ≥ 60 后大单引入竞标！
-              </p>
-            </div>
-            <div className="comic-box-sm rounded-lg bg-violet-50 p-3.5">
-              <div className="text-xs font-black text-violet-900">红线 3 · 审计熔断与月中诱惑</div>
-              <p className="mt-1 text-xs font-medium text-zinc-700">
-                合规值随时 <strong>&lt; 20</strong> 出局。每月推进期间还可能弹出临时费用（涨士气）或灰色增收（掉合规）抉择！
-              </p>
-            </div>
-          </div>
+          <div className="space-y-4 bg-[#FAF3E0] p-6">
+            <p className="text-sm font-bold leading-relaxed text-[#4B3626]">
+              你是集团新任命的科技子公司负责人。接下来整整{' '}
+              <strong className="text-[#9B2C2C]">24 个月（2 个财年）</strong>，你要在集团内部考核与香港/内地市场夹缝中带队活下来，并向主板上市敲钟发起冲击！
+            </p>
 
-          {/* Starter Roster & Starter Project */}
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <div className="comic-box-sm rounded-lg bg-[#FAF6EE] p-4">
+            {/* 初始五位元老亮相 */}
+            <div className="rounded-2xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
               <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="text-sm font-black">初始班底（4 名在职员工）</h2>
-                <span className="text-xs font-bold text-zinc-500">
-                  月薪合计 {state.staff.reduce((s, m) => s + m.monthlySalary, 0).toFixed(1)} 万
+                <span className="font-storybook text-sm font-black text-[#322318]">
+                  🌟 你的初始五位核心元老（能力均 ≥110 · 第 10 月解锁 FDE 潜质）
+                </span>
+                <span className="rounded-full bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                  1 档初创 · 上限 10 人 / 5 项目
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2.5 sm:grid-cols-5">
                 {state.staff.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center gap-2 rounded border-2 border-zinc-900 bg-white p-2"
+                    className="flex flex-col items-center rounded-xl border border-[#322318]/45 bg-[#FAF3E0] p-2.5 text-center"
                   >
-                    <StaffComicAvatar role={m.role} size={38} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="truncate text-xs font-black">{m.name}</span>
-                        <span
-                          className={`rounded px-1 text-[10px] font-black ${STAFF_ROLE_META[m.role].badgeClass}`}
-                        >
-                          {m.role}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-bold text-zinc-500">
-                        {m.monthlySalary}万/月 · 效率 {m.efficiency}
-                      </div>
-                      {m.hasFdePotential && (
-                        <span className="inline-block rounded bg-amber-200 px-1 text-[9px] font-black text-amber-950">
-                          ★ FDE 潜力股
-                        </span>
-                      )}
+                    <StaffComicAvatar
+                      role={m.role}
+                      avatarIndex={m.avatarIndex}
+                      size={52}
+                    />
+                    <div className="mt-1.5 text-xs font-black text-[#322318]">
+                      {m.name}
+                    </div>
+                    <span
+                      className={`mt-0.5 rounded-full border border-[#322318] px-2 py-0.5 text-[10px] font-black ${STAFF_ROLE_META[m.role].badgeClass}`}
+                    >
+                      {STAFF_ROLE_META[m.role].label}
+                    </span>
+                    <div className="mt-1 text-[10px] font-bold text-[#664F3B]">
+                      能力 {m.efficiency} · {m.monthlySalary}万/月
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="comic-box-sm rounded-lg bg-[#FAF6EE] p-4">
-              <h2 className="mb-2.5 text-sm font-black">在手遗留项目与经营贴士</h2>
-              {state.activeProjects.map((p) => (
-                <div
-                  key={p.id}
-                  className="rounded border-2 border-zinc-900 bg-white p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-black text-cyan-800">{p.name}</span>
-                    <div className="flex items-center gap-1">
-                      <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-black text-white">
-                        自研项目
-                      </span>
-                      <ComicStamp text="内部考核单" tone="red" size="sm" />
-                    </div>
-                  </div>
-                  <p className="mt-1 text-[11px] text-zinc-600">{p.description}</p>
-                  <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold">
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5">
-                      合同额 {p.totalBudget}万
-                    </span>
-                    <span className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-900">
-                      验收考核 +{p.kpiReward}
-                    </span>
-                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900">
-                      当前进度 {p.progress}%
-                    </span>
-                  </div>
+            {/* 三大红线与核心机制速览 */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
+                <div className="text-xs font-black text-[#9B2C2C]">
+                  ⚠️ 三大红线警告
                 </div>
-              ))}
-              <p className="mt-2.5 text-[11px] font-bold text-zinc-600">
-                💡 提示：已实装 7 大职业（含新增 <strong>FIN 财务采购</strong>：降外包成本、提竞标现金流、增合规）；员工工位随公司规模 12→18→25 人三档扩编；每名 <strong>FDE</strong> 觉醒专属平衡被动技；部分大单/超大单需固定职业搭配！
-              </p>
+                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
+                  <li>• 现金连续 3 回合 &lt; 0 → 破产</li>
+                  <li>• 审计合规随时 &lt; 20 → 审计熔断</li>
+                  <li>• 第 12/24 月考核 &lt; 60 → 免职</li>
+                </ul>
+              </div>
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
+                <div className="text-xs font-black text-[#2E6B5E]">
+                  📋 10 牌盲抽与公司扩容
+                </div>
+                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
+                  <li>• 每月 10 份密封标书翻 3/4/5 张</li>
+                  <li>• 升级规模解锁 15/20 人及 +2 项目</li>
+                  <li>• 口碑 25/50/65 解锁中/大/超大单</li>
+                </ul>
+              </div>
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
+                <div className="text-xs font-black text-[#8A440B]">
+                  💡 团队士气与稳健诀窍
+                </div>
+                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
+                  <li>• 士气 ≥ 90 免疫一切挖角与离职！</li>
+                  <li>• 管培生做完 3 单自动 +35 能力不涨薪</li>
+                  <li>• 24 月后根据双维评级解锁 9 种结局</li>
+                </ul>
+              </div>
             </div>
-          </div>
 
-          <div className="mt-6 flex justify-end">
-            <button
-              type="button"
-              onClick={onConfirm}
-              className="comic-btn flex items-center gap-2 rounded-lg bg-amber-300 px-6 py-3 text-base font-black text-zinc-950 hover:bg-amber-400"
-            >
-              签字接任，进入【阶段 2：人事调配】
-              <ArrowRight className="h-5 w-5" />
-            </button>
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  dispatch({ type: 'CONFIRM_SETTLEMENT' });
+                }}
+                className="victorian-primary-btn px-7 py-3 text-sm sm:text-base"
+              >
+                翻开手账，进入第 1 月【人事调配】
+                <ArrowRight className="h-5 w-5" />
+              </button>
+            </div>
           </div>
         </div>
       </section>
     );
   }
 
-  return (
-    <MonthlyRollingDashboard
-      key={report.settledTurn}
-      state={state}
-      dispatch={dispatch}
-      onConfirm={onConfirm}
-      onOpenEnding={onOpenEnding}
-    />
-  );
-}
-
-function MonthlyRollingDashboard({
-  state,
-  dispatch,
-  onConfirm,
-  onOpenEnding,
-}: SettlementPhaseProps) {
-  const report = state.pendingReport!;
-  const [currentDay, setCurrentDay] = useState(1);
+  // ========== 第 2 回合起：30 天逐日滚动 + 四大模块月度经营报告 ==========
+  const [day, setDay] = useState(1);
   const [speed, setSpeed] = useState<1 | 3>(1);
-  const [finished, setFinished] = useState(false);
-  const feedRef = useRef<HTMLDivElement | null>(null);
+  const [activeTab, setActiveTab] = useState<ReportTab>('BUSINESS');
+  const [scaleModalDismissed, setScaleModalDismissed] = useState(false);
 
-  // 当前已到触发日且尚未抉择的月中随机弹窗事件
-  const activeMidEvent: MidMonthPopupEvent | undefined = useMemo(
-    () =>
-      report.midMonthEvents.find(
-        (evt) => evt.choice === 'PENDING' && evt.day <= currentDay,
-      ),
-    [report.midMonthEvents, currentDay],
+  const pendingMidEvents = report.midMonthEvents.filter(
+    (e) => e.choice === 'PENDING',
   );
+  const activeMidPopup = pendingMidEvents.find((e) => e.day <= day);
+  const isAnimating = day < 30;
 
-  const hasAnyPendingMidEvent = useMemo(
-    () => report.midMonthEvents.some((evt) => evt.choice === 'PENDING'),
-    [report.midMonthEvents],
-  );
-
-  // 定时器：遇到未处理的月中随机事件时自动暂停等待老板抉择
   useEffect(() => {
-    if (finished || activeMidEvent) return;
-    const intervalMs = speed === 1 ? 105 : 38;
-    const timer = window.setInterval(() => {
-      setCurrentDay((prev) => {
-        if (prev >= 30) {
-          setFinished(true);
-          return 30;
-        }
-        return prev + 1;
-      });
-    }, intervalMs);
+    setDay(1);
+    setSpeed(1);
+    setActiveTab('BUSINESS');
+    setScaleModalDismissed(false);
+  }, [report.settledTurn]);
 
-    return () => window.clearInterval(timer);
-  }, [speed, finished, activeMidEvent]);
+  useEffect(() => {
+    if (day >= 30 || activeMidPopup) return;
+    const ms = speed === 3 ? 32 : 95;
+    const timer = window.setTimeout(() => {
+      setDay((d) => Math.min(30, d + 1));
+    }, ms);
+    return () => window.clearTimeout(timer);
+  }, [day, speed, activeMidPopup]);
 
   const visibleLogs = useMemo(
-    () => report.dailyLogs.filter((log) => log.day <= currentDay),
-    [report.dailyLogs, currentDay],
+    () => report.dailyLogs.filter((l) => l.day <= day),
+    [report.dailyLogs, day],
   );
 
-  useEffect(() => {
-    if (feedRef.current) {
-      feedRef.current.scrollTop = feedRef.current.scrollHeight;
-    }
-  }, [visibleLogs.length]);
+  const runningCash = useMemo(() => {
+    const delta = visibleLogs.reduce((sum, l) => sum + (l.cashDelta ?? 0), 0);
+    return Math.round((report.cashStart + delta) * 10) / 10;
+  }, [visibleLogs, report.cashStart]);
 
-  const rollingCash = useMemo(() => {
-    if (finished && !hasAnyPendingMidEvent) return report.cashEnd;
-    const deltaSoFar = visibleLogs.reduce((sum, l) => sum + (l.cashDelta ?? 0), 0);
-    return Math.round((report.cashStart + deltaSoFar) * 10) / 10;
-  }, [finished, hasAnyPendingMidEvent, report.cashEnd, report.cashStart, visibleLogs]);
-
-  const projectProgressMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const ps of report.projectSummaries) {
-      if (finished) {
-        map.set(ps.projectId, ps.progressAfter);
-      } else {
-        const ratio = Math.min(1, currentDay / 28);
-        const interpolated = Math.round(
-          ps.progressBefore + (ps.progressAfter - ps.progressBefore) * ratio,
-        );
-        map.set(ps.projectId, interpolated);
-      }
-    }
-    return map;
-  }, [report.projectSummaries, currentDay, finished]);
-
-  // 跳过动画：如果后面还有未决定的月中弹窗，优先跳到该弹窗日期让玩家决策，再跳至 Day 30
-  const handleSkip = () => {
-    const nextPending = report.midMonthEvents
-      .filter((e) => e.choice === 'PENDING')
-      .sort((a, b) => a.day - b.day)[0];
-    if (nextPending) {
-      setCurrentDay(nextPending.day);
-      return;
-    }
-    setCurrentDay(30);
-    setFinished(true);
-  };
+  const pendingFdeCount = report.fdeRaiseRequests.filter(
+    (r) => r.status === 'PENDING',
+  ).length;
+  const pendingBonus =
+    report.annualBonusDecision?.chosenOptionId === 'PENDING';
+  const hrNeedsAttention = pendingFdeCount > 0 || pendingBonus;
+  const canConfirmSettlement =
+    !isAnimating && pendingMidEvents.length === 0 && !hrNeedsAttention;
 
   const fs = report.financialStatement;
 
+  const handleSkipAnimation = () => {
+    audioEngine.playSfx('click');
+    if (pendingMidEvents.length > 0) {
+      setDay(pendingMidEvents[0].day);
+    } else {
+      setDay(30);
+    }
+  };
+
   return (
     <section className="mx-auto max-w-6xl space-y-4">
-      {/* Header Control Bar */}
-      <div className="comic-box rounded-xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-zinc-900 pb-3">
-          <div className="flex items-center gap-3">
-            <div className="comic-box-sm flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-lg bg-white">
-              <div className="w-full bg-red-600 py-0.5 text-center text-[10px] font-black text-white">
-                第 {report.settledTurn} 月
-              </div>
-              <div className="flex flex-1 items-center justify-center text-2xl font-black tabular-nums text-zinc-900">
-                D{currentDay}
-              </div>
+      <div className="storybook-panel overflow-hidden">
+        {/* Top Dark Espresso Report Header + Rolling Calendar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex h-12 w-16 flex-col items-center justify-center rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] text-[#322318] shadow-md">
+              <span className="text-[9px] font-black tracking-widest text-[#9B2C2C]">
+                DAY
+              </span>
+              <span className="text-xl font-black leading-none tabular-nums">
+                {String(day).padStart(2, '0')}
+              </span>
             </div>
-
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-black sm:text-xl">
-                  月度运营滚动仪表盘（第 {report.settledTurn} 月月结）
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-amber-300" />
+                <h1 className="font-storybook text-lg font-black tracking-wide">
+                  第 {report.settledTurn} 月经营月报复盘
                 </h1>
-                {activeMidEvent && (
-                  <span className="rounded border-2 border-zinc-900 bg-amber-300 px-2 py-0.5 text-xs font-black text-zinc-950">
-                    ⏸️ 临时事项待批示
-                  </span>
-                )}
-                {finished && !hasAnyPendingMidEvent && (
-                  <ComicStamp
-                    text={fs.netProfit >= 0 ? '本月盈利' : '本月亏损'}
-                    tone={fs.netProfit >= 0 ? 'green' : 'red'}
-                    size="sm"
-                    animate
-                  />
-                )}
               </div>
-              <p className="mt-0.5 text-xs font-bold text-zinc-500">
-                Day 1 房租云费 → 项目联调与月中临时请示 → Day 15 发薪 → 验收结算与月度财务报表
-              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs font-bold text-amber-100/85">
+                <span>期初现金 {report.cashStart}万</span>
+                <span>→</span>
+                <span className="font-black text-amber-300">
+                  当前现金 {isAnimating ? runningCash : report.cashEnd}万
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                    report.netCashFlow >= 0
+                      ? 'bg-emerald-900/90 text-emerald-200'
+                      : 'bg-rose-900/90 text-rose-200'
+                  }`}
+                >
+                  本月净现金流 {report.netCashFlow >= 0 ? '+' : ''}
+                  {report.netCashFlow}万
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={finished || Boolean(activeMidEvent)}
-              onClick={() => setSpeed(1)}
-              className={`comic-btn flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-black ${
-                speed === 1 && !finished ? 'bg-amber-300' : 'bg-white'
-              }`}
-            >
-              <Play className="h-3.5 w-3.5" />
-              1x
-            </button>
-            <button
-              type="button"
-              disabled={finished || Boolean(activeMidEvent)}
-              onClick={() => setSpeed(3)}
-              className={`comic-btn flex items-center gap-1 rounded px-2.5 py-1.5 text-xs font-black ${
-                speed === 3 && !finished ? 'bg-amber-300' : 'bg-white'
-              }`}
-            >
-              <FastForward className="h-3.5 w-3.5" />
-              3x
-            </button>
-            <button
-              type="button"
-              disabled={finished || Boolean(activeMidEvent)}
-              onClick={handleSkip}
-              className="comic-btn flex items-center gap-1 rounded bg-zinc-900 px-3 py-1.5 text-xs font-black text-white"
-            >
-              <SkipForward className="h-3.5 w-3.5" />
-              {hasAnyPendingMidEvent ? '快进至下一事件' : '跳过动画'}
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAnimating ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSpeed((s) => (s === 1 ? 3 : 1))}
+                  className="comic-btn flex items-center gap-1 rounded-full bg-[#FAF3E0] px-3 py-1.5 text-xs font-black text-[#322318]"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {speed}x 速度
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSkipAnimation}
+                  className="comic-btn flex items-center gap-1 rounded-full bg-[#D97724] px-3.5 py-1.5 text-xs font-black text-white"
+                >
+                  <FastForward className="h-3.5 w-3.5" />
+                  跳过动画
+                </button>
+              </>
+            ) : (
+              <ComicStamp
+                text={report.netCashFlow >= 0 ? '月结盈利' : '月结赤字'}
+                tone={report.netCashFlow >= 0 ? 'green' : 'red'}
+                size="md"
+                animate
+              />
+            )}
           </div>
         </div>
 
-        {/* Rolling Cash + Progress + Daily Feed */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-5">
-            <div className="comic-box-sm rounded-lg bg-[#FAF6EE] p-3.5">
-              <div className="flex items-center justify-between text-xs font-bold text-zinc-600">
-                <span className="flex items-center gap-1">
-                  <CalendarDays className="h-4 w-4 text-zinc-800" />
-                  实时账面现金（Day {currentDay}/30）
-                </span>
-                <span className="text-[11px]">月初：{report.cashStart}万</span>
-              </div>
-              <div
-                className={`mt-1 text-3xl font-black tabular-nums ${
-                  rollingCash < 0 ? 'text-red-600' : 'text-zinc-950'
+        {/* 4 Physical Folder Module Tabs */}
+        <div className="flex flex-wrap gap-1.5 border-b-2 border-[#322318] bg-[#EADBC0] px-4 pt-2.5">
+          {(
+            [
+              {
+                id: 'BUSINESS',
+                label: '业务推进模块',
+                icon: Briefcase,
+                badge: `${report.projectSummaries.length}单`,
+                alert: false,
+              },
+              {
+                id: 'FINANCE',
+                label: '财务模块',
+                icon: FileSpreadsheet,
+                badge: `${fs.netProfit >= 0 ? '+' : ''}${fs.netProfit}万`,
+                alert: false,
+              },
+              {
+                id: 'HR',
+                label: '人力模块',
+                icon: Users,
+                badge: hrNeedsAttention
+                  ? '待拍板!'
+                  : `${report.hrEvents.length}条动态`,
+                alert: hrNeedsAttention,
+              },
+              {
+                id: 'RISK',
+                label: '风险模块',
+                icon: ShieldAlert,
+                badge: report.auditLiquidation
+                  ? '含审计清算'
+                  : `${report.midMonthEvents.length}件`,
+                alert: Boolean(
+                  report.auditLiquidation?.items.some((i) => i.exploded),
+                ),
+              },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('tab');
+                  setActiveTab(t.id);
+                }}
+                className={`flex items-center gap-1.5 rounded-t-xl border-2 border-b-0 border-[#322318] px-3.5 py-2 text-xs font-black transition ${
+                  active
+                    ? '-mb-[2px] bg-[#FAF3E0] text-[#322318]'
+                    : 'bg-[#DFCCA8] text-[#5C4532] hover:bg-[#EFE2C8]'
                 }`}
               >
-                {rollingCash} <span className="text-base">万元</span>
-              </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-zinc-900 bg-white">
-                <div
-                  className="h-full bg-amber-400 transition-all duration-100"
-                  style={{ width: `${(currentDay / 30) * 100}%` }}
-                />
-              </div>
-            </div>
+                <Icon className="h-3.5 w-3.5" />
+                <span>{t.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                    t.alert
+                      ? 'animate-pulse bg-[#9B2C2C] text-white'
+                      : active
+                        ? 'bg-[#322318] text-amber-200'
+                        : 'bg-[#FAF3E0] text-[#5C4532]'
+                  }`}
+                >
+                  {t.badge}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-            {/* Project progress bars */}
-            <div className="comic-box-sm rounded-lg bg-white p-3.5">
-              <h2 className="mb-2 text-xs font-black text-zinc-800">
-                本月在建项目进度追踪（{report.projectSummaries.length} 项）
-              </h2>
-              {report.projectSummaries.length === 0 ? (
-                <p className="text-xs font-medium text-zinc-500">
-                  本月无在建项目推进，请尽快在项目阶段接单创收！
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {report.projectSummaries.map((ps) => {
-                    const meta = PROJECT_CATEGORY_META[ps.category];
-                    const delMeta = PROJECT_DELIVERY_META[ps.deliveryMode];
-                    const scaleMeta = PROJECT_SCALE_META[ps.scaleTier];
-                    const liveProg = projectProgressMap.get(ps.projectId) ?? ps.progressBefore;
-                    return (
-                      <div key={ps.projectId} className="rounded border border-zinc-300 p-2">
-                        <div className="flex items-center justify-between gap-2 text-xs font-black">
-                          <div className="flex min-w-0 items-center gap-1">
-                            <span
-                              className={`shrink-0 rounded px-1 py-0.5 text-[9px] font-black ${scaleMeta.badgeClass}`}
-                            >
-                              {scaleMeta.label}
-                            </span>
-                            <span className="truncate">{ps.projectName}</span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {finished && ps.statusStamp && (
-                              <ComicStamp
-                                text={ps.statusStamp}
-                                tone={
-                                  ps.statusStamp.includes('验收') ||
-                                  ps.statusStamp.includes('结项') ||
-                                  ps.statusStamp.includes('结算')
-                                    ? 'green'
-                                    : 'red'
-                                }
-                                size="sm"
-                              />
-                            )}
-                            <span className="tabular-nums">{liveProg}%</span>
-                          </div>
-                        </div>
-                        <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-zinc-500">
-                          <span>{delMeta.shortLabel}</span>
-                          {finished && ps.subcontractCost > 0 && (
-                            <span className="text-amber-800">
-                              验收扣分包成本 -{ps.subcontractCost}万
-                            </span>
-                          )}
-                          {finished && ps.overdueFine > 0 && (
-                            <span className="text-red-700">
-                              大单逾期罚款 -{ps.overdueFine}万
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full border border-zinc-900 bg-zinc-100">
-                          <div
-                            className={`h-full transition-all duration-100 ${meta.headerBg.split(' ')[0]}`}
-                            style={{ width: `${liveProg}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+        {/* Module Body */}
+        <div className="bg-[#FAF3E0] p-5">
+          {/* 1) BUSINESS MODULE */}
+          {activeTab === 'BUSINESS' && (
+            <div className="grid gap-4 lg:grid-cols-12">
+              {/* Left: Daily Ticker Stream */}
+              <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 lg:col-span-7">
+                <div className="mb-2.5 flex items-center justify-between border-b border-[#322318]/20 pb-2 text-xs font-black text-[#322318]">
+                  <span>📆 30 天运营流水实录（Day 1 ~ Day {day}）</span>
+                  <span className="text-[#7A614A]">
+                    共 {visibleLogs.length} / {report.dailyLogs.length} 条
+                  </span>
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Daily Bubble Feed */}
-          <div className="lg:col-span-7">
-            <div className="comic-box-sm flex h-[340px] flex-col rounded-lg bg-[#F4EFE6] p-3">
-              <div className="mb-2 flex items-center justify-between border-b border-zinc-300 pb-1.5 text-xs font-black text-zinc-700">
-                <span className="flex items-center gap-1.5">
-                  <FileSpreadsheet className="h-4 w-4" />
-                  每日经营流水播报
-                </span>
-                <span className="text-[11px] text-zinc-500">
-                  已触发 {visibleLogs.length} 条记录
-                  {report.midMonthEvents.length > 0 &&
-                    ` · 本月临时请示 ${report.midMonthEvents.filter((e) => e.choice !== 'PENDING').length}/${report.midMonthEvents.length}`}
-                </span>
-              </div>
-
-              <div ref={feedRef} className="flex-1 space-y-2 overflow-y-auto pr-1">
-                {visibleLogs.length === 0 ? (
-                  <div className="flex h-full items-center justify-center text-xs font-bold text-zinc-400">
-                    正在翻开本月经营账本…
-                  </div>
-                ) : (
-                  visibleLogs.map((log, idx) => (
+                <div className="max-h-[370px] space-y-2 overflow-y-auto pr-1">
+                  {visibleLogs.map((log, i) => (
                     <div
-                      key={`${log.day}-${idx}-${log.title}`}
-                      className={`animate-pop-in flex items-start justify-between gap-3 rounded-lg border-2 border-zinc-900 p-2.5 shadow-[2px_2px_0px_#18181b] ${
+                      key={`${log.day}-${i}`}
+                      className={`animate-pop-in flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                         log.tone === 'income'
-                          ? 'bg-emerald-50'
+                          ? 'border-[#2E6B5E]/40 bg-[#EDF6F2]'
                           : log.tone === 'expense'
-                            ? 'bg-rose-50'
+                            ? 'border-[#9B2C2C]/35 bg-[#FDF2EE]'
                             : log.tone === 'warning'
-                              ? 'bg-amber-50'
+                              ? 'border-[#B45309]/50 bg-[#FEF5E2]'
                               : log.tone === 'milestone'
-                                ? 'bg-violet-50'
-                                : 'bg-white'
+                                ? 'border-[#C59449] bg-[#FAF0D7]'
+                                : 'border-[#322318]/20 bg-[#FAF3E0]'
                       }`}
                     >
-                      <div className="flex items-start gap-2.5">
-                        <span className="mt-0.5 shrink-0 rounded border border-zinc-900 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                          Day {log.day}
+                      <div className="flex items-start gap-2">
+                        <span className="mt-0.5 shrink-0 rounded-full bg-[#322318] px-2 py-0.5 text-[10px] font-black text-amber-200">
+                          D{log.day}
                         </span>
                         <div>
-                          <div className="text-xs font-black text-zinc-900">
+                          <div className="font-black text-[#322318]">
                             {log.title}
                           </div>
-                          <div className="mt-0.5 text-[11px] font-medium text-zinc-600">
+                          <div className="mt-0.5 text-[11px] font-medium text-[#5C4532]">
                             {log.detail}
                           </div>
                         </div>
                       </div>
                       {log.cashDelta !== undefined && (
                         <span
-                          className={`shrink-0 rounded border border-zinc-900 px-2 py-0.5 text-xs font-black tabular-nums ${
+                          className={`shrink-0 font-black tabular-nums ${
                             log.cashDelta >= 0
-                              ? 'bg-emerald-200 text-emerald-950'
-                              : 'bg-rose-200 text-rose-950'
+                              ? 'text-[#1F5447]'
+                              : 'text-[#9B2C2C]'
                           }`}
                         >
                           {log.cashDelta >= 0 ? '+' : ''}
@@ -510,530 +446,866 @@ function MonthlyRollingDashboard({
                         </span>
                       )}
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Mid-Month Interactive Popup Modal (Pauses Day 1..30 rolling!) */}
-      {activeMidEvent && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-zinc-950/65 p-4 backdrop-blur-[2px]">
-          <div className="comic-box animate-pop-in w-full max-w-xl rounded-xl bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-900 pb-3">
-              <div>
-                <span className="rounded bg-zinc-900 px-2 py-0.5 text-[11px] font-black text-amber-300">
-                  第 {report.settledTurn} 月 · Day {activeMidEvent.day} 临时请示
-                </span>
-                <h2 className="mt-1.5 text-lg font-black text-zinc-950">
-                  {activeMidEvent.title}
-                </h2>
-              </div>
-              <ComicStamp
-                text={
-                  activeMidEvent.kind === 'EXTRA_EXPENSE_MORALE'
-                    ? '额外福利支出'
-                    : '灰色创收机会'
-                }
-                tone={
-                  activeMidEvent.kind === 'EXTRA_EXPENSE_MORALE' ? 'blue' : 'amber'
-                }
-                size="sm"
-                animate
-              />
-            </div>
-
-            <div className="mt-4 flex items-start gap-4">
-              <div className="flex flex-col items-center text-center">
-                <NpcComicAvatar type={activeMidEvent.npcAvatar} size={74} />
-                <span className="mt-1 text-[11px] font-black text-zinc-900">
-                  {activeMidEvent.npcName}
-                </span>
-                <span className="text-[10px] font-bold text-zinc-500">
-                  {activeMidEvent.npcRole}
-                </span>
-              </div>
-              <div className="speech-bubble comic-box-sm flex-1 rounded-xl bg-[#FAF6EE] p-3.5">
-                <p className="text-sm font-bold leading-relaxed text-zinc-900">
-                  {activeMidEvent.description}
-                </p>
-              </div>
-            </div>
-
-            {/* Effects Preview */}
-            <div className="mt-4 flex flex-wrap gap-2 rounded-lg border-2 border-dashed border-zinc-400 bg-zinc-50 p-3">
-              <span className="text-xs font-black text-zinc-600">若选择接受：</span>
-              <span
-                className={`rounded border border-zinc-900 px-2 py-0.5 text-xs font-black ${
-                  activeMidEvent.cashDelta >= 0
-                    ? 'bg-emerald-200 text-emerald-950'
-                    : 'bg-rose-200 text-rose-950'
-                }`}
-              >
-                现金 {activeMidEvent.cashDelta >= 0 ? '+' : ''}
-                {activeMidEvent.cashDelta}万
-              </span>
-              {activeMidEvent.moraleDelta && (
-                <span className="rounded border border-zinc-900 bg-emerald-100 px-2 py-0.5 text-xs font-black text-emerald-950">
-                  团队士气 +{activeMidEvent.moraleDelta}
-                </span>
-              )}
-              {activeMidEvent.complianceDelta && (
-                <span className="rounded border border-zinc-900 bg-red-100 px-2 py-0.5 text-xs font-black text-red-900">
-                  审计合规 {activeMidEvent.complianceDelta}
-                </span>
-              )}
-              {activeMidEvent.auditRiskChance && (
-                <span className="rounded border border-amber-700 bg-amber-200 px-2 py-0.5 text-xs font-black text-amber-950">
-                  ⚠️ 可能埋下审计暗雷
-                </span>
-              )}
-            </div>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() =>
-                  dispatch({
-                    type: 'RESOLVE_MID_MONTH_EVENT',
-                    eventId: activeMidEvent.id,
-                    accept: true,
-                  })
-                }
-                className={`comic-btn rounded-lg py-2.5 text-xs font-black ${
-                  activeMidEvent.kind === 'EXTRA_EXPENSE_MORALE'
-                    ? 'bg-emerald-400 text-zinc-950 hover:bg-emerald-500'
-                    : 'bg-amber-300 text-zinc-950 hover:bg-amber-400'
-                }`}
-              >
-                ✓ 接受：{activeMidEvent.acceptLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  dispatch({
-                    type: 'RESOLVE_MID_MONTH_EVENT',
-                    eventId: activeMidEvent.id,
-                    accept: false,
-                  })
-                }
-                className="comic-btn rounded-lg bg-zinc-100 py-2.5 text-xs font-black text-zinc-900 hover:bg-zinc-200"
-              >
-                ✕ 拒绝：{activeMidEvent.rejectLabel}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Day 30 Final Financial Statement & Audit Liquidation */}
-      {finished && !hasAnyPendingMidEvent && (
-        <div className="animate-pop-in space-y-4">
-          {/* Monthly Financial Statement Ledger */}
-          <div className="comic-box rounded-xl p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-900 pb-3">
-              <div className="flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-zinc-900" />
-                <h2 className="text-base font-black text-zinc-950">
-                  📑 第 {report.settledTurn} 月度经营财务报表（损益表 & 现金流简表）
-                </h2>
-              </div>
-              <ComicStamp text="财务部核准" tone="blue" size="sm" animate />
-            </div>
-
-            <div className="mt-4 grid gap-4 lg:grid-cols-12">
-              {/* Left: Profit & Loss Statement Table */}
-              <div className="comic-box-sm overflow-hidden rounded-lg bg-[#FAF6EE] lg:col-span-7">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b-2 border-zinc-900 bg-zinc-900 text-left text-amber-300">
-                      <th className="px-3 py-2 font-black">财务科目（单位：万元）</th>
-                      <th className="px-3 py-2 text-right font-black">本月金额</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-300 font-bold">
-                    <tr className="bg-emerald-50/70">
-                      <td className="px-3 py-1.5 font-black text-emerald-950">
-                        一、营业总收入
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-black tabular-nums text-emerald-900">
-                        +{fs.totalRevenue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 自研项目验收收入</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-zinc-800">
-                        {fs.inHouseProjectRevenue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">
-                        · 外包管理项目合同收入
-                      </td>
-                      <td className="px-3 py-1 text-right tabular-nums text-zinc-800">
-                        {fs.outsourcedMgmtRevenue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 人员外包自派月结收入</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-zinc-800">
-                        {fs.staffOutsourcingRevenue}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">
-                        · 补贴 / 返利 / 月中其他收入
-                      </td>
-                      <td className="px-3 py-1 text-right tabular-nums text-zinc-800">
-                        {fs.otherRevenue}
-                      </td>
-                    </tr>
-
-                    <tr className="bg-amber-50/70">
-                      <td className="px-3 py-1.5 font-black text-amber-950">
-                        二、减：营业直接成本
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-black tabular-nums text-rose-800">
-                        -{fs.totalDirectCost}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">
-                        · 外包管理分包结算成本 (50%–80%)
-                      </td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.subcontractCost}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 项目砸钱加速等专项成本</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.projectDirectCost}
-                      </td>
-                    </tr>
-
-                    <tr className="border-y-2 border-zinc-900 bg-white">
-                      <td className="px-3 py-1.5 font-black text-zinc-950">
-                        经营毛利（毛利率 {fs.grossMarginPct}%）
-                      </td>
-                      <td
-                        className={`px-3 py-1.5 text-right font-black tabular-nums ${
-                          fs.grossProfit >= 0 ? 'text-emerald-800' : 'text-red-700'
-                        }`}
-                      >
-                        {fs.grossProfit >= 0 ? '+' : ''}
-                        {fs.grossProfit}
-                      </td>
-                    </tr>
-
-                    <tr className="bg-rose-50/70">
-                      <td className="px-3 py-1.5 font-black text-rose-950">
-                        三、减：期间费用与营业外支出
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-black tabular-nums text-rose-800">
-                        -{fs.totalOperatingExpense}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 员工薪酬与五险一金</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.payrollExpense}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 房租、云服务器与工位</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.overheadExpense}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">· 团建福利额外支出</td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.moraleWelfareExpense}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="pl-7 pr-3 py-1 text-zinc-600">
-                        · 大单逾期罚款 / 违约 / 审计罚金
-                      </td>
-                      <td className="px-3 py-1 text-right tabular-nums text-rose-700">
-                        -{fs.fineAndAuditExpense}
-                      </td>
-                    </tr>
-
-                    <tr className="border-t-2 border-zinc-900 bg-amber-200/80 text-sm">
-                      <td className="px-3 py-2 font-black text-zinc-950">
-                        四、本月净利润（Net Profit）
-                      </td>
-                      <td
-                        className={`px-3 py-2 text-right font-black tabular-nums ${
-                          fs.netProfit >= 0 ? 'text-emerald-900' : 'text-red-700'
-                        }`}
-                      >
-                        {fs.netProfit >= 0 ? '+' : ''}
-                        {fs.netProfit} 万
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                  ))}
+                </div>
               </div>
 
-              {/* Right: Cash Flow Cards & Recent Trend */}
-              <div className="flex flex-col justify-between gap-3 lg:col-span-5">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="comic-box-sm rounded-lg bg-emerald-50 p-3">
-                    <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                      <TrendingUp className="h-3.5 w-3.5" />
-                      本月现金流入
-                    </div>
-                    <div className="mt-1 text-lg font-black tabular-nums text-emerald-900">
-                      +{report.totalIncome}万
-                    </div>
+              {/* Right: Project Progress Cards */}
+              <div className="space-y-2.5 lg:col-span-5">
+                <div className="text-xs font-black text-[#322318]">
+                  📊 本月项目推进与验收清单
+                </div>
+                {report.projectSummaries.length === 0 ? (
+                  <div className="rounded-xl border-2 border-dashed border-[#C59449] bg-[#F5EAD2] p-6 text-center text-xs font-bold text-[#664F3B]">
+                    本月无在建推进项目
                   </div>
-                  <div className="comic-box-sm rounded-lg bg-rose-50 p-3">
-                    <div className="flex items-center gap-1 text-[11px] font-bold text-rose-800">
-                      <TrendingDown className="h-3.5 w-3.5" />
-                      本月现金流出
-                    </div>
-                    <div className="mt-1 text-lg font-black tabular-nums text-rose-900">
-                      -{report.totalExpense}万
-                    </div>
-                  </div>
-                  <div className="comic-box-sm rounded-lg bg-zinc-50 p-3">
-                    <div className="text-[11px] font-bold text-zinc-600">期初账面现金</div>
-                    <div className="mt-1 text-lg font-black tabular-nums text-zinc-900">
-                      {fs.openingCash}万
-                    </div>
-                  </div>
-                  <div
-                    className={`comic-box-sm rounded-lg p-3 ${
-                      fs.closingCash < 0 ? 'bg-red-100' : 'bg-amber-50'
-                    }`}
-                  >
-                    <div className="text-[11px] font-bold text-zinc-700">期末账面现金</div>
+                ) : (
+                  report.projectSummaries.map((p) => (
                     <div
-                      className={`mt-1 text-lg font-black tabular-nums ${
-                        fs.closingCash < 0 ? 'text-red-700' : 'text-zinc-950'
-                      }`}
-                    >
-                      {fs.closingCash}万
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mini Monthly Net Profit Bars */}
-                {state.history.length > 1 && (
-                  <div className="comic-box-sm rounded-lg bg-[#FAF6EE] p-3">
-                    <div className="mb-2 flex items-center justify-between text-[11px] font-black text-zinc-700">
-                      <span>近 {Math.min(12, state.history.length - 1)} 月现金余额趋势</span>
-                      <span className="text-zinc-500">
-                        净现金流 {report.netCashFlow >= 0 ? '+' : ''}
-                        {report.netCashFlow}万
-                      </span>
-                    </div>
-                    <div className="flex h-20 items-end gap-1.5">
-                      {state.history.slice(-12).map((pt) => {
-                        const maxCash = Math.max(
-                          100,
-                          ...state.history.slice(-12).map((x) => Math.abs(x.cash)),
-                        );
-                        const h = Math.max(10, Math.round((Math.abs(pt.cash) / maxCash) * 100));
-                        return (
-                          <div
-                            key={pt.turn}
-                            className="flex h-full flex-1 flex-col items-center justify-end"
-                            title={`M${pt.turn}: 现金 ${pt.cash}万 | 净利 ${pt.netProfit >= 0 ? '+' : ''}${pt.netProfit}万`}
-                          >
-                            <div
-                              className={`w-full rounded-t border border-zinc-900 ${
-                                pt.cash < 0 ? 'bg-red-500' : 'bg-emerald-400'
-                              }`}
-                              style={{ height: `${h}%` }}
-                            />
-                            <span className="mt-0.5 text-[9px] font-bold text-zinc-500">
-                              {pt.turn === 0 ? '初' : `M${pt.turn}`}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Special Monthly Highlights */}
-                {(report.graduatedFdeNames.length > 0 ||
-                  report.companyScaleUpgradedTo ||
-                  (report.fdePassiveTriggers && report.fdePassiveTriggers.length > 0) ||
-                  (report.productizationAwardedCount ?? 0) > 0 ||
-                  report.attritionStaffNames.length > 0 ||
-                  report.hospitalizedNotice) && (
-                  <div className="space-y-2">
-                    {report.companyScaleUpgradedTo && (
-                      <div className="flex items-center gap-2 rounded-lg border-2 border-amber-900 bg-amber-100 px-3 py-2 text-xs font-black text-amber-950">
-                        <Sparkles className="h-4 w-4 shrink-0 text-amber-700" />
-                        🏢 公司规模晋升为【{report.companyScaleUpgradedTo.label}】，员工工位上限扩编至{' '}
-                        {report.companyScaleUpgradedTo.newMaxHeadcount} 人！
-                      </div>
-                    )}
-                    {report.fdePassiveTriggers && report.fdePassiveTriggers.length > 0 && (
-                      <div className="rounded-lg border-2 border-amber-800 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
-                        <div className="font-black">✦ FDE 专属被动本月生效：</div>
-                        <div className="mt-0.5 text-[11px]">
-                          {report.fdePassiveTriggers.join(' ｜ ')}
-                        </div>
-                      </div>
-                    )}
-                    {(report.productizationAwardedCount ?? 0) > 0 && (
-                      <div className="flex items-center gap-2 rounded-lg border-2 border-zinc-900 bg-cyan-100 px-3 py-2 text-xs font-black text-cyan-950">
-                        <Sparkles className="h-4 w-4 shrink-0" />
-                        🧩 自研沉淀奖励：获得【自研产品化资产包】×{report.productizationAwardedCount}（可在自研项目直接加速 +22%）！
-                      </div>
-                    )}
-                    {report.graduatedFdeNames.length > 0 && (
-                      <div className="flex items-center gap-2 rounded-lg border-2 border-zinc-900 fde-gold-card px-3 py-2 text-xs font-black text-zinc-950">
-                        <Sparkles className="h-4 w-4 shrink-0" />
-                        🎉 FDE 培养毕业：{report.graduatedFdeNames.join('、')} 晋升金卡！
-                      </div>
-                    )}
-                    {report.hospitalizedNotice && (
-                      <div className="flex items-center gap-2 rounded-lg border-2 border-zinc-900 bg-rose-100 px-3 py-2 text-xs font-black text-rose-900">
-                        <AlertOctagon className="h-4 w-4 shrink-0" />
-                        🚑 {report.hospitalizedNotice}
-                      </div>
-                    )}
-                    {report.attritionStaffNames.length > 0 && (
-                      <div className="flex items-center gap-2 rounded-lg border-2 border-zinc-900 bg-red-100 px-3 py-2 text-xs font-black text-red-900">
-                        <AlertOctagon className="h-4 w-4 shrink-0" />
-                        💔 低士气离职潮：{report.attritionStaffNames.join('、')} 离职！
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Quarterly / Annual Audit Liquidation Panel */}
-          {report.auditLiquidation && (
-            <div className="comic-box rounded-xl bg-violet-50 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-900 pb-3">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-violet-800" />
-                  <h2 className="text-base font-black text-violet-950">
-                    【{report.auditLiquidation.quarterLabel}清算单】
-                  </h2>
-                </div>
-                <ComicStamp
-                  text={
-                    report.auditLiquidation.items.some((i) => i.exploded)
-                      ? '审计整改'
-                      : '抽查全绿'
-                  }
-                  tone={
-                    report.auditLiquidation.items.some((i) => i.exploded) ? 'red' : 'green'
-                  }
-                  size="md"
-                  animate
-                />
-              </div>
-
-              {report.auditLiquidation.quarterKpiPenaltyNote && (
-                <div className="mt-3 rounded-lg border-2 border-zinc-900 bg-amber-100 px-3 py-2 text-xs font-black text-amber-950">
-                  ⚠️ 季度考核督查：{report.auditLiquidation.quarterKpiPenaltyNote}
-                </div>
-              )}
-
-              {report.auditLiquidation.items.length === 0 ? (
-                <div className="mt-3 flex items-center gap-2 rounded-lg border-2 border-zinc-900 bg-emerald-50 p-3 text-xs font-black text-emerald-900">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  后台未闭环台账隐患为 0！审计组抽查通过，合规值 +1！
-                </div>
-              ) : (
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                  {report.auditLiquidation.items.map((item) => (
-                    <div
-                      key={item.riskId}
-                      className={`comic-box-sm rounded-lg p-3 ${
-                        item.exploded ? 'bg-red-50' : 'bg-emerald-50'
-                      }`}
+                      key={p.projectId}
+                      className="rounded-xl border-2 border-[#322318] bg-white/95 p-3"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-black text-zinc-900">
-                          {item.title}
-                        </span>
-                        <ComicStamp
-                          text={item.exploded ? '翻牌爆雷' : '惊险核销'}
-                          tone={item.exploded ? 'red' : 'green'}
-                          size="sm"
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="rounded-full border border-[#322318] bg-[#F5EAD2] px-2 py-0.5 text-[10px] font-black">
+                              {PROJECT_CATEGORY_META[p.category].shortLabel}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${PROJECT_DELIVERY_META[p.deliveryMode].badgeClass}`}
+                            >
+                              {PROJECT_DELIVERY_META[p.deliveryMode].shortLabel}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-xs font-black text-[#322318]">
+                            {p.projectName}
+                          </div>
+                        </div>
+                        {p.statusStamp && (
+                          <ComicStamp
+                            text={p.statusStamp}
+                            tone={
+                              p.overdue || p.overdueFine > 0
+                                ? 'red'
+                                : p.completed
+                                  ? 'green'
+                                  : 'amber'
+                            }
+                            size="sm"
+                          />
+                        )}
+                      </div>
+                      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-[#322318] bg-[#EFE2C6]">
+                        <div
+                          className="h-full bg-[#4F7768] transition-all"
+                          style={{
+                            width: `${isAnimating ? p.progressBefore : p.progressAfter}%`,
+                          }}
                         />
                       </div>
-                      <div className="mt-1 text-[11px] font-bold text-zinc-600">
-                        来源：{item.source} · 严重级：{item.severity}
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between text-[11px] font-bold text-[#5C4532]">
+                        <span>
+                          进度：{p.progressBefore}% → {p.progressAfter}%
+                        </span>
+                        {p.payoutCash > 0 && (
+                          <span className="text-[#1F5447]">
+                            回款 +{p.payoutCash}万
+                            {p.subcontractCost > 0
+                              ? ` (分包 -${p.subcontractCost}万)`
+                              : ''}
+                          </span>
+                        )}
+                        {p.overdueFine > 0 && (
+                          <span className="text-[#9B2C2C]">
+                            罚款 -{p.overdueFine}万
+                          </span>
+                        )}
                       </div>
-                      <div
-                        className={`mt-1.5 text-xs font-black ${
-                          item.exploded ? 'text-red-700' : 'text-emerald-800'
-                        }`}
-                      >
-                        {item.resolutionText}
+                    </div>
+                  ))
+                )}
+
+                {report.fdePassiveTriggers && report.fdePassiveTriggers.length > 0 && (
+                  <div className="fde-gold-card rounded-xl border-2 border-[#322318] p-3 text-xs font-black text-[#322318]">
+                    <div>✦ FDE 专属被动触发：</div>
+                    <ul className="mt-1 space-y-0.5 text-[11px] font-bold">
+                      {report.fdePassiveTriggers.map((t, idx) => (
+                        <li key={idx}>• {t}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 2) FINANCE MODULE (With MoM Comparison!) */}
+          {activeTab === 'FINANCE' && (
+            <div className="space-y-4">
+              {/* Top 3 KPI Summary Cards with MoM */}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4">
+                  <div className="text-xs font-bold text-[#7A614A]">本月营业总收入</div>
+                  <div className="mt-1 text-2xl font-black text-[#1F5447] tabular-nums">
+                    +{fs.totalRevenue} 万
+                  </div>
+                  <div className="mt-1.5">
+                    {formatMomDelta(fs.totalRevenue, fs.prevMonthRevenue) ?? (
+                      <span className="text-[11px] font-bold text-[#7A614A]">
+                        首月结算无上月环比
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4">
+                  <div className="text-xs font-bold text-[#7A614A]">本月净利润（毛利率 {fs.grossMarginPct}%）</div>
+                  <div
+                    className={`mt-1 text-2xl font-black tabular-nums ${
+                      fs.netProfit >= 0 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
+                    }`}
+                  >
+                    {fs.netProfit >= 0 ? '+' : ''}
+                    {fs.netProfit} 万
+                  </div>
+                  <div className="mt-1.5">
+                    {formatMomDelta(fs.netProfit, fs.prevMonthNetProfit) ?? (
+                      <span className="text-[11px] font-bold text-[#7A614A]">
+                        首月结算无上月环比
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4">
+                  <div className="text-xs font-bold text-[#7A614A]">期末账面现金</div>
+                  <div
+                    className={`mt-1 text-2xl font-black tabular-nums ${
+                      fs.closingCash >= 0 ? 'text-[#322318]' : 'text-[#9B2C2C]'
+                    }`}
+                  >
+                    {fs.closingCash} 万
+                  </div>
+                  <div className="mt-1.5">
+                    {formatMomDelta(fs.closingCash, fs.prevMonthCash)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Detailed Ledger Table */}
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 text-xs">
+                  <div className="mb-2 border-b-2 border-[#322318] pb-1.5 font-storybook text-sm font-black text-[#1F5447]">
+                    📈 收入与毛利明细
+                  </div>
+                  <div className="space-y-1.5 font-bold">
+                    <LedgerRow label="自研项目验收收入" value={fs.inHouseProjectRevenue} positive />
+                    <LedgerRow label="外包管理合同收入" value={fs.outsourcedMgmtRevenue} positive />
+                    <LedgerRow label="自派驻场月结收入" value={fs.staffOutsourcingRevenue} positive />
+                    <LedgerRow label="返利 / 奖励 / 其他收入" value={fs.otherRevenue} positive />
+                    <div className="my-1.5 border-t border-dashed border-[#322318]/30" />
+                    <LedgerRow label="减：外包分包直接成本" value={-fs.subcontractCost} />
+                    <LedgerRow label="减：加速专项直接投入" value={-fs.projectDirectCost} />
+                    <div className="my-1.5 border-t-2 border-[#322318]" />
+                    <LedgerRow label="本月营业毛利" value={fs.grossProfit} bold />
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 text-xs">
+                  <div className="mb-2 border-b-2 border-[#322318] pb-1.5 font-storybook text-sm font-black text-[#9B2C2C]">
+                    📉 期间费用与资金结余
+                  </div>
+                  <div className="space-y-1.5 font-bold">
+                    <LedgerRow label="全员月薪与奖金支出" value={-fs.payrollExpense} />
+                    <LedgerRow label="写字楼房租与云资源" value={-fs.overheadExpense} />
+                    <LedgerRow label="员工福利与团建开销" value={-fs.moraleWelfareExpense} />
+                    <LedgerRow label="逾期违约与审计罚款" value={-fs.fineAndAuditExpense} />
+                    <div className="my-1.5 border-t border-dashed border-[#322318]/30" />
+                    <LedgerRow label="期初现金余额" value={fs.openingCash} neutral />
+                    <LedgerRow label="期末现金余额" value={fs.closingCash} bold />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3) HR MODULE (Interactive FDE Raises + Year-End Bonus + Staff Events!) */}
+          {activeTab === 'HR' && (
+            <div className="space-y-4">
+              {/* Interactive Year-End Bonus Decision (Dec 31, Turn 12) */}
+              {report.annualBonusDecision && (
+                <div className="rounded-2xl border-2 border-[#8A5A2B] bg-[#FAF0D7] p-4 shadow-[3px_3px_0px_#322318]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Gift className="h-5 w-5 text-[#9B2C2C]" />
+                      <h3 className="font-storybook text-base font-black text-[#322318]">
+                        🎊 第 {report.annualBonusDecision.fiscalYear} 财年岁末年终奖拍板大会
+                      </h3>
+                    </div>
+                    {report.annualBonusDecision.chosenOptionId !== 'PENDING' && (
+                      <ComicStamp text="已拍板" tone="green" size="sm" animate />
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-[#5C4532]">
+                    12 月封账在即，当前月薪盘子约 {report.annualBonusDecision.totalPayroll} 万，请选择今年年终奖发放档位：
+                  </p>
+
+                  {report.annualBonusDecision.chosenOptionId === 'PENDING' ? (
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                      {buildAnnualBonusOptions(
+                        report.annualBonusDecision.totalPayroll,
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            audioEngine.playSfx(
+                              opt.id === 'NONE' ? 'alert' : 'coin',
+                            );
+                            dispatch({
+                              type: 'RESOLVE_ANNUAL_BONUS',
+                              optionId: opt.id,
+                            });
+                          }}
+                          className="comic-btn flex flex-col justify-between rounded-xl bg-[#FAF3E0] p-3 text-left hover:bg-white"
+                        >
+                          <div>
+                            <div className="text-xs font-black text-[#322318]">
+                              {opt.label}
+                            </div>
+                            <p className="mt-1 text-[11px] font-medium text-[#664F3B]">
+                              {opt.flavorText}
+                            </p>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-black">
+                            <span className="rounded-full bg-[#FDF2EE] px-2 py-0.5 text-[#9B2C2C]">
+                              现金 -{opt.cashCost}万
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 ${
+                                opt.moraleDelta >= 0
+                                  ? 'bg-[#E7F4EE] text-[#1F5447]'
+                                  : 'bg-[#FDF2EE] text-[#9B2C2C]'
+                              }`}
+                            >
+                              士气 {opt.moraleDelta >= 0 ? '+' : ''}
+                              {opt.moraleDelta}
+                            </span>
+                            {opt.reputationDelta > 0 && (
+                              <span className="rounded-full bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
+                                口碑 +{opt.reputationDelta}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 rounded-xl bg-white/90 px-3 py-2 text-xs font-black text-[#1F5447]">
+                      ✓ {report.annualBonusDecision.outcomeNote}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Interactive FDE 6-Month Raise Requests */}
+              {report.fdeRaiseRequests.length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-xs font-black text-[#8A440B]">
+                    💼 FDE 金卡调薪申请（入职/培养满 6 个月触发，请逐一拍板）
+                  </div>
+                  {report.fdeRaiseRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="fde-gold-card rounded-2xl border-2 border-[#322318] p-4 shadow-[3px_3px_0px_#322318]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <StaffComicAvatar
+                            role="FDE"
+                            avatarIndex={req.avatarIndex}
+                            size={52}
+                          />
+                          <div>
+                            <div className="text-sm font-black text-[#322318]">
+                              {req.staffName}（FDE）提出加薪 +{req.raisePct}%
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold text-[#5C3A16]">
+                              当前月薪 {req.currentSalary}万 → 期望调至{' '}
+                              <strong className="text-[#9B2C2C]">
+                                {req.proposedSalary}万/月
+                              </strong>
+                              {req.refusalCountBefore > 0 && (
+                                <span className="ml-2 rounded-full bg-[#9B2C2C] px-2 py-0.5 text-[10px] text-white">
+                                  ⚠️ 此前已拒 1 次，再拒必离职（士气≥90除外）
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {req.status === 'PENDING' ? (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                audioEngine.playSfx('coin');
+                                dispatch({
+                                  type: 'RESOLVE_FDE_RAISE',
+                                  requestId: req.id,
+                                  accept: true,
+                                });
+                              }}
+                              className="comic-btn rounded-full bg-[#4F7768] px-4 py-1.5 text-xs font-black text-white hover:bg-[#3F6456]"
+                            >
+                              同意加薪（6个月稳定 · 士气+5）
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                audioEngine.playSfx('alert');
+                                dispatch({
+                                  type: 'RESOLVE_FDE_RAISE',
+                                  requestId: req.id,
+                                  accept: false,
+                                });
+                              }}
+                              className="comic-btn rounded-full bg-[#FAF3E0] px-4 py-1.5 text-xs font-black text-[#9B2C2C] hover:bg-[#FDF2EE]"
+                            >
+                              {state.metrics.morale >= 90
+                                ? '婉拒（当前士气≥90 免疫离职）'
+                                : req.refusalCountBefore >= 1
+                                  ? '再次拒绝（必定离职）'
+                                  : '婉拒（35% 概率离职）'}
+                            </button>
+                          </div>
+                        ) : (
+                          <ComicStamp
+                            text={
+                              req.status === 'ACCEPTED'
+                                ? '已涨薪留才'
+                                : req.status === 'REFUSED_STAYED'
+                                  ? '暂且留任'
+                                  : '失望离职'
+                            }
+                            tone={
+                              req.status === 'ACCEPTED'
+                                ? 'green'
+                                : req.status === 'REFUSED_STAYED'
+                                  ? 'amber'
+                                  : 'red'
+                            }
+                            size="sm"
+                            animate
+                          />
+                        )}
                       </div>
+                      {req.outcomeNote && (
+                        <div className="mt-2 rounded-xl bg-white/85 px-3 py-1.5 text-xs font-bold text-[#322318]">
+                          {req.outcomeNote}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
 
-              {report.auditLiquidation.type === 'ANNUAL' && (
-                <div
-                  className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-zinc-900 p-3 ${
-                    report.auditLiquidation.annualKpiPassed
-                      ? 'bg-emerald-100 text-emerald-950'
-                      : 'bg-red-100 text-red-950'
-                  }`}
-                >
-                  <div className="text-xs font-black">
-                    年度内部考核清算：当前考核分 {state.metrics.kpi} / 100（及格线{' '}
-                    {report.auditLiquidation.annualKpiTarget}）
-                    {report.auditLiquidation.annualBonusCash
-                      ? ` · 集团颁发年度激励金 +${report.auditLiquidation.annualBonusCash}万！`
-                      : ''}
+              {/* Staff HR Events Feed */}
+              <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4">
+                <div className="mb-2.5 flex items-center justify-between border-b border-[#322318]/20 pb-2 text-xs font-black text-[#322318]">
+                  <span>👥 本月人事变动与职场事件记录</span>
+                  <span className="text-[#7A614A]">
+                    在职 {state.staff.length}/{state.maxHeadcount} 人
+                  </span>
+                </div>
+                {report.hrEvents.length === 0 ? (
+                  <p className="py-6 text-center text-xs font-bold text-[#7A614A]">
+                    本月团队平稳有序，无异常请假、摸鱼、挖角或离职事件！
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {report.hrEvents.map((evt) => (
+                      <div
+                        key={evt.id}
+                        className={`rounded-xl border-2 px-3.5 py-2.5 text-xs ${
+                          evt.tone === 'celebration'
+                            ? 'fde-gold-card border-[#322318]'
+                            : evt.tone === 'positive'
+                              ? 'border-[#2E6B5E] bg-[#EDF6F2]'
+                              : evt.tone === 'danger'
+                                ? 'border-[#9B2C2C] bg-[#FDF2EE]'
+                                : 'border-[#B45309] bg-[#FEF5E2]'
+                        }`}
+                      >
+                        <div className="font-black text-[#322318]">{evt.title}</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-[#4B3626]">
+                          {evt.detail}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <ComicStamp
-                    text={
-                      report.auditLiquidation.annualKpiPassed ? '考核达标' : '考核免职'
-                    }
-                    tone={report.auditLiquidation.annualKpiPassed ? 'green' : 'red'}
-                    size="md"
-                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4) RISK & COMPLIANCE MODULE */}
+          {activeTab === 'RISK' && (
+            <div className="space-y-4">
+              {report.hospitalizedNotice && (
+                <div className="rounded-xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-3.5 text-xs font-black text-[#8C1D18]">
+                  🚑 {report.hospitalizedNotice}
+                </div>
+              )}
+
+              {/* Backoffice Passive Notes */}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#322318]/40 bg-white/95 p-3 text-xs">
+                  <div className="font-black text-[#322318]">📁 项目管理巡检</div>
+                  <div className="mt-1 text-[11px] font-medium text-[#5C4532]">
+                    {report.pmoClearedRiskTitle
+                      ? `核销隐患：「${report.pmoClearedRiskTitle}」`
+                      : '当前无空闲项目管理核销隐患记录'}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#322318]/40 bg-white/95 p-3 text-xs">
+                  <div className="font-black text-[#322318]">🛡️ 网络安全巡检</div>
+                  <div className="mt-1 text-[11px] font-medium text-[#5C4532]">
+                    {report.secMitigatedRiskTitle
+                      ? `封堵闭环：「${report.secMitigatedRiskTitle}」`
+                      : '保持常态内网基线监控'}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#322318]/40 bg-white/95 p-3 text-xs">
+                  <div className="font-black text-[#322318]">🧾 财务招采合规</div>
+                  <div className="mt-1 text-[11px] font-medium text-[#5C4532]">
+                    {report.finComplianceNote ?? '财务招采已随项目执行降本与资信支撑'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Mid-month Decisions Summary */}
+              {report.midMonthEvents.length > 0 && (
+                <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4">
+                  <div className="mb-2 text-xs font-black text-[#322318]">
+                    📰 本月推进期突发抉择记录
+                  </div>
+                  <div className="space-y-2">
+                    {report.midMonthEvents.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#322318]/30 bg-[#FAF3E0] px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-black text-[#322318]">
+                            Day {m.day} · {m.title}
+                          </span>
+                          <div className="text-[11px] text-[#5C4532]">
+                            现金 {m.cashDelta >= 0 ? '+' : ''}
+                            {m.cashDelta}万
+                            {m.moraleDelta ? ` · 士气 +${m.moraleDelta}` : ''}
+                            {m.complianceDelta ? ` · 合规 ${m.complianceDelta}` : ''}
+                          </div>
+                        </div>
+                        <ComicStamp
+                          text={
+                            m.choice === 'ACCEPTED'
+                              ? '已接受'
+                              : m.choice === 'REJECTED'
+                                ? '已婉拒'
+                                : '待决'
+                          }
+                          tone={
+                            m.choice === 'ACCEPTED'
+                              ? 'green'
+                              : m.choice === 'REJECTED'
+                                ? 'amber'
+                                : 'red'
+                          }
+                          size="sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Quarterly / Annual Audit Liquidation */}
+              {report.auditLiquidation ? (
+                <div className="rounded-2xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#9B2C2C]/30 pb-2">
+                    <h3 className="font-storybook text-base font-black text-[#8C1D18]">
+                      🔍 {report.auditLiquidation.quarterLabel}清算单
+                    </h3>
+                    <span className="text-xs font-black text-[#8C1D18]">
+                      抽查 {report.auditLiquidation.items.length} 条隐患 · 剩余未闭环{' '}
+                      {state.auditRisks.length} 条
+                    </span>
+                  </div>
+
+                  {report.auditLiquidation.quarterKpiPenaltyNote && (
+                    <div className="mt-2 rounded-lg bg-[#9B2C2C] px-3 py-1.5 text-xs font-black text-white">
+                      ⚠️ {report.auditLiquidation.quarterKpiPenaltyNote}
+                    </div>
+                  )}
+
+                  {report.auditLiquidation.items.length === 0 ? (
+                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#EDF6F2] p-3 text-xs font-black text-[#1F5447]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      本周期零历史隐患抽检，喜获集团通报表扬（合规 +1）！
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {report.auditLiquidation.items.map((item) => (
+                        <div
+                          key={item.riskId}
+                          className={`rounded-xl border-2 p-3 text-xs ${
+                            item.exploded
+                              ? 'border-[#9B2C2C] bg-white'
+                              : 'border-[#2E6B5E] bg-[#EDF6F2]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-[#322318]">
+                              [{item.severity}] {item.title}
+                            </span>
+                            <ComicStamp
+                              text={item.exploded ? '审计爆雷' : '惊险核销'}
+                              tone={item.exploded ? 'red' : 'green'}
+                              size="sm"
+                            />
+                          </div>
+                          <div className="mt-1 text-[11px] font-bold text-[#5C4532]">
+                            来源：{item.source} — {item.resolutionText}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl border-2 border-dashed border-[#C59449] bg-[#F5EAD2] p-5 text-center text-xs font-bold text-[#664F3B]">
+                  本月非季度/年度审计月 · 当前后台台账仍有{' '}
+                  <strong className="text-[#9B2C2C]">
+                    {state.auditRisks.length} 条
+                  </strong>{' '}
+                  未闭环隐患待季度抽查。
                 </div>
               )}
             </div>
           )}
 
-          <div className="flex justify-end">
-            {state.ending ? (
+          {/* Footer Action Bar */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#322318]/25 pt-4">
+            <div className="text-xs font-bold text-[#664F3B]">
+              {hrNeedsAttention ? (
+                <span className="flex items-center gap-1.5 font-black text-[#9B2C2C]">
+                  <AlertTriangle className="h-4 w-4" />
+                  请先切换至【人力模块】完成待拍板的 FDE 加薪或年终奖决策！
+                </span>
+              ) : isAnimating ? (
+                <span>⏳ 正在播放本月 30 天运营流水…</span>
+              ) : (
+                <span>✅ 月度四维报告已生成，确认后进入下月人事阶段。</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {hrNeedsAttention && activeTab !== 'HR' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('tab');
+                    setActiveTab('HR');
+                  }}
+                  className="comic-btn rounded-full bg-[#9B2C2C] px-4 py-2 text-xs font-black text-white"
+                >
+                  前往人力模块拍板
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onOpenEnding}
-                className="comic-btn flex items-center gap-2 rounded-lg bg-red-600 px-6 py-3 text-base font-black text-white hover:bg-red-700"
+                disabled={!canConfirmSettlement}
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  dispatch({ type: 'CONFIRM_SETTLEMENT' });
+                }}
+                className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
               >
-                查收最终结局号外报纸
+                确认月结，进入【阶段 2：人事调配】
                 <ArrowRight className="h-5 w-5" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onConfirm}
-                className="comic-btn flex items-center gap-2 rounded-lg bg-amber-300 px-6 py-3 text-base font-black text-zinc-950 hover:bg-amber-400"
-              >
-                确认月结财务报表，进入【阶段 2：人事调配】
-                <ArrowRight className="h-5 w-5" />
-              </button>
-            )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Mid-Month Interactive Popup (Pauses 30-day ticker) */}
+      {activeMidPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/75 p-4 backdrop-blur-xs">
+          <div className="storybook-panel animate-pop-in w-full max-w-lg overflow-hidden">
+            <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#322318] px-5 py-3 text-[#FAF3E0]">
+              <span className="font-storybook text-base font-black">
+                ⚡ Day {activeMidPopup.day} · 月中临时抉择
+              </span>
+              <ComicStamp
+                text={
+                  activeMidPopup.kind === 'EXTRA_EXPENSE_MORALE'
+                    ? '福利提士气'
+                    : '灰色创收'
+                }
+                tone={
+                  activeMidPopup.kind === 'EXTRA_EXPENSE_MORALE'
+                    ? 'green'
+                    : 'red'
+                }
+                size="sm"
+              />
+            </div>
+            <div className="space-y-4 bg-[#FAF3E0] p-5">
+              <div className="flex items-center gap-3">
+                <NpcComicAvatar type={activeMidPopup.npcAvatar} size={60} />
+                <div>
+                  <div className="text-sm font-black text-[#322318]">
+                    {activeMidPopup.title}
+                  </div>
+                  <div className="text-xs font-bold text-[#7A614A]">
+                    {activeMidPopup.npcName} · {activeMidPopup.npcRole}
+                  </div>
+                </div>
+              </div>
+              <p className="rounded-xl border-2 border-[#322318] bg-white/95 p-3.5 text-sm font-bold leading-relaxed text-[#322318]">
+                {activeMidPopup.description}
+              </p>
+              <div className="flex flex-wrap gap-2 text-xs font-black">
+                <span
+                  className={`rounded-full px-3 py-1 ${
+                    activeMidPopup.cashDelta >= 0
+                      ? 'bg-[#E7F4EE] text-[#1F5447]'
+                      : 'bg-[#FDF2EE] text-[#9B2C2C]'
+                  }`}
+                >
+                  现金 {activeMidPopup.cashDelta >= 0 ? '+' : ''}
+                  {activeMidPopup.cashDelta}万
+                </span>
+                {activeMidPopup.moraleDelta && (
+                  <span className="rounded-full bg-[#E7F4EE] px-3 py-1 text-[#1F5447]">
+                    士气 +{activeMidPopup.moraleDelta}
+                  </span>
+                )}
+                {activeMidPopup.complianceDelta && (
+                  <span className="rounded-full bg-[#FDF2EE] px-3 py-1 text-[#9B2C2C]">
+                    合规 {activeMidPopup.complianceDelta}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('stamp');
+                    dispatch({
+                      type: 'RESOLVE_MID_MONTH_EVENT',
+                      eventId: activeMidPopup.id,
+                      accept: true,
+                    });
+                  }}
+                  className="victorian-primary-btn py-2.5 text-xs"
+                >
+                  {activeMidPopup.acceptLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    dispatch({
+                      type: 'RESOLVE_MID_MONTH_EVENT',
+                      eventId: activeMidPopup.id,
+                      accept: false,
+                    });
+                  }}
+                  className="comic-btn rounded-full bg-white py-2.5 text-xs font-black text-[#322318]"
+                >
+                  {activeMidPopup.rejectLabel}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Company Scale Upgrade Celebration Modal (Office Expansion + Flower Baskets!) */}
+      {!isAnimating &&
+        report.companyScaleUpgradedTo &&
+        !scaleModalDismissed && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/75 p-4 backdrop-blur-xs">
+            <div className="storybook-panel animate-pop-in w-full max-w-xl overflow-hidden">
+              <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-amber-300" />
+                  <h2 className="font-storybook text-lg font-black">
+                    🎊 乔迁大喜！公司晋升【{report.companyScaleUpgradedTo.label}】
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScaleModalDismissed(true)}
+                  className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-3.5 bg-[#FAF3E0] p-5">
+                <SketchArtwork
+                  src={report.companyScaleUpgradedTo.sketchImage}
+                  sceneKey={`expansion_t${report.companyScaleUpgradedTo.tier}`}
+                  title={report.companyScaleUpgradedTo.label}
+                  subtitle="办公室扩容 · 商界伙伴送来庆贺花篮"
+                  className="aspect-[16/10] w-full"
+                />
+                <p className="text-sm font-bold leading-relaxed text-[#322318]">
+                  新租下整层海景写字楼！前台摆满了甲方领导与生态伙伴送来的祝贺花篮，全公司欢欣鼓舞！
+                </p>
+                <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
+                  <div className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-2.5">
+                    <div className="text-[10px] text-[#7A614A]">工位上限升级</div>
+                    <div className="mt-0.5 text-base text-[#1F5447]">
+                      {report.companyScaleUpgradedTo.newMaxHeadcount} 人
+                    </div>
+                  </div>
+                  <div className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-2.5">
+                    <div className="text-[10px] text-[#7A614A]">可并行项目 +2</div>
+                    <div className="mt-0.5 text-base text-[#8B4A1B]">
+                      {report.companyScaleUpgradedTo.newMaxActiveProjects} 个
+                    </div>
+                  </div>
+                  <div className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-2.5">
+                    <div className="text-[10px] text-[#7A614A]">每月商机翻牌</div>
+                    <div className="mt-0.5 text-base text-[#3A637B]">
+                      {state.projectFlipQuota} 张 / 10
+                    </div>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSfx('celebrate');
+                      setScaleModalDismissed(true);
+                    }}
+                    className="victorian-primary-btn px-7 py-2.5 text-sm"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    收下花篮，再创辉煌！
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      {/* 0.1% Mark Six Lottery Jackpot Confetti Modal */}
+      {!isAnimating &&
+        report.lotteryWinnerPopup &&
+        !report.lotteryWinnerPopup.dismissed && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/80 p-4 backdrop-blur-xs">
+            <div className="storybook-panel animate-pop-in relative w-full max-w-lg overflow-hidden">
+              {/* Falling Confetti Animation */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                {CONFETTI_PIECES.map((c, idx) => (
+                  <span
+                    key={idx}
+                    className="confetti-piece h-3 w-2 rounded-xs"
+                    style={{
+                      left: c.left,
+                      animationDelay: c.delay,
+                      backgroundColor: c.color,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="relative z-10 flex items-center justify-between border-b-2 border-[#322318] bg-[#9B2C2C] px-5 py-3.5 text-[#FAF3E0]">
+                <div className="flex items-center gap-2">
+                  <PartyPopper className="h-5 w-5 text-amber-300" />
+                  <h2 className="font-storybook text-lg font-black">
+                    🎰 0.1% 惊天奇迹！员工中六合彩头奖裸辞！
+                  </h2>
+                </div>
+              </div>
+              <div className="relative z-10 space-y-3.5 bg-[#FAF3E0] p-5">
+                <SketchArtwork
+                  src="/images/actions/lottery_win.jpg"
+                  sceneKey="lottery_win"
+                  title="六合彩头奖"
+                  subtitle="头奖得主挥金告别办公室"
+                  className="aspect-[16/10] w-full"
+                />
+                <p className="text-sm font-bold leading-relaxed text-[#322318]">
+                  你的员工{' '}
+                  <strong className="text-[#9B2C2C]">
+                    {report.lotteryWinnerPopup.staffName}（
+                    {STAFF_ROLE_META[report.lotteryWinnerPopup.role].label}）
+                  </strong>{' '}
+                  昨夜喜中{' '}
+                  <strong className="text-[#B45309]">
+                    {report.lotteryWinnerPopup.prizeText}
+                  </strong>
+                  ！今早请全公司喝完顶级手摇奶茶后微笑递交辞呈，连士气 ≥90 都拦不住这份财富自由！（全员沾喜气，士气 +4）
+                </p>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSfx('celebrate');
+                      dispatch({ type: 'DISMISS_LOTTERY_POPUP' });
+                    }}
+                    className="victorian-primary-btn px-7 py-2.5 text-sm"
+                  >
+                    含泪祝福，欢送亿万富翁
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
     </section>
+  );
+}
+
+function LedgerRow({
+  label,
+  value,
+  positive,
+  neutral,
+  bold,
+}: {
+  label: string;
+  value: number;
+  positive?: boolean;
+  neutral?: boolean;
+  bold?: boolean;
+}) {
+  return (
+    <div
+      className={`flex items-center justify-between ${
+        bold ? 'text-sm font-black text-[#322318]' : 'text-[#4B3626]'
+      }`}
+    >
+      <span>{label}</span>
+      <span
+        className={`tabular-nums ${
+          neutral
+            ? 'text-[#322318]'
+            : value > 0 && (positive || bold)
+              ? 'text-[#1F5447]'
+              : value < 0
+                ? 'text-[#9B2C2C]'
+                : 'text-[#7A614A]'
+        }`}
+      >
+        {value > 0 && !neutral ? '+' : ''}
+        {value} 万
+      </span>
+    </div>
   );
 }
