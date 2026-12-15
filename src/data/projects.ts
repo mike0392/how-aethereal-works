@@ -1,6 +1,7 @@
 import type {
   GameMetrics,
   Project,
+  ProjectClientType,
   ProjectDeliveryMode,
   ProjectOpportunity,
   ProjectScaleTier,
@@ -671,7 +672,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     minReputation: 50,
   },
 
-  // ==================== MEGA 超级大单（4-5 人，强制固定职业搭配，口碑 >= 65） ====================
+  // ==================== MEGA 超级大单（4-5 人，强制固定职业搭配，口碑 >= 80） ====================
   {
     templateId: 'mg_int_smart_rail',
     name: '城市群智慧轨交多模态感知总包底座',
@@ -691,7 +692,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 16,
     reputationReward: 9,
     internalChance: 0.15,
-    minReputation: 65,
+    minReputation: 80,
   },
   {
     templateId: 'mg_sec_energy_grid',
@@ -712,7 +713,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 16,
     reputationReward: 10,
     internalChance: 0.15,
-    minReputation: 65,
+    minReputation: 80,
   },
   {
     templateId: 'mg_elv_smart_city',
@@ -733,7 +734,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 14,
     reputationReward: 9,
     internalChance: 0.1,
-    minReputation: 65,
+    minReputation: 80,
   },
   // --- 新增系列三期 / 二期超级大单（3个） ---
   {
@@ -755,7 +756,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 18,
     reputationReward: 10,
     internalChance: 0.1,
-    minReputation: 60,
+    minReputation: 80,
     prerequisiteTemplateId: 'lg_aero_constellation_s2',
     seriesTag: '低轨航天系列 · III期终章',
   },
@@ -778,7 +779,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 17,
     reputationReward: 10,
     internalChance: 0.1,
-    minReputation: 60,
+    minReputation: 80,
     prerequisiteTemplateId: 'md_port_customs_s1',
     seriesTag: '智慧枢纽系列 · II期巨单',
   },
@@ -801,7 +802,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 17,
     reputationReward: 10,
     internalChance: 0.15,
-    minReputation: 60,
+    minReputation: 80,
     prerequisiteTemplateId: 'lg_elv_hospital_room',
     seriesTag: '智慧医疗系列 · II期巨单',
   },
@@ -832,7 +833,7 @@ function getOutsourcedMgmtProbability(turn: number): number {
 }
 
 export function getUnlockedMaxScaleTier(reputation: number): ProjectScaleTier {
-  if (reputation >= 65) return 'MEGA';
+  if (reputation >= 80) return 'MEGA';
   if (reputation >= 50) return 'LARGE';
   if (reputation >= 25) return 'MEDIUM';
   return 'SMALL';
@@ -971,10 +972,24 @@ function instantiateOpportunity(
   deliveryMode: ProjectDeliveryMode,
 ): ProjectOpportunity {
   const isInternal = Math.random() < tpl.internalChance;
+  // 外部市场单细分为【政府单】与【企业单】，两者均不增加考核值
+  const clientType: ProjectClientType = isInternal
+    ? 'INTERNAL'
+    : Math.random() < 0.48
+      ? 'GOVERNMENT'
+      : 'ENTERPRISE';
+
   const durationMonths = randInt(tpl.minDuration, tpl.maxDuration);
   const repMultiplier = 0.94 + Math.min(100, Math.max(0, reputation)) * 0.002;
   const rawBudget = randInt(tpl.minBudget, tpl.maxBudget) * repMultiplier;
-  const totalBudget = Math.round(isInternal ? rawBudget * 0.78 : rawBudget);
+  // 政府单金额显著高于同等级企业单（+28%），内部单偏低（0.78x）
+  const budgetScale =
+    clientType === 'INTERNAL'
+      ? 0.78
+      : clientType === 'GOVERNMENT'
+        ? 1.28
+        : 1.0;
+  const totalBudget = Math.round(rawBudget * budgetScale);
 
   let requiredRoles: StaffRole[] = [...tpl.requiredRoles];
   let hardGateRoles: StaffRole[] = [...(tpl.hardGateRoles ?? [])];
@@ -1009,7 +1024,11 @@ function instantiateOpportunity(
     tpl.category === 'OUTSOURCING' && tpl.monthlyPayoutRange
       ? Math.round(
           randInt(tpl.monthlyPayoutRange[0], tpl.monthlyPayoutRange[1]) *
-            (isInternal ? 0.85 : 1),
+            (clientType === 'INTERNAL'
+              ? 0.85
+              : clientType === 'GOVERNMENT'
+                ? 1.25
+                : 1.0),
         )
       : 0;
 
@@ -1020,18 +1039,29 @@ function instantiateOpportunity(
     ? Math.max(2, Math.round(tpl.reputationReward * 0.65))
     : Math.max(3, tpl.reputationReward);
 
-  const kpiReward = isInternal
-    ? tpl.kpiReward + 6
-    : Math.max(2, Math.round(tpl.kpiReward * 0.75));
+  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分！
+  const kpiReward = clientType === 'INTERNAL' ? tpl.kpiReward + 6 : 0;
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
 
-  // 有竞争的投标保底中标率从 50% 降为 30%（基础 30%~88%）
-  const hasCompetitor = !isInternal && isLargeOrder && reputation >= 60;
-  const baseBidWinRate = hasCompetitor ? randInt(30, 88) : 100;
+  // 政府单无论单子大小必有竞争（且需合规值 ≥ 50）；企业单仅在口碑≥60的大单/超大单出现竞争
+  const hasCompetitor =
+    clientType === 'GOVERNMENT' ||
+    (clientType === 'ENTERPRISE' && isLargeOrder && reputation >= 60);
+  const baseBidWinRate = hasCompetitor ? randInt(30, 86) : 100;
   const competitorName = hasCompetitor
     ? COMPETITOR_NAMES[Math.floor(Math.random() * COMPETITOR_NAMES.length)]
     : undefined;
+
+  // 政府单合规门槛至少 50；企业单限制较宽松
+  const complianceRequirement =
+    clientType === 'GOVERNMENT'
+      ? Math.max(50, tpl.complianceRequirement)
+      : clientType === 'ENTERPRISE'
+        ? tpl.category === 'CYBERSECURITY'
+          ? Math.max(60, tpl.complianceRequirement - 10)
+          : Math.min(45, tpl.complianceRequirement)
+        : tpl.complianceRequirement;
 
   return {
     id: nextProjectId(),
@@ -1042,7 +1072,13 @@ function instantiateOpportunity(
     profitMarginRate,
     scaleTier: tpl.scaleTier,
     isLargeOrder,
-    clientName: isInternal ? `${tpl.clientName}（内部指令）` : tpl.clientName,
+    clientName:
+      clientType === 'INTERNAL'
+        ? `${tpl.clientName}（内部指令）`
+        : clientType === 'GOVERNMENT'
+          ? `${tpl.clientName}（政府标）`
+          : `${tpl.clientName}（商业企客）`,
+    clientType,
     description: tpl.description,
     isInternal,
     seriesTag: tpl.seriesTag,
@@ -1055,7 +1091,7 @@ function instantiateOpportunity(
     requiredRoles,
     hardGateRoles,
     fixedComboRequired,
-    complianceRequirement: tpl.complianceRequirement,
+    complianceRequirement,
     complianceShield: 0,
     kpiReward,
     reputationReward,
@@ -1064,6 +1100,7 @@ function instantiateOpportunity(
     budgetTier: 'STANDARD',
     activeBuffs: [],
     purchasedBuffThisTurn: false,
+    purchasedBuffIdThisTurn: null,
     vendorCouponApplied: false,
     secretaryShieldActive: false,
     bossRescuedThisTurn: false,
@@ -1088,6 +1125,7 @@ export function createStarterProject(): Project {
     scaleTier: 'SMALL',
     isLargeOrder: false,
     clientName: '集团企划部（内部指令）',
+    clientType: 'INTERNAL',
     description: '上任前遗留的小型自研内控项目，已推进 25%，由 Rona 与 CoCo 联手跟进。',
     isInternal: true,
     totalBudget: 62,
@@ -1108,6 +1146,7 @@ export function createStarterProject(): Project {
     budgetTier: 'STANDARD',
     activeBuffs: [],
     purchasedBuffThisTurn: false,
+    purchasedBuffIdThisTurn: null,
     vendorCouponApplied: false,
     secretaryShieldActive: false,
     bossRescuedThisTurn: false,

@@ -12,6 +12,7 @@ import type {
   AuditRisk,
   CompanyScaleTier,
   DailyLogEntry,
+  DeferredPayment,
   EndingType,
   FdeRaiseRequest,
   GameState,
@@ -86,12 +87,12 @@ export function evaluateCompanyScale(
   label: string;
 } {
   let targetTier: CompanyScaleTier = currentTier;
-  if (completedProjects >= 9 && (cash >= 420 || totalRevenue >= 950)) {
+  if (completedProjects >= 10 && (cash > 600 || totalRevenue > 1500)) {
     targetTier = 3;
   } else if (
     targetTier < 2 &&
-    completedProjects >= 4 &&
-    (cash >= 260 || totalRevenue >= 400)
+    completedProjects >= 6 &&
+    (cash > 300 || totalRevenue > 600)
   ) {
     targetTier = 2;
   }
@@ -116,20 +117,29 @@ export function getProjectEstimatedProfit(project: Project): number {
 }
 
 /**
+ * 政府单次月起锁死已指派人员（外包单不再锁死人员！）
+ */
+export function isStaffLockingProject(
+  project: Pick<Project, 'clientType'>,
+): boolean {
+  return project.clientType === 'GOVERNMENT';
+}
+
+/**
  * 预算档位单月金额变动：
  * 砸钱加速：额外花费 = 项目利润的 10%（进度 +10%）
- * 抠门省钱：节省费用 = 项目利润的 10%（进度 -10%）
+ * 抠门省钱：节省费用 = 项目利润的 5%（进度 -20%，30% 埋合规隐患）
  */
 export function getBudgetTierMonthlyCost(project: Project): number {
   if (isOutsourcedProject(project)) {
     return 0;
   }
-  const tenPctProfit = Math.max(2, Math.round(getProjectEstimatedProfit(project) * 0.1));
+  const estProfit = getProjectEstimatedProfit(project);
   if (project.budgetTier === 'ACCELERATE') {
-    return tenPctProfit;
+    return Math.max(2, Math.round(estProfit * 0.1));
   }
   if (project.budgetTier === 'FRUGAL') {
-    return -tenPctProfit;
+    return -Math.max(1, Math.round(estProfit * 0.05));
   }
   return 0;
 }
@@ -287,10 +297,10 @@ export function estimateMonthlyProgress(
 
   let progressGain = basePerMonth * cappedRatio * moraleFactor;
 
-  // 预算档位影响（±10%）
+  // 预算档位影响（砸钱加速 +10% / 抠门省钱 -20%）
   if (!isOutsourcedProject(project)) {
     if (project.budgetTier === 'FRUGAL') {
-      progressGain = Math.max(workingStaff.length > 0 ? 4 : 0, progressGain - 10);
+      progressGain = Math.max(workingStaff.length > 0 ? 4 : 0, progressGain - 20);
     } else if (project.budgetTier === 'ACCELERATE') {
       progressGain += 10;
     }
@@ -452,6 +462,12 @@ export function simulateMonth(state: GameState): {
   let risks: AuditRisk[] = state.auditRisks.map((r) => ({ ...r }));
   const nextProjects: Project[] = [];
   const stats = { ...state.stats };
+  const existingReceivables: DeferredPayment[] = (
+    state.pendingReceivables ?? []
+  ).map((r) => ({ ...r }));
+  const nextPendingReceivables: DeferredPayment[] = [];
+  const deferredPaymentsCollected: DeferredPayment[] = [];
+  const deferredPaymentsAdded: DeferredPayment[] = [];
 
   const addExpense = (
     amount: number,
@@ -516,21 +532,35 @@ export function simulateMonth(state: GameState): {
     });
   }
 
-  // === Day 3: 老板过劳住院通知 ===
+  // === Day 3: 上月送医出院恢复（送医当回合已立即扣考核 -10 并中止行动） ===
   let hospitalizedNotice: string | undefined;
   let bossHospitalizedThisTurn = false;
-  if (state.bossHospitalizedNextTurn) {
-    bossHospitalizedThisTurn = true;
-    kpi = clampMetric(kpi - 8);
-    bossHp = Math.max(bossHp, 45);
+  if (state.bossHospitalizedThisTurn || state.bossHospitalizedNextTurn) {
+    bossHp = Math.max(bossHp, Math.min(maxBossHp, 45));
     hospitalizedNotice =
-      '因上月过度透支精力触发【过劳送医】，本月住院挂水恢复至 45 HP，内部考核 -8，且本月强制跳过领导行动！';
+      '上月因精力透支跌破 0 被紧急送医（已扣内部考核 -10 并中止行动），本月初出院休整，精力恢复至 45 HP！';
     dailyLogs.push({
       day: 3,
-      title: '领导过劳急诊挂水通知',
-      detail: '集团通报“管理层健康预警”，考核分 -8，本月领导行动强制跳过',
+      title: '领导住院观察后顺利出院',
+      detail: '出院后精力恢复至 45 HP，请注意合理安排休息避免再次透支送医',
       tone: 'warning',
     });
+  }
+
+  // === Day 12: 企业单历史延期回款到期入账 ===
+  for (const rec of existingReceivables) {
+    if (rec.dueTurn <= settledTurn) {
+      deferredPaymentsCollected.push(rec);
+      inHouseProjectRevenue = roundMoney(inHouseProjectRevenue + rec.amount);
+      addIncome(
+        rec.amount,
+        12,
+        `《${rec.projectName}》企业延期回款到账！`,
+        `${rec.clientName} 此前延期 ${rec.delayMonths} 个月的货款终于打款到账 +${rec.amount}万！`,
+      );
+    } else {
+      nextPendingReceivables.push(rec);
+    }
   }
 
   // === Day 4-28: 在建项目推进、道具效果、外包成本扣减与验收 ===
@@ -543,6 +573,7 @@ export function simulateMonth(state: GameState): {
       lockedStaffIds: [...(rawProj.lockedStaffIds ?? [])],
       activeBuffs: [...rawProj.activeBuffs],
       purchasedBuffThisTurn: false,
+      purchasedBuffIdThisTurn: null,
     };
 
     const assignedStaff = proj.assignedStaffIds
@@ -556,7 +587,7 @@ export function simulateMonth(state: GameState): {
     const progressBefore = proj.progress;
     const stepDayBase = Math.min(21, 5 + index * 3);
     const isOutsourcedMgmt = proj.deliveryMode === 'OUTSOURCED_MGMT';
-    const outsourced = isOutsourcedProject(proj);
+    const locksStaff = isStaffLockingProject(proj);
     const hasFinOnProject = workingStaff.some((s) => s.role === 'FIN');
     const fdeSkillsOnProject = workingStaff
       .filter((s) => s.role === 'FDE' && s.fdeSkill)
@@ -613,7 +644,7 @@ export function simulateMonth(state: GameState): {
       fdePassiveTriggers.push(`【架构复用大师】《${proj.name}》自研额外 +4% 进度`);
     }
 
-    // 1) 预算档位开销（自研项目：±10% 项目利润，±10% 进度）
+    // 1) 预算档位开销（自研项目：加速 +10%进度/-10%利润；抠门 -20%进度/+5%利润 & 30%隐患）
     const tierCost = getBudgetTierMonthlyCost(proj);
     if (tierCost > 0) {
       projectDirectCost = roundMoney(projectDirectCost + tierCost);
@@ -629,7 +660,7 @@ export function simulateMonth(state: GameState): {
         Math.abs(tierCost),
         4 + index,
         `《${proj.name}》抠门压缩成本`,
-        `压减开销节省项目利润 10%（+${Math.abs(tierCost)}万，进度 -10%）`,
+        `压减开销节省项目利润 5%（+${Math.abs(tierCost)}万，进度 -20%）`,
       );
       if (Math.random() < 0.3) {
         risks.push(
@@ -677,11 +708,11 @@ export function simulateMonth(state: GameState): {
       }
 
       if (proj.activeBuffs.includes('OVERTIME_ORDER')) {
-        morale = clampMetric(morale - 3);
+        morale = clampMetric(morale - 1);
         dailyLogs.push({
           day: stepDayBase + 1,
           title: `《${proj.name}》执行【加班命令】`,
-          detail: '团队周末加紧冲刺（进度 +6%），团队士气 -3',
+          detail: '团队周末加紧冲刺（进度 +6%），团队士气 -1',
           tone: 'warning',
         });
       }
@@ -715,8 +746,8 @@ export function simulateMonth(state: GameState): {
       if (proj.activeBuffs.includes('TEMP_TEAM_PERMIT')) {
         dailyLogs.push({
           day: stepDayBase,
-          title: `《${proj.name}》激活【组建团队的许可】`,
-          detail: '集团借调专家本月到岗，临时补齐 1 个岗位缺口（按 50 效率出力）',
+          title: `《${proj.name}》启用【购买必要项目人才】`,
+          detail: '外部急聘专才本月到岗，临时补齐 1 个岗位缺口（按 50 效率出力）',
           tone: 'progress',
         });
       }
@@ -823,7 +854,29 @@ export function simulateMonth(state: GameState): {
 
       if (hasStaff) {
         payout = proj.monthlyPayout;
-        if (isOutsourcedMgmt) {
+        const enterpriseDelayed =
+          proj.clientType === 'ENTERPRISE' && Math.random() < 0.2;
+        if (enterpriseDelayed) {
+          const delayMonths = randInt(1, 3);
+          const rec: DeferredPayment = {
+            id: `def_${proj.id}_m${settledTurn}`,
+            projectName: proj.name,
+            clientName: proj.clientName,
+            amount: payout,
+            originalTurn: settledTurn,
+            dueTurn: settledTurn + delayMonths,
+            delayMonths,
+          };
+          nextPendingReceivables.push(rec);
+          deferredPaymentsAdded.push(rec);
+          dailyLogs.push({
+            day: 24,
+            title: `《${proj.name}》企业甲方延期付款！`,
+            detail: `商业企客审批流程拖延，本月应回款 ${payout}万 将延期 ${delayMonths} 个月（第 ${rec.dueTurn} 月）到账`,
+            tone: 'warning',
+          });
+          payout = 0;
+        } else if (isOutsourcedMgmt) {
           outsourcedMgmtRevenue = roundMoney(outsourcedMgmtRevenue + payout);
           subCost = roundMoney(payout * costRate);
           subcontractCost = roundMoney(subcontractCost + subCost);
@@ -895,7 +948,8 @@ export function simulateMonth(state: GameState): {
           projectProgressAfter: 100,
         });
       } else {
-        if (outsourced) {
+        // 改为仅政府单次月起锁死已选人员（外包单不再锁死）
+        if (locksStaff) {
           const lockedSet = new Set([
             ...proj.lockedStaffIds,
             ...proj.assignedStaffIds,
@@ -1036,38 +1090,94 @@ export function simulateMonth(state: GameState): {
         morale = clampMetric(morale + 2);
 
         if (isOutsourcedMgmt) {
-          outsourcedMgmtRevenue = roundMoney(outsourcedMgmtRevenue + payoutCash);
           subCost = roundMoney(payoutCash * costRate);
           subcontractCost = roundMoney(subcontractCost + subCost);
           const netMargin = roundMoney(payoutCash - subCost);
+          const enterpriseDelayed =
+            proj.clientType === 'ENTERPRISE' && Math.random() < 0.2;
 
-          addIncome(
-            payoutCash,
-            acceptDay,
-            `《${proj.name}》外包管理终验回款`,
-            `合同款到账 +${payoutCash}万（考核 +${kpiDelta}，口碑 +${repDelta}）`,
-          );
-          addExpense(
-            subCost,
-            acceptDay,
-            `《${proj.name}》外包分包成本结算 (${costPct}%)`,
-            `扣除分包采购与实施成本 -${subCost}万${
-              totalOutDiscount > 0
-                ? `（含招采/生态/接待降本 ${Math.round(totalOutDiscount * 100)}%）`
-                : ''
-            }，本项目毛利 +${netMargin}万（${marginPct}%）`,
-          );
-          statusStamp = `外包验收(${marginPct}%利)`;
+          if (enterpriseDelayed) {
+            const delayMonths = randInt(1, 3);
+            const rec: DeferredPayment = {
+              id: `def_${proj.id}_m${settledTurn}`,
+              projectName: proj.name,
+              clientName: proj.clientName,
+              amount: payoutCash,
+              originalTurn: settledTurn,
+              dueTurn: settledTurn + delayMonths,
+              delayMonths,
+            };
+            nextPendingReceivables.push(rec);
+            deferredPaymentsAdded.push(rec);
+            dailyLogs.push({
+              day: acceptDay,
+              title: `《${proj.name}》企业甲方延期付款！`,
+              detail: `项目已通过验收，但商业企客资金审批延期 ${delayMonths} 个月，应收款 ${payoutCash}万 将于第 ${rec.dueTurn} 月到账`,
+              tone: 'warning',
+            });
+            addExpense(
+              subCost,
+              acceptDay,
+              `《${proj.name}》外包分包成本结算 (${costPct}%)`,
+              `需先行向分包商结清成本 -${subCost}万`,
+            );
+            payoutCash = 0;
+            statusStamp = `延期${delayMonths}月回款`;
+          } else {
+            outsourcedMgmtRevenue = roundMoney(outsourcedMgmtRevenue + payoutCash);
+            addIncome(
+              payoutCash,
+              acceptDay,
+              `《${proj.name}》外包管理终验回款`,
+              `合同款到账 +${payoutCash}万（考核 +${kpiDelta}，口碑 +${repDelta}）`,
+            );
+            addExpense(
+              subCost,
+              acceptDay,
+              `《${proj.name}》外包分包成本结算 (${costPct}%)`,
+              `扣除分包采购与实施成本 -${subCost}万${
+                totalOutDiscount > 0
+                  ? `（含招采/生态/接待降本 ${Math.round(totalOutDiscount * 100)}%）`
+                  : ''
+              }，本项目毛利 +${netMargin}万（${marginPct}%）`,
+            );
+            statusStamp = `外包验收(${marginPct}%利)`;
+          }
           stats.outsourcedMgmtCompleted += 1;
         } else {
-          inHouseProjectRevenue = roundMoney(inHouseProjectRevenue + payoutCash);
-          addIncome(
-            payoutCash,
-            acceptDay,
-            `《${proj.name}》自研终验回款`,
-            `${tailNote} +${payoutCash}万，考核 +${kpiDelta}，口碑 +${repDelta}`,
-          );
-          statusStamp = '自研验收';
+          const enterpriseDelayed =
+            proj.clientType === 'ENTERPRISE' && Math.random() < 0.2;
+          if (enterpriseDelayed) {
+            const delayMonths = randInt(1, 3);
+            const rec: DeferredPayment = {
+              id: `def_${proj.id}_m${settledTurn}`,
+              projectName: proj.name,
+              clientName: proj.clientName,
+              amount: payoutCash,
+              originalTurn: settledTurn,
+              dueTurn: settledTurn + delayMonths,
+              delayMonths,
+            };
+            nextPendingReceivables.push(rec);
+            deferredPaymentsAdded.push(rec);
+            dailyLogs.push({
+              day: acceptDay,
+              title: `《${proj.name}》企业甲方延期付款！`,
+              detail: `自研终验通过（口碑 +${repDelta}），但企业财务流程卡壳，货款 ${payoutCash}万 将延期 ${delayMonths} 个月于第 ${rec.dueTurn} 月到账！`,
+              tone: 'warning',
+            });
+            payoutCash = 0;
+            statusStamp = `延期${delayMonths}月回款`;
+          } else {
+            inHouseProjectRevenue = roundMoney(inHouseProjectRevenue + payoutCash);
+            addIncome(
+              payoutCash,
+              acceptDay,
+              `《${proj.name}》自研终验回款`,
+              `${tailNote} +${payoutCash}万，考核 +${kpiDelta}，口碑 +${repDelta}`,
+            );
+            statusStamp = '自研验收';
+          }
           stats.inHouseCompleted += 1;
           inHouseProductCounter += 1;
         }
@@ -1173,7 +1283,7 @@ export function simulateMonth(state: GameState): {
           });
           statusStamp = '逾期预警';
         }
-        if (outsourced) {
+        if (locksStaff) {
           const lockedSet = new Set([
             ...proj.lockedStaffIds,
             ...proj.assignedStaffIds,
@@ -1189,7 +1299,7 @@ export function simulateMonth(state: GameState): {
         nextProjects.push(proj);
       }
     } else {
-      if (outsourced) {
+      if (locksStaff) {
         const lockedSet = new Set([
           ...proj.lockedStaffIds,
           ...proj.assignedStaffIds,
@@ -1833,6 +1943,7 @@ export function simulateMonth(state: GameState): {
     inHouseProductCounter,
     staff: staffList,
     activeProjects: nextProjects,
+    pendingReceivables: nextPendingReceivables,
     buffInventory: nextInventory,
     auditRisks: risks,
     pendingReport: null,
@@ -1910,6 +2021,12 @@ export function simulateMonth(state: GameState): {
     auditLiquidation,
     hrEvents,
     fdeRaiseRequests,
+    deferredPaymentsAdded:
+      deferredPaymentsAdded.length > 0 ? deferredPaymentsAdded : undefined,
+    deferredPaymentsCollected:
+      deferredPaymentsCollected.length > 0
+        ? deferredPaymentsCollected
+        : undefined,
     annualBonusDecision,
     lotteryWinnerPopup,
   };

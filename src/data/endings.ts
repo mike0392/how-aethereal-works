@@ -22,6 +22,8 @@ export interface FinalEvaluationReport {
   management: GradeReview;
   operation: GradeReview;
   ending: VictoryEndingMeta;
+  finalNetProfit: number;
+  minNonFinancialMetric: number;
 }
 
 const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
@@ -185,14 +187,6 @@ export const VICTORY_ENDINGS: Record<
   },
 };
 
-function scoreToGrade(score: number): EvaluationGrade {
-  if (score >= 86) return 'S';
-  if (score >= 74) return 'A';
-  if (score >= 60) return 'B';
-  if (score >= 46) return 'C';
-  return 'D';
-}
-
 function gradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
   if (g === 'S' || g === 'A') return 'HIGH';
   if (g === 'B') return 'MID';
@@ -200,40 +194,72 @@ function gradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
 }
 
 /**
- * 24 个月通关综合评级计算器：
- * - 管理评价（非财务）：KPI (28%) + 合规 (28%) + 士气 (22%) + 口碑 (22%) - 暴雷/未闭环扣分 + FDE/规模加分
- * - 运营评价（财务）：期末现金 + 累计营收 + 净利表现 + 完工项目数 + 公司规模档位
- * - 3×3 矩阵映射到 9 种手绘结局（最高档 HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
+ * 24 个月通关综合评级计算器（高难度标准）：
+ * 1. 运营管理评价（非财务维度：考核 / 合规 / 士气 / 口碑）：
+ *    - S 级：四项非财务指标全部 ≥ 90！
+ *    - A 级：四项最低 ≥ 75 且均分 ≥ 80
+ *    - B 级：四项最低 ≥ 60 且均分 ≥ 68
+ *    - C 级：均分 ≥ 55
+ *    - D 级：均分 < 55
+ * 2. 盈利财务评价（最终盈利 = 累计总营收 - 累计总支出）：
+ *    - S 级：最终盈利 > 1500 万！
+ *    - A 级：最终盈利 > 1200 万
+ *    - B 级：最终盈利 > 900 万
+ *    - C 级：最终盈利 > 600 万
+ *    - D 级：最终盈利 ≤ 600 万
+ * 3. 3×3 矩阵映射至 9 种手绘结局（HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
  */
 export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
-  const { metrics, stats, companyScaleTier, auditRisks, staff } = state;
+  const { metrics, stats } = state;
 
-  // 1. 管理评价得分（非财务指标）
-  const rawMgmt =
-    metrics.kpi * 0.28 +
-    metrics.compliance * 0.28 +
-    metrics.morale * 0.22 +
-    metrics.reputation * 0.22 +
-    Math.min(8, stats.fdeCultivatedCount * 3 + staff.filter((s) => s.role === 'FDE').length * 2) -
-    Math.min(12, auditRisks.length * 2 + stats.risksExploded * 2);
-  const mgmtScore = Math.max(10, Math.min(100, Math.round(rawMgmt)));
-  const mgmtGrade = scoreToGrade(mgmtScore);
-
-  // 2. 运营评价得分（财务与业务规模指标）
-  const netProfitTotal = stats.totalRevenue - stats.totalExpense;
-  const cashScore = Math.max(0, Math.min(42, (metrics.cash / 550) * 42));
-  const revScore = Math.max(0, Math.min(26, (stats.totalRevenue / 1600) * 26));
-  const profitScore =
-    netProfitTotal >= 0
-      ? Math.min(16, (netProfitTotal / 450) * 16)
-      : Math.max(-10, (netProfitTotal / 200) * 10);
-  const scaleAndProjectScore =
-    (companyScaleTier - 1) * 6 + Math.min(12, stats.completedProjects * 1.1);
-  const opScore = Math.max(
-    10,
-    Math.min(100, Math.round(cashScore + revScore + profitScore + scaleAndProjectScore)),
+  // 1. 运营管理评价（非财务指标）
+  const nonFinMetrics = [
+    metrics.kpi,
+    metrics.compliance,
+    metrics.morale,
+    metrics.reputation,
+  ];
+  const minNonFin = Math.min(...nonFinMetrics);
+  const avgNonFin = Math.round(
+    nonFinMetrics.reduce((sum, v) => sum + v, 0) / nonFinMetrics.length,
   );
-  const opGrade = scoreToGrade(opScore);
+  const mgmtScore = Math.max(0, Math.min(100, avgNonFin));
+
+  let mgmtGrade: EvaluationGrade;
+  if (minNonFin >= 90) {
+    mgmtGrade = 'S';
+  } else if (minNonFin >= 75 && avgNonFin >= 80) {
+    mgmtGrade = 'A';
+  } else if (minNonFin >= 60 && avgNonFin >= 68) {
+    mgmtGrade = 'B';
+  } else if (avgNonFin >= 55) {
+    mgmtGrade = 'C';
+  } else {
+    mgmtGrade = 'D';
+  }
+
+  // 2. 盈利财务评价（以最终累计盈利为核心硬指标：>1500 S / >1200 A / >900 B / >600 C / <=600 D）
+  const finalNetProfit =
+    Math.round((stats.totalRevenue - stats.totalExpense) * 10) / 10;
+
+  let opGrade: EvaluationGrade;
+  let opScore: number;
+  if (finalNetProfit > 1500) {
+    opGrade = 'S';
+    opScore = Math.min(100, Math.round(92 + ((finalNetProfit - 1500) / 500) * 8));
+  } else if (finalNetProfit > 1200) {
+    opGrade = 'A';
+    opScore = Math.round(80 + ((finalNetProfit - 1200) / 300) * 11);
+  } else if (finalNetProfit > 900) {
+    opGrade = 'B';
+    opScore = Math.round(66 + ((finalNetProfit - 900) / 300) * 13);
+  } else if (finalNetProfit > 600) {
+    opGrade = 'C';
+    opScore = Math.round(52 + ((finalNetProfit - 600) / 300) * 13);
+  } else {
+    opGrade = 'D';
+    opScore = Math.max(10, Math.min(51, Math.round(25 + (finalNetProfit / 600) * 25)));
+  }
 
   // 3. 3×3 矩阵映射至 9 大结局
   const mBand = gradeBand(mgmtGrade);
@@ -272,5 +298,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
       comment: OPERATION_REVIEWS[opGrade].comment,
     },
     ending: VICTORY_ENDINGS[endingType],
+    finalNetProfit,
+    minNonFinancialMetric: minNonFin,
   };
 }

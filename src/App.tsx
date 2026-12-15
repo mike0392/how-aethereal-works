@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { EndingModal } from './components/EndingModal';
 import { EventPhase } from './components/EventPhase';
 import { ExecActionPhase } from './components/ExecActionPhase';
@@ -29,6 +30,7 @@ export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGameState);
   const [showTitle, setShowTitle] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [ackedYearEndTurn, setAckedYearEndTurn] = useState<number | null>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() =>
     audioEngine.getPrefs(),
   );
@@ -90,6 +92,12 @@ export function App() {
     audioEngine.unlockAndStart();
     audioEngine.setSfxEnabled(!audioPrefs.sfxEnabled);
   };
+
+  const showYearEndWarning =
+    !showTitle &&
+    !state.ending &&
+    (state.turn === 12 || state.turn === 24) &&
+    ackedYearEndTurn !== state.turn;
 
   if (showTitle) {
     return (
@@ -159,6 +167,74 @@ export function App() {
 
       <GameGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       <EndingModal state={state} dispatch={dispatch} />
+
+      {/* 第 12 个月 / 第 24 个月来临时：年终考核提醒弹窗事件 */}
+      {showYearEndWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/78 p-4 backdrop-blur-xs">
+          <div className="storybook-panel animate-pop-in w-full max-w-lg overflow-hidden">
+            <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#8C1D18] px-5 py-3.5 text-[#FAF3E0]">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-5 w-5 text-amber-300" />
+                <h2 className="font-storybook text-base font-black sm:text-lg">
+                  📢 第 {state.turn} 个月来临 · 年终考核终极预警！
+                </h2>
+              </div>
+              <span className="rounded-full border border-amber-300 bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
+                FY{Math.ceil(state.turn / 12)} 岁末大考
+              </span>
+            </div>
+            <div className="space-y-4 bg-[#FAF3E0] p-5">
+              <p className="text-sm font-bold leading-relaxed text-[#322318]">
+                本月（第 <strong className="text-[#9B2C2C]">{state.turn}</strong> 月）结束后，集团董事会将立刻开展{' '}
+                <strong>第 {Math.ceil(state.turn / 12)} 财年年终考核清算</strong>！届时公司内部考核分必须达到{' '}
+                <strong className="text-[#9B2C2C]">60 分以上</strong>，否则将被认定考核不达标、当场就地免职！
+              </p>
+
+              <div className="flex items-center justify-between rounded-2xl border-2 border-[#322318] bg-[#F5EAD2] px-4 py-3">
+                <div>
+                  <div className="text-xs font-bold text-[#664F3B]">当前内部考核分</div>
+                  <div
+                    className={`mt-0.5 text-2xl font-black tabular-nums ${
+                      state.metrics.kpi >= 60 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
+                    }`}
+                  >
+                    {state.metrics.kpi} / 100
+                  </div>
+                </div>
+                <div className="text-right text-xs font-black">
+                  {state.metrics.kpi >= 60 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-3 py-1 text-[#1F5447]">
+                      ✓ 暂处及格线以上（仍谨防扣分）
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2EE] px-3 py-1 text-[#9B2C2C]">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      尚差 {60 - state.metrics.kpi} 分！务必抢救考核分！
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#322318]/25 bg-white/90 p-3 text-xs font-bold text-[#5C4532]">
+                💡 冲刺贴士：优先交付【内部考核单】、保留空闲【项目管理】岗加考核、避免精力跌破 0 送医（扣 10 考核）及审计爆雷扣分！
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('stamp');
+                    setAckedYearEndTurn(state.turn);
+                  }}
+                  className="victorian-primary-btn px-7 py-2.5 text-sm"
+                >
+                  收到预警，全力迎战年终考核！
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

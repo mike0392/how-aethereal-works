@@ -441,7 +441,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       {m.status === 'IDLE'
                         ? '空闲待命'
                         : m.status === 'LOCKED_OUTSOURCING'
-                          ? '外包锁死'
+                          ? '政单锁死'
                           : m.status === 'TRAINING_FDE'
                             ? `FDE培养 剩${m.fdeTrainingRemaining}月`
                             : '项目中'}
@@ -539,7 +539,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                     className="comic-btn flex items-center justify-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[11px] font-black text-[#9B2C2C] hover:bg-[#FDF2EE]"
                     title={
                       m.status !== 'IDLE'
-                        ? '仅可辞退空闲员工（请先在项目阶段撤下；外包锁死员工不可辞退）'
+                        ? '仅可辞退空闲员工（请先在项目阶段撤下；政府单锁死员工不可辞退）'
                         : `解雇补偿：1 个月工资 ${severance}万，全体士气随机 -3~5`
                     }
                   >

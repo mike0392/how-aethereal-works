@@ -144,6 +144,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   <li>• 现金连续 3 回合 &lt; 0 → 破产</li>
                   <li>• 审计合规随时 &lt; 20 → 审计熔断</li>
                   <li>• 第 12/24 月考核 &lt; 60 → 免职</li>
+                  <li>• 政府单需合规 ≥ 50 且次月锁死人手</li>
                 </ul>
               </div>
               <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
@@ -153,7 +154,8 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
                   <li>• 每月 10 份密封标书翻 3/4/5 张</li>
                   <li>• 升级规模解锁 15/20 人及 +2 项目</li>
-                  <li>• 口碑 25/50/65 解锁中/大/超大单</li>
+                  <li>• 口碑 25/50/80 解锁中/大/超大单</li>
+                  <li>• 企业单 20% 概率延期 1–3 月回款</li>
                 </ul>
               </div>
               <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
@@ -626,6 +628,61 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   </div>
                 </div>
               </div>
+
+              {/* Enterprise Deferred Receivables Watchlist */}
+              {(state.pendingReceivables.length > 0 ||
+                (report.deferredPaymentsCollected &&
+                  report.deferredPaymentsCollected.length > 0)) && (
+                <div className="rounded-2xl border-2 border-[#8A5A2B] bg-[#FAF0D7] p-4 text-xs">
+                  <div className="mb-2 flex items-center justify-between font-storybook text-sm font-black text-[#322318]">
+                    <span>⏳ 企业单延期应收账款台账</span>
+                    <span className="rounded-full bg-[#322318] px-2.5 py-0.5 text-[10px] text-amber-200">
+                      待收合计{' '}
+                      {state.pendingReceivables.reduce((s, r) => s + r.amount, 0)} 万
+                    </span>
+                  </div>
+                  {report.deferredPaymentsCollected &&
+                    report.deferredPaymentsCollected.length > 0 && (
+                      <div className="mb-2 space-y-1">
+                        {report.deferredPaymentsCollected.map((c) => (
+                          <div
+                            key={c.id}
+                            className="rounded-lg bg-[#E7F4EE] px-3 py-1.5 font-black text-[#1F5447]"
+                          >
+                            ✓ 本月已追回延期款：《{c.projectName}》+{c.amount}万（原第{' '}
+                            {c.originalTurn} 月延期 {c.delayMonths} 月）
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  {state.pendingReceivables.length === 0 ? (
+                    <div className="font-bold text-[#664F3B]">
+                      当前所有企业延期账款均已收回！
+                    </div>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {state.pendingReceivables.map((rec) => (
+                        <div
+                          key={rec.id}
+                          className="flex items-center justify-between rounded-xl border border-[#322318]/35 bg-[#FAF3E0] px-3 py-2 font-bold"
+                        >
+                          <div>
+                            <div className="font-black text-[#322318]">
+                              《{rec.projectName}》
+                            </div>
+                            <div className="text-[10px] text-[#664F3B]">
+                              预计第 {rec.dueTurn} 月到账（延期 {rec.delayMonths} 月）
+                            </div>
+                          </div>
+                          <span className="text-sm font-black text-[#8B4A1B]">
+                            +{rec.amount}万
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

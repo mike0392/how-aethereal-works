@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
+import { estimateMonthlyProgress } from '../engine/monthlySimulator';
 import type { ExecActionId, ExecActionLog, GameState } from '../types/game';
 import { ComicStamp } from './ComicVisuals';
 import { SketchArtwork } from './SketchArtwork';
@@ -94,7 +95,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '闭关休息 / 摸鱼回血',
     costBadge: '0 HP',
     effectText:
-      '恢复 +30 HP 并略涨士气 +3；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！',
+      '恢复 +50 HP（不增加士气）；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！',
     sketchSrc: '/images/actions/rest_recover.jpg',
     sketchSubtitle: '偷得浮生半日闲 · 泡茶回血',
     icon: Coffee,
@@ -148,6 +149,15 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
 
   const rescuableProjects = activeProjects.filter(
     (p) => p.category !== 'OUTSOURCING',
+  );
+  const staffMap = new Map(state.staff.map((s) => [s.id, s]));
+  const projectEstimates = new Map(
+    rescuableProjects.map((p) => {
+      const assigned = p.assignedStaffIds
+        .map((id) => staffMap.get(id))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+      return [p.id, estimateMonthlyProgress(p, assigned, metrics.morale)];
+    }),
   );
   const [selectedActionId, setSelectedActionId] = useState<ExecActionId | null>(
     null,
@@ -214,7 +224,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               <span className="mx-1 font-black text-[#2E6B5E]">
                 {metrics.bossHp} / {metrics.maxBossHp} HP
               </span>
-              · 精力 ≤ 0 将触发【过劳送医】并在下月强制停摆！
+              · 若精力 &lt; 0 将立刻送医（内部考核 -10），即使本回合还有行动点也立即作废！
             </p>
           </div>
 
@@ -235,7 +245,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
           <div className="mt-4 flex items-center gap-3 rounded-xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-4 text-sm font-black text-[#8C1D18]">
             <AlertTriangle className="h-6 w-6 shrink-0" />
             <div>
-              因上月精力透支触发【过劳送医】，本月强制住院休养，无法执行任何领导行动。请直接点击右上角结束本月！
+              🚑 领导精力透支跌破 0 已紧急送医救治（内部考核 -10），本回合即使仍有剩余行动点也无法继续执行！请直接点击右上角结束本月，下月初出院恢复至 45 HP。
             </div>
           </div>
         )}
@@ -400,28 +410,77 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                     </button>
                   </div>
 
-                  {/* Target Project Selector for Firefight */}
-                  {card.id === 'FIREFIGHT' && rescuableProjects.length > 0 && !alreadyUsed && (
-                    <div
-                      className="mt-2 flex flex-wrap items-center gap-2 border-t border-dashed border-[#322318]/20 pt-2 pl-11"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <span className="text-[11px] font-black text-[#664F3B]">
-                        救火目标项目：
-                      </span>
-                      <select
-                        value={targetProjectId || rescuableProjects[0].id}
-                        onChange={(e) => setTargetProjectId(e.target.value)}
-                        className="rounded-full border-2 border-[#322318] bg-[#FAF3E0] px-3 py-0.5 text-xs font-black text-[#322318]"
-                      >
-                        {rescuableProjects.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            《{p.name}》（当前 {p.progress}%）
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+                  {/* Target Project Selector + Live Progress Reference for Firefight */}
+                  {card.id === 'FIREFIGHT' &&
+                    rescuableProjects.length > 0 &&
+                    !alreadyUsed && (() => {
+                      const activeTargetId =
+                        targetProjectId || rescuableProjects[0].id;
+                      const activeProj =
+                        rescuableProjects.find((p) => p.id === activeTargetId) ??
+                        rescuableProjects[0];
+                      const activeEst = projectEstimates.get(activeProj.id);
+                      const afterStaffPct = Math.min(
+                        100,
+                        activeProj.progress + (activeEst?.estimatedGain ?? 0),
+                      );
+                      const afterRescuePct = Math.min(100, afterStaffPct + 10);
+                      return (
+                        <div
+                          className="mt-2 space-y-2 border-t border-dashed border-[#322318]/20 pt-2 pl-11"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-black text-[#664F3B]">
+                              救火目标项目：
+                            </span>
+                            <select
+                              value={activeProj.id}
+                              onChange={(e) => setTargetProjectId(e.target.value)}
+                              className="max-w-full rounded-full border-2 border-[#322318] bg-[#FAF3E0] px-3 py-0.5 text-xs font-black text-[#322318]"
+                            >
+                              {rescuableProjects.map((p) => {
+                                const est = projectEstimates.get(p.id);
+                                const projected = Math.min(
+                                  100,
+                                  p.progress + (est?.estimatedGain ?? 0),
+                                );
+                                return (
+                                  <option key={p.id} value={p.id}>
+                                    《{p.name}》（当前 {p.progress}% → 派人预计 {projected}%）
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#322318]/30 bg-[#FAF3E0] px-3 py-1.5 text-[11px] font-black">
+                            <span className="text-[#5C4532]">
+                              当前进度：
+                              <strong className="text-[#322318]">
+                                {activeProj.progress}%
+                              </strong>
+                            </span>
+                            <span className="text-[#C59449]">→</span>
+                            <span className="text-[#1F5447]">
+                              本月派人跟进后预计：
+                              <strong>
+                                {afterStaffPct}% (+{activeEst?.estimatedGain ?? 0}%)
+                              </strong>
+                            </span>
+                            <span className="text-[#C59449]">→</span>
+                            <span className="rounded-full bg-[#D97724]/15 px-2 py-0.5 text-[#9A420E]">
+                              救火后预计：{afterRescuePct}%
+                            </span>
+                            {activeEst?.hardGateBlocked && (
+                              <span className="rounded-full bg-[#9B2C2C] px-2 py-0.5 text-[10px] text-white">
+                                当前缺硬门槛，救火可破封锁！
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                 </div>
               );
             })}

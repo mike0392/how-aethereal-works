@@ -235,6 +235,18 @@ export function TopHud({
             >
               {metrics.cash}{' '}
               <span className="text-xs font-bold text-amber-200/80">万</span>
+              {(state.pendingReceivables?.length ?? 0) > 0 && (
+                <span
+                  className="ml-1.5 rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                  title="企业单延期 1-3 个月的待收回款，到期自动入账"
+                >
+                  +待收
+                  {Math.round(
+                    state.pendingReceivables.reduce((s, r) => s + r.amount, 0),
+                  )}
+                  万
+                </span>
+              )}
             </div>
           </div>
 

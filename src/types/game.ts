@@ -104,7 +104,18 @@ export type ProjectCategory =
 
 export type ProjectDeliveryMode = 'OUTSOURCED_MGMT' | 'IN_HOUSE';
 export type ProjectScaleTier = 'SMALL' | 'MEDIUM' | 'LARGE' | 'MEGA';
+export type ProjectClientType = 'INTERNAL' | 'GOVERNMENT' | 'ENTERPRISE';
 export type BudgetTier = 'FRUGAL' | 'STANDARD' | 'ACCELERATE';
+
+export interface DeferredPayment {
+  id: string;
+  projectName: string;
+  clientName: string;
+  amount: number;
+  originalTurn: number;
+  dueTurn: number;
+  delayMonths: number;
+}
 
 export type BuffItemId =
   | 'AI_BOOST'
@@ -161,6 +172,7 @@ export interface Project {
   scaleTier: ProjectScaleTier;
   isLargeOrder: boolean;
   clientName: string;
+  clientType: ProjectClientType;
   description: string;
   isInternal: boolean;
   seriesTag?: string;
@@ -182,6 +194,7 @@ export interface Project {
   budgetTier: BudgetTier;
   activeBuffs: BuffItemId[];
   purchasedBuffThisTurn: boolean; // 每月每个项目最多购买一款付费道具
+  purchasedBuffIdThisTurn?: BuffItemId | null; // 记录本月现购道具ID，支持锁定前原价撤回退款
   vendorCouponApplied: boolean;
   secretaryShieldActive: boolean;
   bossRescuedThisTurn: boolean;
@@ -474,6 +487,8 @@ export interface MonthlyReport {
   // 月报人力模块新增事件
   hrEvents: StaffHrReportEvent[];
   fdeRaiseRequests: FdeRaiseRequest[];
+  deferredPaymentsAdded?: DeferredPayment[];
+  deferredPaymentsCollected?: DeferredPayment[];
   annualBonusDecision?: {
     fiscalYear: number;
     totalPayroll: number;
@@ -559,6 +574,7 @@ export interface GameState {
   maxActiveProjects: number;
   staff: Staff[];
   activeProjects: Project[];
+  pendingReceivables: DeferredPayment[]; // 企业单 20% 概率触发的 1-3 个月延期应收账款
   completedTemplateIds: string[]; // 记录已完成的模板 ID，用于解锁系列二期/衍生项目
   buffInventory: Record<BuffItemId, number>;
   auditRisks: AuditRisk[];

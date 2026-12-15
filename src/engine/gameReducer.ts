@@ -84,6 +84,7 @@ export type GameAction =
       buffId: BuffItemId;
       buyIfMissing: boolean;
     }
+  | { type: 'REMOVE_BUFF_FROM_PROJECT'; projectId: string; buffId: BuffItemId }
   | { type: 'BUY_BUFF_TO_INVENTORY'; buffId: BuffItemId }
   | { type: 'FINISH_PROJECTS_PHASE' }
   // Phase 4: EVENT（支持确认前反复切换选项！）
@@ -132,9 +133,9 @@ export function createInitialGameState(): GameState {
     metrics: {
       cash: 200,
       kpi: 60,
-      compliance: 80,
-      morale: 75,
-      reputation: 15,
+      compliance: 70,
+      morale: 70,
+      reputation: 10,
       bossHp: 100,
       maxBossHp: 100,
     },
@@ -148,6 +149,7 @@ export function createInitialGameState(): GameState {
     inHouseProductCounter: 0,
     staff: initializedStaff,
     activeProjects: [starterProject],
+    pendingReceivables: [],
     completedTemplateIds: [],
     buffInventory: {
       AI_BOOST: 0,
@@ -193,9 +195,9 @@ export function createInitialGameState(): GameState {
         turn: 0,
         cash: 200,
         kpi: 60,
-        compliance: 80,
-        morale: 75,
-        reputation: 15,
+        compliance: 70,
+        morale: 70,
+        reputation: 10,
         headcount: initializedStaff.length,
         revenue: 0,
         expense: 0,
@@ -863,6 +865,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!opp || !opp.revealed || opp.decision !== 'PENDING') return state;
       if (state.activeProjects.length >= state.maxActiveProjects) return state;
       if (state.metrics.cash < opp.upfrontCost) return state;
+      // 政府单硬性合规门槛：合规值必须在 50 以上
+      if (opp.clientType === 'GOVERNMENT' && state.metrics.compliance < 50) {
+        return state;
+      }
 
       if (opp.hasCompetitor) {
         const bid = calculateEffectiveBidWinRate(
@@ -952,7 +958,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!proj || !staff) return state;
 
       if (staff.status === 'LOCKED_OUTSOURCING') return state;
-      if (staff.status === 'TRAINING_FDE' && proj.category === 'OUTSOURCING') {
+      if (staff.status === 'TRAINING_FDE' && proj.clientType === 'GOVERNMENT') {
         return state;
       }
       if (proj.assignedStaffIds.includes(staff.id)) return state;
@@ -1068,6 +1074,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const nextInventory = { ...state.buffInventory };
       let addedExpense = 0;
       let usedPurchaseSlot = proj.purchasedBuffThisTurn;
+      let purchasedId = proj.purchasedBuffIdThisTurn ?? null;
 
       if (owned > 0) {
         nextInventory[action.buffId] = owned - 1;
@@ -1080,6 +1087,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextCash = roundMoney(nextCash - cfg.price);
         addedExpense = cfg.price;
         usedPurchaseSlot = true;
+        purchasedId = action.buffId;
       } else {
         return state;
       }
@@ -1097,12 +1105,64 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 ...p,
                 activeBuffs: [...p.activeBuffs, action.buffId],
                 purchasedBuffThisTurn: usedPurchaseSlot,
+                purchasedBuffIdThisTurn: purchasedId,
               }
             : p,
         ),
         stats: {
           ...state.stats,
           totalExpense: roundMoney(state.stats.totalExpense + addedExpense),
+        },
+      };
+    }
+
+    case 'REMOVE_BUFF_FROM_PROJECT': {
+      if (state.phase !== 'PROJECTS') return state;
+      const proj = state.activeProjects.find((p) => p.id === action.projectId);
+      if (!proj || !proj.activeBuffs.includes(action.buffId)) return state;
+
+      const cfg = BUFF_ITEMS[action.buffId];
+      const wasPurchasedDirect = proj.purchasedBuffIdThisTurn === action.buffId;
+      let nextCash = state.metrics.cash;
+      let refundedExpense = 0;
+      const nextInventory = { ...state.buffInventory };
+
+      if (wasPurchasedDirect) {
+        nextCash = roundMoney(nextCash + cfg.price);
+        refundedExpense = cfg.price;
+      } else {
+        nextInventory[action.buffId] = Math.min(
+          MAX_BUFF_STACK,
+          nextInventory[action.buffId] + 1,
+        );
+      }
+
+      return {
+        ...state,
+        metrics: {
+          ...state.metrics,
+          cash: nextCash,
+        },
+        buffInventory: nextInventory,
+        activeProjects: state.activeProjects.map((p) =>
+          p.id === proj.id
+            ? {
+                ...p,
+                activeBuffs: p.activeBuffs.filter((b) => b !== action.buffId),
+                purchasedBuffThisTurn: wasPurchasedDirect
+                  ? false
+                  : p.purchasedBuffThisTurn,
+                purchasedBuffIdThisTurn: wasPurchasedDirect
+                  ? null
+                  : p.purchasedBuffIdThisTurn,
+              }
+            : p,
+        ),
+        stats: {
+          ...state.stats,
+          totalExpense: roundMoney(
+            Math.max(0, state.stats.totalExpense - refundedExpense),
+          ),
         },
       };
     }
@@ -1240,10 +1300,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         summaryLines.push('⚠️ 后台台账似乎多了一条未闭环隐患…');
       }
 
-      let nextBossHospitalized = state.bossHospitalizedNextTurn;
-      if (nextMetrics.bossHp <= 0) {
-        nextBossHospitalized = true;
-        summaryLines.push('🚑 精力见底！下回合将触发【过劳送医】！');
+      const rawEventBossHp = state.metrics.bossHp + (option.effects.bossHp ?? 0);
+      let nextHospitalizedThisTurn = state.bossHospitalizedThisTurn;
+      if (rawEventBossHp < 0 && !state.bossHospitalizedThisTurn) {
+        nextHospitalizedThisTurn = true;
+        nextMetrics.bossHp = 0;
+        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
+        summaryLines.push(
+          '🚑 领导精力跌破 0！立刻送医救治（内部考核 -10），本回合所有领导行动中止！',
+        );
       }
 
       const nextStats = { ...state.stats };
@@ -1263,7 +1328,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         activeProjects: nextProjects,
         buffInventory: nextInventory,
         auditRisks: nextRisks,
-        bossHospitalizedNextTurn: nextBossHospitalized,
+        bossHospitalizedThisTurn: nextHospitalizedThisTurn,
         selectedEventOptionId: option.id,
         lastEventResult: {
           optionLabel: option.label,
@@ -1299,6 +1364,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       const nextMetrics = { ...state.metrics };
+      let rawHpAfterAction = nextMetrics.bossHp;
       let nextProjects = state.activeProjects;
       let nextHeadhuntNext = state.headhuntBoostNextTurn;
       let nextVendorShield = state.vendorDinnerShieldTurns;
@@ -1320,8 +1386,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             (p) => p.id === action.targetProjectId && p.category !== 'OUTSOURCING',
           );
           if (!target) return state;
+          rawHpAfterAction = nextMetrics.bossHp - 30;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 30,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1342,8 +1409,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'HEADHUNT': {
+          rawHpAfterAction = nextMetrics.bossHp - 15;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 15,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1358,8 +1426,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'BIZ_RECEPTION': {
           if (state.metrics.cash < 5) return state;
+          rawHpAfterAction = nextMetrics.bossHp - 25;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 25,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1433,8 +1502,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'BEG_FUNDS': {
+          rawHpAfterAction = nextMetrics.bossHp - 15;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 15,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1468,8 +1538,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'PR_PROMOTION': {
+          rawHpAfterAction = nextMetrics.bossHp - 20;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 20,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1488,13 +1559,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'REST_RECOVER': {
           const beforeHp = nextMetrics.bossHp;
+          rawHpAfterAction = nextMetrics.bossHp + 50;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp + 30,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
           const recovered = nextMetrics.bossHp - beforeHp;
-          // 15% 概率转为请员工吃饭团建事件：士气 +10，花费 2 万
+          // 15% 概率转为请员工吃饭团建事件：士气 +10，花费 2 万；普通休息回复 +50 HP 且不再增加士气
           if (Math.random() < 0.15) {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 2);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + 2);
@@ -1504,9 +1576,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             stampText = '惊喜团建';
             stampTone = 'green';
           } else {
-            nextMetrics.morale = clampMetric(nextMetrics.morale + 3);
             logTitle = '闭关休息 / 摸鱼回血';
-            logSummary = `偷得浮生半日闲，精力恢复 +${recovered} HP（领导不在公司，大家都很开心，士气 +3）！`;
+            logSummary = `偷得浮生半日闲，精力恢复 +${recovered} HP（团队士气无变动）！`;
             stampText = '回血成功';
             stampTone = 'green';
           }
@@ -1514,8 +1585,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'HQ_MEETING': {
+          rawHpAfterAction = nextMetrics.bossHp - 30;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 30,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1536,8 +1608,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'EMBEZZLE_LOTTERY': {
           if (state.metrics.cash <= 50) return state;
+          rawHpAfterAction = nextMetrics.bossHp - 10;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 10,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1589,8 +1662,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'WORKOUT': {
+          rawHpAfterAction = nextMetrics.bossHp - 30;
           nextMetrics.bossHp = clampMetric(
-            nextMetrics.bossHp - 30,
+            rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
@@ -1604,8 +1678,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
       }
 
-      const hospitalizedNext =
-        state.bossHospitalizedNextTurn || nextMetrics.bossHp <= 0;
+      // 领导精力 < 0 时立刻送院：即使本回合仍有剩余行动点也不能继续使用，且立即扣考核值 -10！
+      let hospitalizedNow: boolean = false;
+      if (rawHpAfterAction < 0) {
+        hospitalizedNow = true;
+        nextMetrics.bossHp = 0;
+        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
+        logSummary +=
+          ' 🚑 精力透支跌破 0 已紧急送医！内部考核 -10，本回合剩余行动点即刻作废！';
+        stampText = '过劳送医';
+        stampTone = 'red';
+      }
 
       return checkImmediateFailure({
         ...state,
@@ -1618,7 +1701,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         execActionsLimitNextTurn: nextExecLimitNext,
         buffInventory: nextInventory,
         auditRisks: nextRisks,
-        bossHospitalizedNextTurn: hospitalizedNext,
+        bossHospitalizedThisTurn: hospitalizedNow,
         execActionsUsed: [...state.execActionsUsed, action.actionId],
         execActionLogs: [
           ...state.execActionLogs,
@@ -1662,7 +1745,16 @@ export function loadGameState(): GameState | null {
     if (!parsed || parsed.version !== GAME_VERSION || !parsed.metrics) {
       return null;
     }
-    return parsed;
+    // 平滑兼容 v6 早期存档字段
+    return {
+      ...parsed,
+      pendingReceivables: parsed.pendingReceivables ?? [],
+      activeProjects: (parsed.activeProjects ?? []).map((p) => ({
+        ...p,
+        clientType: p.clientType ?? (p.isInternal ? 'INTERNAL' : 'ENTERPRISE'),
+        purchasedBuffIdThisTurn: p.purchasedBuffIdThisTurn ?? null,
+      })),
+    };
   } catch {
     return null;
   }

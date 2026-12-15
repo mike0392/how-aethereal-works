@@ -19,6 +19,7 @@ import {
   BUFF_ITEM_LIST,
   MAX_BUFF_STACK,
   PROJECT_CATEGORY_META,
+  PROJECT_CLIENT_META,
   PROJECT_DELIVERY_META,
   PROJECT_SCALE_META,
   STAFF_ROLE_META,
@@ -34,6 +35,7 @@ import {
   getBudgetTierMonthlyCost,
   getProjectEstimatedProfit,
   isOutsourcedProject,
+  isStaffLockingProject,
   roundMoney,
 } from '../engine/monthlySimulator';
 import type {
@@ -114,7 +116,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               </span>
             </div>
             <p className="mt-1 text-xs font-bold text-[#664F3B]">
-              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档公司规模本月可翻开 <strong>{projectFlipQuota} 张</strong> 决定是否投标（保底中标率 30% · 在建上限 {activeProjects.length}/{maxActiveProjects}）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
+              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 超级大单需口碑 ≥ 80）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·不加考核）与 <strong>企业单</strong>（20%概率延期1–3月回款·不加考核）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
             </p>
           </div>
 
@@ -321,6 +323,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const catMeta = PROJECT_CATEGORY_META[opp.category];
               const delMeta = PROJECT_DELIVERY_META[opp.deliveryMode];
               const scaleMeta = PROJECT_SCALE_META[opp.scaleTier];
+              const clientMeta = PROJECT_CLIENT_META[opp.clientType];
               const isOutsourcedMgmt = opp.deliveryMode === 'OUTSOURCED_MGMT';
               const marginPct = Math.round(opp.profitMarginRate * 100);
               const costPct = 100 - marginPct;
@@ -330,11 +333,14 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                 ? roundMoney(opp.totalBudget * opp.profitMarginRate)
                 : opp.totalBudget;
               const bidInfo = calculateEffectiveBidWinRate(opp, metrics, staff);
+              const blockedByGovCompliance =
+                opp.clientType === 'GOVERNMENT' && metrics.compliance < 50;
 
               const canAccept =
                 opp.decision === 'PENDING' &&
                 activeProjects.length < maxActiveProjects &&
-                metrics.cash >= opp.upfrontCost;
+                metrics.cash >= opp.upfrontCost &&
+                !blockedByGovCompliance;
 
               return (
                 <div
@@ -355,15 +361,11 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                           {scaleMeta.label}
                         </span>
                       </div>
-                      {opp.isInternal ? (
-                        <span className="rounded-full border border-[#322318] bg-[#9B2C2C] px-2 py-0.5 text-[10px] font-black text-white">
-                          内部考核单
-                        </span>
-                      ) : (
-                        <span className="rounded-full border border-[#322318] bg-[#FAF3E0] px-2 py-0.5 text-[10px] font-black text-[#322318]">
-                          外部市场单
-                        </span>
-                      )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${clientMeta.badgeClass}`}
+                      >
+                        {clientMeta.label}
+                      </span>
                     </div>
 
                     <div className="p-3">
@@ -469,13 +471,29 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         })}
                       </div>
 
-                      <div className="mt-1.5 flex items-center gap-2 text-[10px] font-black">
-                        <span className="rounded-full bg-[#DCE8F2] px-2 py-0.5 text-[#1F4A66]">
-                          考核 +{opp.kpiReward}
-                        </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+                        {opp.kpiReward > 0 ? (
+                          <span className="rounded-full bg-[#DCE8F2] px-2 py-0.5 text-[#1F4A66]">
+                            考核 +{opp.kpiReward}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-[#EFE4CE] px-2 py-0.5 text-[#7A614A]">
+                            考核 +0（外部单）
+                          </span>
+                        )}
                         <span className="rounded-full bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
                           口碑 +{opp.reputationReward}
                         </span>
+                        {opp.clientType === 'GOVERNMENT' && (
+                          <span className="rounded-full border border-[#3A5A78] bg-[#E8F0F7] px-2 py-0.5 text-[#22425D]">
+                            🔒 需合规≥50 · 次月锁人
+                          </span>
+                        )}
+                        {opp.clientType === 'ENTERPRISE' && (
+                          <span className="rounded-full border border-[#8A5A2B]/60 bg-[#FEF5E2] px-2 py-0.5 text-[#8A440B]">
+                            ⏳ 20%延期1-3月付款
+                          </span>
+                        )}
                       </div>
 
                       {opp.fixedComboRequired && opp.hardGateRoles.length >= 2 && (
@@ -534,8 +552,10 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                           ? '竞标落选'
                           : activeProjects.length >= maxActiveProjects
                             ? '在建已满'
-                            : metrics.cash < opp.upfrontCost
-                              ? '垫资不足'
+                            : blockedByGovCompliance
+                              ? '合规不足(需≥50)'
+                              : metrics.cash < opp.upfrontCost
+                                ? '垫资不足'
                               : opp.hasCompetitor
                                 ? `投标 (${bidInfo.finalRate}%${
                                     opp.upfrontCost > 0
@@ -597,8 +617,10 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const catMeta = PROJECT_CATEGORY_META[proj.category];
               const delMeta = PROJECT_DELIVERY_META[proj.deliveryMode];
               const scaleMeta = PROJECT_SCALE_META[proj.scaleTier];
+              const clientMeta = PROJECT_CLIENT_META[proj.clientType ?? (proj.isInternal ? 'INTERNAL' : 'ENTERPRISE')];
               const isOutsourcedMgmt = proj.deliveryMode === 'OUTSOURCED_MGMT';
               const outsourced = isOutsourcedProject(proj);
+              const locksStaff = isStaffLockingProject(proj);
               const isOutsourcing = proj.category === 'OUTSOURCING';
               const marginPct = Math.round(proj.profitMarginRate * 100);
               const assignedStaff = proj.assignedStaffIds
@@ -610,10 +632,9 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                 metrics.morale,
               );
               const tierMonthlyCost = getBudgetTierMonthlyCost(proj);
-              const tenPctProfit = Math.max(
-                2,
-                Math.round(getProjectEstimatedProfit(proj) * 0.1),
-              );
+              const estProfit = getProjectEstimatedProfit(proj);
+              const tenPctProfit = Math.max(2, Math.round(estProfit * 0.1));
+              const fivePctProfit = Math.max(1, Math.round(estProfit * 0.05));
 
               const activeTab = getProjectRoleTab(proj.id);
               const filteredAvailable =
@@ -629,8 +650,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               }[] = [
                 {
                   id: 'FRUGAL',
-                  label: `抠门省钱 (+${tenPctProfit}万/月)`,
-                  desc: '省项目利润 10% · 进度 -10% · 30%埋隐患',
+                  label: `抠门省钱 (+${fivePctProfit}万/月)`,
+                  desc: '省项目利润 5% · 进度 -20% · 30% 合规隐患',
                   activeClass: 'bg-[#F2D59B] text-[#322318]',
                 },
                 {
@@ -678,9 +699,14 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                           🔗 {proj.seriesTag}
                         </span>
                       )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${clientMeta.badgeClass}`}
+                      >
+                        {clientMeta.shortLabel}
+                      </span>
                       {proj.isInternal && (
                         <span className="rounded-full border border-[#322318] bg-[#9B2C2C] px-2 py-0.5 text-[10px] font-black text-white">
-                          内部单 +{proj.kpiReward} KPI
+                          +{proj.kpiReward} KPI
                         </span>
                       )}
                     </div>
@@ -761,12 +787,12 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             .join(' + ')}
                           ）
                         </span>
-                        {outsourced && (
-                          <span className="flex items-center gap-0.5 text-[10px] text-[#8A5A2B]">
+                        {locksStaff && (
+                          <span className="flex items-center gap-0.5 text-[10px] text-[#22425D]">
                             <Lock className="h-3 w-3" />
                             {proj.elapsedMonths === 0
-                              ? '首月可调（月末锁死）'
-                              : '已选锁死，可继续增派'}
+                              ? '政府单首月可调（月末锁死）'
+                              : '政府单已选锁死，可继续增派'}
                           </span>
                         )}
                       </div>
@@ -800,7 +826,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 {m.status === 'TRAINING_FDE' ? ' 培养50%' : ''})
                                 {isMemberLocked ? (
                                   <span
-                                    title="次月起已选外包人员锁死，不可撤换减少"
+                                    title="政府单次月起已选人员锁死，不可撤换减少"
                                     className="inline-flex items-center"
                                   >
                                     <Lock className="h-3 w-3" />
@@ -868,14 +894,14 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
 
                           <div className="flex flex-wrap gap-1.5">
                             {filteredAvailable.map((m) => {
-                              const blockedTrainingOut =
-                                isOutsourcing && m.status === 'TRAINING_FDE';
+                              const blockedTrainingLock =
+                                locksStaff && m.status === 'TRAINING_FDE';
                               const isSick = m.activeDebuff?.type === 'SICK_LEAVE';
                               return (
                                 <button
                                   key={m.id}
                                   type="button"
-                                  disabled={blockedTrainingOut}
+                                  disabled={blockedTrainingLock}
                                   onClick={() => {
                                     audioEngine.playSfx('click');
                                     dispatch({
@@ -886,8 +912,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                   }}
                                   className="comic-btn inline-flex items-center gap-1 rounded-full bg-[#FAF3E0] px-2.5 py-1 text-[11px] font-black text-[#322318] hover:bg-[#F2D59B]"
                                   title={
-                                    blockedTrainingOut
-                                      ? 'FDE 培养期间不可外派驻场'
+                                    blockedTrainingLock
+                                      ? 'FDE 培养期间不可进入会锁人的政府单'
                                       : isSick
                                         ? '该员工本月请病假，指派后本月无法出力'
                                         : `效率 ${m.efficiency}${
@@ -908,10 +934,10 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
 
-                    {/* 2. Budget Tier (±10% progress, ±10% project profit) */}
+                    {/* 2. Budget Tier (FRUGAL 5% profit/-20% progress; ACCELERATE 10% profit/+10% progress) */}
                     <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-3">
                       <div className="text-xs font-black text-[#322318]">
-                        2. 资金投入档位（±10% 利润）
+                        2. 资金投入档位
                       </div>
                       {outsourced ? (
                         <div className="mt-2.5 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] p-3 text-xs">
@@ -965,13 +991,13 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
 
-                    {/* 3. Buff Items (Strictly Forbidden on OUTSOURCING, Max 1 Paid Buy/Proj/Turn) */}
+                    {/* 3. Buff Items (Full Inline Cost/Inventory/Effects + Reversible Before Phase Lock!) */}
                     <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-4">
                       <div className="flex items-center justify-between text-xs font-black text-[#322318]">
-                        <span>3. 增益道具贴片</span>
+                        <span>3. 增益道具贴片（锁定前可撤回）</span>
                         {!isOutsourcing && (
                           <span className="text-[10px] font-bold text-[#7A614A]">
-                            本月现购：{proj.purchasedBuffThisTurn ? '1/1 已满' : '0/1 可购'}
+                            现购：{proj.purchasedBuffThisTurn ? '1/1已满' : '0/1可购'}
                           </span>
                         )}
                       </div>
@@ -983,26 +1009,49 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             人力外包项目禁止使用道具
                           </div>
                           <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#6E2D28]">
-                            可锁死人员的人力驻场外包按合同考勤人月结算，不可贴入任何加速或合规道具。
+                            人力驻场外包按合同考勤人月结算，不可贴入任何加速或合规道具。
                           </p>
                         </div>
                       ) : (
                         <>
                           {proj.activeBuffs.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {proj.activeBuffs.map((bId) => (
-                                <span
-                                  key={bId}
-                                  className="inline-flex items-center gap-1 rounded-full border border-[#322318] bg-[#F2C96B] px-2 py-0.5 text-[10px] font-black text-[#322318]"
-                                >
-                                  <Sparkles className="h-3 w-3" />
-                                  {BUFF_ITEMS[bId].name}
-                                </span>
-                              ))}
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {proj.activeBuffs.map((bId) => {
+                                const wasBought = proj.purchasedBuffIdThisTurn === bId;
+                                return (
+                                  <span
+                                    key={bId}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#322318] bg-[#F2C96B] px-2.5 py-0.5 text-[10px] font-black text-[#322318]"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    {BUFF_ITEMS[bId].name}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        audioEngine.playSfx('click');
+                                        dispatch({
+                                          type: 'REMOVE_BUFF_FROM_PROJECT',
+                                          projectId: proj.id,
+                                          buffId: bId,
+                                        });
+                                      }}
+                                      className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
+                                      title={
+                                        wasBought
+                                          ? `撤回并原价退款 +${BUFF_ITEMS[bId].price}万`
+                                          : '撤回并退回公司道具箱库存 +1'
+                                      }
+                                    >
+                                      <X className="h-2.5 w-2.5" />
+                                      撤回
+                                    </button>
+                                  </span>
+                                );
+                              })}
                             </div>
                           )}
 
-                          <div className="mt-2 grid grid-cols-2 gap-1.5">
+                          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                             {BUFF_ITEM_LIST.map((item) => {
                               if (
                                 item.id === 'PRODUCTIZATION_KIT' &&
@@ -1011,6 +1060,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 return null;
                               }
                               const active = proj.activeBuffs.includes(item.id);
+                              const wasBought =
+                                proj.purchasedBuffIdThisTurn === item.id;
                               const owned = buffInventory[item.id];
                               const canUseFromBag = owned > 0;
                               const canBuyNow =
@@ -1023,46 +1074,84 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 <button
                                   key={item.id}
                                   type="button"
-                                  disabled={active || (!canUseFromBag && !canBuyNow)}
+                                  disabled={!active && !canUseFromBag && !canBuyNow}
                                   onClick={() => {
-                                    audioEngine.playSfx(
-                                      canUseFromBag ? 'stamp' : 'coin',
-                                    );
-                                    dispatch({
-                                      type: 'APPLY_BUFF_TO_PROJECT',
-                                      projectId: proj.id,
-                                      buffId: item.id as BuffItemId,
-                                      buyIfMissing: true,
-                                    });
+                                    if (active) {
+                                      audioEngine.playSfx('click');
+                                      dispatch({
+                                        type: 'REMOVE_BUFF_FROM_PROJECT',
+                                        projectId: proj.id,
+                                        buffId: item.id as BuffItemId,
+                                      });
+                                    } else {
+                                      audioEngine.playSfx(
+                                        canUseFromBag ? 'stamp' : 'coin',
+                                      );
+                                      dispatch({
+                                        type: 'APPLY_BUFF_TO_PROJECT',
+                                        projectId: proj.id,
+                                        buffId: item.id as BuffItemId,
+                                        buyIfMissing: true,
+                                      });
+                                    }
                                   }}
-                                  className={`comic-btn flex flex-col items-start rounded-xl px-2 py-1.5 text-left text-[10px] font-black ${
+                                  className={`comic-btn flex flex-col items-start rounded-xl px-2.5 py-2 text-left text-[10px] ${
                                     active
                                       ? 'bg-[#D7EBE2] text-[#1D4E3E]'
                                       : canUseFromBag
                                         ? 'bg-[#F3E2BA] text-[#322318] hover:bg-[#E8C882]'
                                         : 'bg-[#FAF3E0] text-[#4B3626] hover:bg-[#EFE2C6]'
                                   }`}
-                                  title={`${item.effectSummary}${
-                                    item.warningText ? ` | ${item.warningText}` : ''
-                                  }`}
                                 >
-                                  <span className="flex w-full items-center justify-between gap-1">
-                                    <span className="truncate">{item.name}</span>
-                                    {!active && (
+                                  <div className="flex w-full items-center justify-between gap-1 font-black">
+                                    <span className="truncate text-[11px]">
+                                      {item.name}
+                                    </span>
+                                    {active ? (
+                                      <span className="shrink-0 rounded-full bg-[#9B2C2C] px-1.5 py-0.5 text-[9px] text-white">
+                                        点此撤回
+                                      </span>
+                                    ) : (
                                       <Plus className="h-3 w-3 shrink-0" />
                                     )}
-                                  </span>
-                                  <span className="text-[9px] font-bold opacity-80">
-                                    {active
-                                      ? '✓ 本月生效'
-                                      : canUseFromBag
-                                        ? `用库存 (剩${owned})`
-                                        : !item.purchasable
-                                          ? '库存为0'
-                                          : proj.purchasedBuffThisTurn
-                                            ? '本月现购上限已满'
-                                            : `现买 -${item.price}万`}
-                                  </span>
+                                  </div>
+
+                                  {/* 完整内联展示：代价、库存与正负增减益 */}
+                                  <div className="mt-1 flex flex-wrap items-center gap-1 text-[9px] font-black">
+                                    <span className="rounded bg-[#322318]/10 px-1.5 py-0.5 text-[#322318]">
+                                      库存 {owned}/{MAX_BUFF_STACK}
+                                    </span>
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 ${
+                                        active
+                                          ? 'bg-[#1D4E3E]/15 text-[#1D4E3E]'
+                                          : canUseFromBag
+                                            ? 'bg-[#2E6B5E]/15 text-[#1F5447]'
+                                            : 'bg-[#9B2C2C]/12 text-[#9B2C2C]'
+                                      }`}
+                                    >
+                                      {active
+                                        ? wasBought
+                                          ? `已现购 -${item.price}万（撤回退款）`
+                                          : '已用库存（撤回退箱）'
+                                        : canUseFromBag
+                                          ? '免费用库存'
+                                          : !item.purchasable
+                                            ? '非卖品'
+                                            : proj.purchasedBuffThisTurn
+                                              ? `需 ${item.price}万(本月已购1款)`
+                                              : `现买 -${item.price}万`}
+                                    </span>
+                                  </div>
+
+                                  <div className="mt-1 text-[9.5px] font-bold leading-snug text-[#1F5447]">
+                                    ✦ {item.effectSummary}
+                                  </div>
+                                  {item.warningText && (
+                                    <div className="mt-0.5 text-[9.5px] font-bold leading-snug text-[#9B2C2C]">
+                                      {item.warningText}
+                                    </div>
+                                  )}
                                 </button>
                               );
                             })}

@@ -4,6 +4,7 @@ import type {
   CompanyScaleTier,
   EventCategory,
   ProjectCategory,
+  ProjectClientType,
   ProjectDeliveryMode,
   ProjectScaleTier,
   StaffRole,
@@ -27,12 +28,12 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   OVERTIME_ORDER: {
     id: 'OVERTIME_ORDER',
     name: '加班命令',
-    price: 10, // 价格翻倍，效果减半，士气 -3
+    price: 10, // 价格翻倍，效果减半，士气 -1
     purchasable: true,
     badge: '冲刺加班',
     description: '“各位同学，这周末公司包宵夜和打车，咱们再冲刺一小步！”',
     effectSummary: '本月项目进度 +6%',
-    warningText: '⚠️ 全员团队士气 -3',
+    warningText: '⚠️ 全员团队士气 -1',
   },
   SECRETARY_ADVICE: {
     id: 'SECRETARY_ADVICE',
@@ -54,11 +55,11 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   },
   TEMP_TEAM_PERMIT: {
     id: 'TEMP_TEAM_PERMIT',
-    name: '组建团队的许可',
-    price: 15, // 调整至 15 万，效率折半
+    name: '购买必要项目人才',
+    price: 15, // 15 万临时引入项目急需专才
     purchasable: true,
-    badge: '临时借调',
-    description: '打通集团绿色通道临时借调 1 位支援人员填补本月空缺岗位。',
+    badge: '外聘专才',
+    description: '临时从外部猎聘/采购 1 位项目必需专才顶岗，填补本月空缺岗位与硬门槛。',
     effectSummary: '本回合临时补齐 1 个缺失岗位（可过硬门槛，效率按 50 折算）',
   },
   PRODUCTIZATION_KIT: {
@@ -95,7 +96,7 @@ export const PROJECT_DELIVERY_META: Record<
     shortLabel: '外包管理',
     badgeClass: 'bg-[#3b291a] text-amber-200 border-[#6e4d2c]',
     summary:
-      '免方案研发单净利 20%，含方案研发深度联调外包单净利 30%–50%；首月可调人、次月锁死只增不减',
+      '免方案研发单净利 20%，含方案研发深度联调外包单净利 30%–50%；外包单不再锁死人手',
   },
   IN_HOUSE: {
     label: '自研项目',
@@ -135,8 +136,37 @@ export const PROJECT_SCALE_META: Record<
   MEGA: {
     label: '超级大单',
     badgeClass: 'bg-[#8f2d2d] text-[#fdf4e3]',
-    unlockReputation: 65,
+    unlockReputation: 80,
     overdueFineNote: '🔥 超大单逾期即罚合同额 15%/月',
+  },
+};
+
+export const PROJECT_CLIENT_META: Record<
+  ProjectClientType,
+  {
+    label: string;
+    shortLabel: string;
+    badgeClass: string;
+    ruleHint: string;
+  }
+> = {
+  INTERNAL: {
+    label: '内部考核单',
+    shortLabel: '内部考核单',
+    badgeClass: 'bg-[#9B2C2C] text-white border-[#322318]',
+    ruleHint: '验收大幅增加内部考核分，不锁死人员',
+  },
+  GOVERNMENT: {
+    label: '外部·政府单',
+    shortLabel: '政府单',
+    badgeClass: 'bg-[#3A5A78] text-[#FAF3E0] border-[#1F3549]',
+    ruleHint: '金额更高 · 全规模必竞标 · 需合规≥50 · 次月锁死人员 · 不增考核分',
+  },
+  ENTERPRISE: {
+    label: '外部·企业单',
+    shortLabel: '企业单',
+    badgeClass: 'bg-[#5A6E4E] text-[#FAF3E0] border-[#2E3D26]',
+    ruleHint: '门槛宽松 · 不锁死人员 · 20% 概率延期 1–3 月回款 · 不增考核分',
   },
 };
 
@@ -212,7 +242,7 @@ export const PROJECT_CATEGORY_META: Record<
     badgeBg: 'bg-[#f2e5c2] text-[#4f380d] border-[#a67c2e]',
     textColor: 'text-[#735317]',
     borderAccent: 'border-[#a67c2e]',
-    featureHint: '零垫资按月回款 · 次月锁死人手 · 不可使用道具',
+    featureHint: '零垫资按月回款 · 不再锁死人手 · 不可使用道具',
   },
 };
 
@@ -320,7 +350,7 @@ export const COMPANY_SCALE_TIERS: Record<
     projectFlipQuota: 4,
     eventMoneyMultiplier: 1.4,
     requirementText:
-      '累计交付 ≥ 4 个项目，且（账面现金 ≥ 260万 或 累计营收 ≥ 400万）→ 15人 / 7项目 / 翻4牌',
+      '累计交付 ≥ 6 个项目，且（账面现金 > 300万 或 累计营收 > 600万）→ 15人 / 7项目 / 翻4牌',
     upgradeSketch: '/images/actions/expansion_tier2.jpg',
   },
   3: {
@@ -331,7 +361,7 @@ export const COMPANY_SCALE_TIERS: Record<
     projectFlipQuota: 5,
     eventMoneyMultiplier: 1.8,
     requirementText:
-      '累计交付 ≥ 9 个项目，且（账面现金 ≥ 420万 或 累计营收 ≥ 950万）→ 20人 / 9项目 / 翻5牌',
+      '累计交付 ≥ 10 个项目，且（账面现金 > 600万 或 累计营收 > 1500万）→ 20人 / 9项目 / 翻5牌',
     upgradeSketch: '/images/actions/expansion_tier3.jpg',
   },
 };

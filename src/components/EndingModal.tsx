@@ -156,16 +156,24 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
 
               {/* Right: Dual Grade Cards (Management S-D + Operation S-D) */}
               <div className="flex flex-col justify-between gap-3.5 lg:col-span-6">
-                {/* 1. Management Grade (Non-Financial) */}
+                {/* 1. Management / Non-Financial Evaluation */}
                 <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[3px_3px_0px_#322318]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <Award className="h-4 w-4 text-[#2E6B5E]" />
-                        管理评价（非财务维度：考核/合规/士气/口碑）
+                        运营管理评价（非财务 · S 级需四项全 ≥90）
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
                         {evalReport.management.title}
+                      </div>
+                      <div className="mt-1 text-[11px] font-bold text-[#664F3B]">
+                        四项非财务最低值：
+                        <strong className="text-[#322318]">
+                          {evalReport.minNonFinancialMetric} / 100
+                        </strong>
+                        （考核 {state.metrics.kpi} · 合规 {state.metrics.compliance} · 士气{' '}
+                        {state.metrics.morale} · 口碑 {state.metrics.reputation}）
                       </div>
                     </div>
                     <div
@@ -175,7 +183,7 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                         {evalReport.management.grade}
                       </span>
                       <span className="text-[10px] font-black">
-                        {evalReport.management.score}分
+                        均分{evalReport.management.score}
                       </span>
                     </div>
                   </div>
@@ -184,16 +192,30 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                   </p>
                 </div>
 
-                {/* 2. Operation Grade (Financial) */}
+                {/* 2. Profit / Financial Evaluation */}
                 <div className="rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[3px_3px_0px_#322318]">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <TrendingUp className="h-4 w-4 text-[#D97724]" />
-                        运营评价（财务维度：现金/营收/盈利/规模）
+                        盈利财务评价（财务 · S 级需最终盈利 ≥1500万）
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
                         {evalReport.operation.title}
+                      </div>
+                      <div className="mt-1 text-[11px] font-bold text-[#664F3B]">
+                        最终累计盈利：
+                        <strong
+                          className={
+                            evalReport.finalNetProfit >= 1500
+                              ? 'text-[#1F5447]'
+                              : 'text-[#8B4A1B]'
+                          }
+                        >
+                          {evalReport.finalNetProfit >= 0 ? '+' : ''}
+                          {evalReport.finalNetProfit} 万
+                        </strong>
+                        （S&gt;1500万 / A&gt;1200万 / B&gt;900万 / C&gt;600万 / D≤600万）
                       </div>
                     </div>
                     <div

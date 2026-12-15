@@ -7,56 +7,111 @@ import type {
   StaffTrait,
 } from '../types/game';
 
+type Gender = 'M' | 'F';
+
+interface GenderedTrait extends StaffTrait {
+  genderLock?: Gender;
+}
+
 const SURNAMES = [
   '林', '陈', '张', '王', '李', '周', '吴', '郑', '黄', '徐',
   '孙', '朱', '马', '胡', '郭', '何', '高', '罗', '梁', '宋',
   '谢', '唐', '韩', '曹', '许', '邓', '萧', '冯', '曾', '程',
 ];
 
-const GIVEN_NAMES = [
-  '志强', '雨桐', '建国', '思远', '子涵', '浩然', '明轩', '嘉禾', '俊杰', '欣怡',
-  '伟涛', '晓峰', '文博', '梓豪', '诗琪', '宇航', '晨曦', '佳宁', '泽宇', '若曦',
-  '海波', '晓敏', '志明', '婉清', '凌霜', '舒雅', '家豪', '咏琪', '景行', '芷晴',
+const MALE_CN_GIVEN = [
+  '志强', '建国', '思远', '浩然', '明轩', '俊杰', '伟涛', '晓峰',
+  '文博', '梓豪', '宇航', '泽宇', '海波', '志明', '家豪', '景行',
 ];
 
-/** 外籍/英文名员工库（约 35% 概率出现） */
-const EXPAT_NAMES = [
-  'Oliver', 'Ethan', 'Sophia', 'Chloe', 'Lucas', 'Marcus', 'Vivian', 'Daniel',
-  'Claire', 'Nathan', 'Grace', 'Victor', 'Arthur', 'Elena', 'Julian', 'Hannah',
-  'Raymond', 'Fiona', 'Derek', 'Natalie', 'Sebastian', 'Audrey', 'Liam', 'Isabella',
-  'Kenneth', 'Rachel', 'Vincent', 'Evelyn', 'Adrian', 'Celeste',
+const FEMALE_CN_GIVEN = [
+  '雨桐', '子涵', '嘉禾', '欣怡', '诗琪', '晨曦', '佳宁', '若曦',
+  '晓敏', '婉清', '凌霜', '舒雅', '咏琪', '芷晴', '思琪', '清妍',
 ];
 
-/** 按角色优先分配的 36 张八方旅人/维多利亚水彩头像索引（1..36） */
-const ROLE_AVATAR_POOLS: Record<StaffRole, number[]> = {
-  PMO: [1, 14, 29, 24],
-  BD: [2, 9, 16, 25],
-  FIN: [3, 15, 32, 23],
-  DEV: [4, 8, 13, 17, 30],
-  SI_ENG: [5, 12, 31, 35],
-  SEC: [10, 11, 22, 34],
-  FDE: [18, 28],
-};
+/** 英文名男/女员工库（严格区分性别，避免名字、词条与肖像性别冲突） */
+const MALE_EN_NAMES = [
+  'Oliver', 'Ethan', 'Lucas', 'Marcus', 'Daniel', 'Nathan', 'Victor',
+  'Arthur', 'Julian', 'Raymond', 'Derek', 'Sebastian', 'Liam', 'Kenneth',
+  'Vincent', 'Adrian',
+];
 
-const TRAINEE_AVATAR_POOL = [6, 7, 35, 30];
+const FEMALE_EN_NAMES = [
+  'Sophia', 'Chloe', 'Vivian', 'Claire', 'Grace', 'Elena', 'Hannah',
+  'Fiona', 'Natalie', 'Audrey', 'Isabella', 'Rachel', 'Evelyn', 'Celeste',
+  'Mandy', 'Tiffany',
+];
 
-const TRAINEE_TRAITS: StaffTrait[] = [
+interface AvatarEntry {
+  id: number; // 1..36 对应 public/images/portraits/char_XX.jpg
+  gender: Gender;
+  isExpat: boolean;
+  roles: StaffRole[];
+  traineeFriendly?: boolean;
+}
+
+/** 经逐张视觉核对的 36 张角色肖像性别/族裔/职业映射表，确保头像与性别、名字、词条 100% 一致 */
+const AVATAR_CATALOG: AvatarEntry[] = [
+  // Grid A (1..9)
+  { id: 1, gender: 'M', isExpat: false, roles: ['PMO', 'BD', 'FIN'] },
+  { id: 2, gender: 'F', isExpat: false, roles: ['BD', 'PMO'] },
+  { id: 3, gender: 'F', isExpat: false, roles: ['FIN', 'PMO'] },
+  { id: 4, gender: 'F', isExpat: false, roles: ['DEV', 'PMO', 'FIN'] },
+  { id: 5, gender: 'M', isExpat: false, roles: ['SI_ENG', 'DEV'] },
+  { id: 6, gender: 'M', isExpat: false, roles: ['DEV', 'PMO', 'BD', 'FIN', 'SI_ENG', 'SEC'], traineeFriendly: true },
+  { id: 7, gender: 'F', isExpat: false, roles: ['DEV', 'PMO', 'BD', 'FIN', 'SI_ENG', 'SEC'], traineeFriendly: true },
+  { id: 8, gender: 'M', isExpat: true, roles: ['PMO', 'FIN', 'DEV'] },
+  { id: 9, gender: 'F', isExpat: true, roles: ['BD', 'FIN', 'PMO'] },
+  // Grid B (10..18)
+  { id: 10, gender: 'M', isExpat: false, roles: ['SEC', 'DEV'] },
+  { id: 11, gender: 'F', isExpat: false, roles: ['SI_ENG', 'DEV', 'SEC'] },
+  { id: 12, gender: 'M', isExpat: false, roles: ['SI_ENG', 'PMO'] },
+  { id: 13, gender: 'M', isExpat: true, roles: ['DEV', 'SI_ENG'] },
+  { id: 14, gender: 'F', isExpat: false, roles: ['PMO', 'FIN', 'BD'] },
+  { id: 15, gender: 'M', isExpat: true, roles: ['FIN', 'DEV', 'PMO'] },
+  { id: 16, gender: 'M', isExpat: true, roles: ['BD', 'PMO'] },
+  { id: 17, gender: 'M', isExpat: false, roles: ['DEV', 'SEC'], traineeFriendly: true },
+  { id: 18, gender: 'F', isExpat: false, roles: ['FDE', 'BD'] },
+  // Grid C (19..27 — 全亚洲港岛职场角色)
+  { id: 19, gender: 'M', isExpat: false, roles: ['SEC', 'PMO', 'FIN'] },
+  { id: 20, gender: 'M', isExpat: false, roles: ['SI_ENG', 'SEC'] },
+  { id: 21, gender: 'F', isExpat: false, roles: ['BD', 'PMO', 'FIN'] },
+  { id: 22, gender: 'M', isExpat: false, roles: ['SEC', 'SI_ENG'] },
+  { id: 23, gender: 'M', isExpat: false, roles: ['FIN', 'PMO'] },
+  { id: 24, gender: 'M', isExpat: false, roles: ['BD'] },
+  { id: 25, gender: 'M', isExpat: false, roles: ['PMO', 'BD'] },
+  { id: 26, gender: 'F', isExpat: false, roles: ['FIN', 'PMO', 'BD'] },
+  { id: 27, gender: 'M', isExpat: false, roles: ['PMO', 'FIN', 'FDE'] },
+  // Grid D (28..36)
+  { id: 28, gender: 'M', isExpat: true, roles: ['FDE'] },
+  { id: 29, gender: 'F', isExpat: true, roles: ['BD', 'PMO', 'FIN'] },
+  { id: 30, gender: 'F', isExpat: true, roles: ['DEV', 'FIN', 'PMO'], traineeFriendly: true },
+  { id: 31, gender: 'M', isExpat: true, roles: ['SI_ENG'] },
+  { id: 32, gender: 'M', isExpat: true, roles: ['FIN', 'BD', 'PMO'] },
+  { id: 33, gender: 'F', isExpat: true, roles: ['BD', 'DEV', 'PMO'] },
+  { id: 34, gender: 'F', isExpat: false, roles: ['SEC', 'DEV'] },
+  { id: 35, gender: 'M', isExpat: false, roles: ['DEV', 'SI_ENG'], traineeFriendly: true },
+  { id: 36, gender: 'M', isExpat: false, roles: ['BD', 'DEV'] },
+];
+
+const TRAINEE_TRAITS: GenderedTrait[] = [
   { name: '管培新苗', description: '精力旺盛肯学肯干，参与交付满 3 个项目即可转正大幅提效且不涨薪！' },
   { name: '校园学霸', description: '理论扎实实战尚浅，可顶专业硬门槛，磨炼 3 单后蜕变正式主力' },
   { name: '职场海绵', description: '低薪高性价比，跟着前辈打满 3 个验收项目即免费升级' },
 ];
 
-const JUNIOR_TRAITS: StaffTrait[] = [
+const JUNIOR_TRAITS: GenderedTrait[] = [
   { name: '摸鱼达人', description: '带薪喝茶一小时，交付效率 -10%', efficiencyDelta: -10 },
   { name: '复制粘贴侠', description: 'CV 大法好，效率 -6%，偶发质量隐患', efficiencyDelta: -6, riskChanceDelta: 0.08 },
   { name: '甩锅学徒', description: '遇事先拉群，推进偏慢 -8%', efficiencyDelta: -8 },
   { name: '应届小白', description: '薪资便宜好说话，效率偏低但稳定性尚可', efficiencyDelta: -4 },
 ];
 
-const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
+const ROLE_TRAITS: Record<StaffRole, GenderedTrait[]> = {
   BD: [
     { name: '画饼大师', description: '客户推进 +8%，但偶尔过度承诺', efficiencyDelta: 8, riskChanceDelta: 0.06 },
-    { name: '人脉女王', description: '商务沟通丝滑，项目效率 +16%', efficiencyDelta: 16 },
+    { name: '人脉女王', description: '商务沟通丝滑，项目效率 +16%', efficiencyDelta: 16, genderLock: 'F' },
+    { name: '人脉天王', description: '商界左右逢源，项目效率 +16%', efficiencyDelta: 16, genderLock: 'M' },
     { name: '港岛社交家', description: '客情维护极佳，推进 +14%，士气 +2', efficiencyDelta: 14, moraleDelta: 2 },
     { name: 'PPT造梦师', description: '汇报极佳但落地吃力，效率 +4%', efficiencyDelta: 4 },
     { name: '催款狠人', description: '盯回款毫不手软，效率 +12%', efficiencyDelta: 12 },
@@ -69,11 +124,12 @@ const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
     { name: '咖啡永动机', description: '通宵联调不掉线，效率 +14%', efficiencyDelta: 14 },
   ],
   SI_ENG: [
-    { name: '工地战神', description: '机房弱电一手抓，现场效率 +20%', efficiencyDelta: 20 },
+    { name: '工地战神', description: '机房弱电一手抓，现场效率 +20%', efficiencyDelta: 20, genderLock: 'M' },
+    { name: '现场女武神', description: '弱电机房巾帼不让须眉，现场效率 +20%', efficiencyDelta: 20, genderLock: 'F' },
     { name: '老实人', description: '兢兢业业不甩锅，忠诚度高且降隐患', efficiencyDelta: 8, riskShield: 1 },
     { name: '线缆魔术师', description: '布线强迫症，验收一次过，效率 +16%', efficiencyDelta: 16, riskShield: 1 },
     { name: '差旅达人', description: '全年奔波客户现场，效率 +12%', efficiencyDelta: 12 },
-    { name: '焊枪老炮', description: '啥老旧设备都能救活，效率 +18%', efficiencyDelta: 18 },
+    { name: '焊枪老炮', description: '啥老旧设备都能救活，效率 +18%', efficiencyDelta: 18, genderLock: 'M' },
   ],
   SEC: [
     { name: '零信任偏执狂', description: '严格审计每行配置，极大降低安全隐患', efficiencyDelta: 14, riskShield: 2 },
@@ -90,7 +146,8 @@ const ROLE_TRAITS: Record<StaffRole, StaffTrait[]> = {
   FIN: [
     { name: '砍价圣手', description: '谈分包采购必砍一刀，统筹效率 +14%', efficiencyDelta: 14 },
     { name: '票据显微镜', description: '报销发票一眼识破雷点，合规守护极强', efficiencyDelta: 10, riskShield: 2 },
-    { name: '招采铁娘子', description: '政企标书与资信包装一流，效率 +16%', efficiencyDelta: 16, riskShield: 1 },
+    { name: '招采铁娘子', description: '政企标书与资信包装一流，效率 +16%', efficiencyDelta: 16, riskShield: 1, genderLock: 'F' },
+    { name: '招采神算手', description: '政企标书与资信包装一流，效率 +16%', efficiencyDelta: 16, riskShield: 1, genderLock: 'M' },
     { name: '精算达人', description: '业财测算分毫不差，稳健压降项目偏差', efficiencyDelta: 12, riskShield: 1 },
   ],
   FDE: [
@@ -140,7 +197,7 @@ export function rollFdePassiveSkill(): FdePassiveSkill {
 interface RoleGenerationSpec {
   minSalary: number;
   maxSalary: number;
-  fdePotentialChance: number; // 新人能培养成 FDE 的极少！
+  fdePotentialChance: number;
 }
 
 const ROLE_SPECS: Record<StaffRole, RoleGenerationSpec> = {
@@ -154,11 +211,11 @@ const ROLE_SPECS: Record<StaffRole, RoleGenerationSpec> = {
 };
 
 const TIER_EFFICIENCY_BASE: Record<StaffTier, [number, number]> = {
-  TRAINEE: [52, 66], // 管培生能力低但月薪极低、可满足硬门槛
+  TRAINEE: [52, 66],
   JUNIOR: [68, 82],
   STANDARD: [92, 112],
   ELITE: [122, 142],
-  ACE: [148, 166], // 150+ 高能精英每年可能被挖角
+  ACE: [148, 166],
 };
 
 const TIER_SALARY_FACTOR: Record<StaffTier, number> = {
@@ -188,26 +245,70 @@ function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function pickUniqueName(existingNames: Set<string>): string {
+function pickMatchedName(
+  existingNames: Set<string>,
+  gender: Gender,
+  isEnglish: boolean,
+): string {
+  const enPool = gender === 'F' ? FEMALE_EN_NAMES : MALE_EN_NAMES;
+  const cnPool = gender === 'F' ? FEMALE_CN_GIVEN : MALE_CN_GIVEN;
   for (let i = 0; i < 35; i += 1) {
-    // 约 38% 概率为英文名外籍/港岛国际化员工
-    const candidate =
-      Math.random() < 0.38
-        ? pickRandom(EXPAT_NAMES)
-        : `${pickRandom(SURNAMES)}${pickRandom(GIVEN_NAMES)}`;
+    const candidate = isEnglish
+      ? pickRandom(enPool)
+      : `${pickRandom(SURNAMES)}${pickRandom(cnPool)}`;
     if (!existingNames.has(candidate)) {
       existingNames.add(candidate);
       return candidate;
     }
   }
-  return `Alex-${randInt(10, 99)}`;
+  return gender === 'F' ? `Claire-${randInt(10, 99)}` : `Alex-${randInt(10, 99)}`;
 }
 
-/** 搜索人才仅提高下月 FDE 概率，并不保底一定出现 FDE */
+function pickMatchedAvatar(
+  role: StaffRole,
+  tier: StaffTier,
+  gender: Gender,
+  isEnglishName: boolean,
+): number {
+  // 1) 优先匹配：性别一致 + 岗位/管培一致 + （中文名严格用亚洲面孔，英文名可用亚洲港人或外籍面孔）
+  const matchesOrigin = (e: AvatarEntry) => (isEnglishName ? true : !e.isExpat);
+
+  if (tier === 'TRAINEE') {
+    const traineePool = AVATAR_CATALOG.filter(
+      (e) => e.gender === gender && e.traineeFriendly && matchesOrigin(e),
+    );
+    if (traineePool.length > 0) return pickRandom(traineePool).id;
+  }
+
+  const exactPool = AVATAR_CATALOG.filter(
+    (e) => e.gender === gender && e.roles.includes(role) && matchesOrigin(e),
+  );
+  if (exactPool.length > 0) {
+    return pickRandom(exactPool).id;
+  }
+
+  // 2) 兜底：至少严格保证性别一致 + 族裔一致
+  const genderOriginPool = AVATAR_CATALOG.filter(
+    (e) => e.gender === gender && matchesOrigin(e),
+  );
+  if (genderOriginPool.length > 0) {
+    return pickRandom(genderOriginPool).id;
+  }
+
+  // 3) 最终兜底：严格保证性别一致
+  const genderOnly = AVATAR_CATALOG.filter((e) => e.gender === gender);
+  return pickRandom(genderOnly).id;
+}
+
+function stripGenderLock(t: GenderedTrait): StaffTrait {
+  const { genderLock: _g, ...clean } = t;
+  return clean;
+}
+
 function rollRole(headhuntBoost: boolean): StaffRole {
   const r = Math.random();
   if (headhuntBoost) {
-    if (r < 0.16) return 'FDE'; // 提高概率，绝不保底
+    if (r < 0.16) return 'FDE';
     if (r < 0.33) return 'SEC';
     if (r < 0.50) return 'DEV';
     if (r < 0.65) return 'SI_ENG';
@@ -234,7 +335,7 @@ function rollTier(role: StaffRole, headhuntBoost: boolean): StaffTier {
     if (r < 0.82) return 'ELITE';
     return 'ACE';
   }
-  if (r < 0.22) return 'TRAINEE'; // 管培生等级
+  if (r < 0.22) return 'TRAINEE';
   if (r < 0.42) return 'JUNIOR';
   if (r < 0.74) return 'STANDARD';
   if (r < 0.91) return 'ELITE';
@@ -254,12 +355,21 @@ export function generateCandidate(
   const tier = rollTier(role, headhuntBoost);
   const spec = ROLE_SPECS[role];
 
-  const trait =
+  // 先确定性别与姓名风格，再严格筛选同性别词条与肖像，彻底杜绝“女词条配男头像”！
+  const gender: Gender = Math.random() < 0.46 ? 'F' : 'M';
+  const isEnglishName = Math.random() < 0.36;
+  const name = pickMatchedName(existingNames, gender, isEnglishName);
+  const avatarIndex = pickMatchedAvatar(role, tier, gender, isEnglishName);
+
+  const rawTraitPool =
     tier === 'TRAINEE'
-      ? pickRandom(TRAINEE_TRAITS)
+      ? TRAINEE_TRAITS
       : tier === 'JUNIOR'
-        ? pickRandom(JUNIOR_TRAITS)
-        : pickRandom(ROLE_TRAITS[role]);
+        ? JUNIOR_TRAITS
+        : ROLE_TRAITS[role].filter(
+            (t) => !t.genderLock || t.genderLock === gender,
+          );
+  const trait = stripGenderLock(pickRandom(rawTraitPool));
 
   const [effMin, effMax] = TIER_EFFICIENCY_BASE[tier];
   const baseEff = randInt(effMin, effMax);
@@ -267,14 +377,13 @@ export function generateCandidate(
 
   const monthlySalary =
     tier === 'TRAINEE'
-      ? randFloat(0.8, 1.2) // 管培生月薪极低
+      ? randFloat(0.8, 1.2)
       : Math.max(
           1.5,
           Math.round(randFloat(spec.minSalary, spec.maxSalary) * TIER_SALARY_FACTOR[tier] * 10) /
             10,
         );
 
-  // 签约金额严格不超过 1.5 倍实际月薪
   const maxAllowedFee = Math.round(monthlySalary * 1.5 * 10) / 10;
   const tierFeeRatio =
     tier === 'TRAINEE'
@@ -291,21 +400,15 @@ export function generateCandidate(
     Math.max(0.5, Math.round(monthlySalary * tierFeeRatio * 10) / 10),
   );
 
-  // 能培养成为 FDE 的员工极少
   const hasFdePotential =
     role !== 'FDE' &&
     tier !== 'TRAINEE' &&
     tier !== 'JUNIOR' &&
     Math.random() < spec.fdePotentialChance;
 
-  const avatarIndex =
-    tier === 'TRAINEE'
-      ? pickRandom(TRAINEE_AVATAR_POOL)
-      : pickRandom(ROLE_AVATAR_POOLS[role]);
-
   return {
     id: nextStaffId(),
-    name: pickUniqueName(existingNames),
+    name,
     role,
     tier,
     monthlySalary,
@@ -328,7 +431,6 @@ export function generateCandidate(
   };
 }
 
-/** 每月招聘 2 张牌（搜索人才挖角不保证必出 FDE，但提供 3 张牌并提高 FDE 出现率） */
 export function drawHrCandidates(
   currentStaff: Staff[],
   headhuntBoost: boolean,
@@ -342,10 +444,6 @@ export function drawHrCandidates(
   return list;
 }
 
-/**
- * 初始 5 名核心员工：每次开局能力值随机设定且不低于 110，
- * 均具备在 9 个月后（第 10 回合起）才能被培养成为 FDE 的潜质！
- */
 export function createStarterStaff(): Staff[] {
   const rollStarterEff = () => randInt(110, 128);
   return [
@@ -358,14 +456,14 @@ export function createStarterStaff(): Staff[] {
       signingFee: 0,
       efficiency: rollStarterEff(),
       loyalty: 85,
-      traits: [ROLE_TRAITS.PMO[0]],
+      traits: [stripGenderLock(ROLE_TRAITS.PMO[0])],
       hasFdePotential: true,
-      fdePotentialUnlockTurn: 10, // 9 个月后解锁培养
+      fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarIndex: 1,
+      avatarIndex: 1, // 男（亚洲）
       isStarter: true,
       traineeCompletedProjects: 0,
       raiseRefusalCount: 0,
@@ -380,14 +478,14 @@ export function createStarterStaff(): Staff[] {
       signingFee: 0,
       efficiency: rollStarterEff(),
       loyalty: 84,
-      traits: [ROLE_TRAITS.BD[1]],
+      traits: [stripGenderLock(ROLE_TRAITS.BD[1])], // 人脉女王（女）
       hasFdePotential: true,
       fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarIndex: 2,
+      avatarIndex: 2, // 女（亚洲大美女）
       isStarter: true,
       traineeCompletedProjects: 0,
       raiseRefusalCount: 0,
@@ -402,14 +500,14 @@ export function createStarterStaff(): Staff[] {
       signingFee: 0,
       efficiency: rollStarterEff(),
       loyalty: 86,
-      traits: [ROLE_TRAITS.FIN[2]],
+      traits: [stripGenderLock(ROLE_TRAITS.FIN[2])], // 招采铁娘子（女）
       hasFdePotential: true,
       fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarIndex: 3,
+      avatarIndex: 3, // 女（亚洲财务精英）
       isStarter: true,
       traineeCompletedProjects: 0,
       raiseRefusalCount: 0,
@@ -424,14 +522,14 @@ export function createStarterStaff(): Staff[] {
       signingFee: 0,
       efficiency: rollStarterEff(),
       loyalty: 85,
-      traits: [ROLE_TRAITS.DEV[0]],
+      traits: [stripGenderLock(ROLE_TRAITS.DEV[0])], // 代码洁癖
       hasFdePotential: true,
       fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarIndex: 4,
+      avatarIndex: 4, // 女（亚洲眼镜研发）
       isStarter: true,
       traineeCompletedProjects: 0,
       raiseRefusalCount: 0,
@@ -446,14 +544,14 @@ export function createStarterStaff(): Staff[] {
       signingFee: 0,
       efficiency: rollStarterEff(),
       loyalty: 86,
-      traits: [ROLE_TRAITS.SI_ENG[0]],
+      traits: [stripGenderLock(ROLE_TRAITS.SI_ENG[0])], // 工地战神（男）
       hasFdePotential: true,
       fdePotentialUnlockTurn: 10,
       status: 'IDLE',
       assignedProjectId: null,
       fdeTrainingRemaining: 0,
       hiredTurn: 1,
-      avatarIndex: 5,
+      avatarIndex: 5, // 男（亚洲弱电工程师）
       isStarter: true,
       traineeCompletedProjects: 0,
       raiseRefusalCount: 0,
@@ -463,5 +561,5 @@ export function createStarterStaff(): Staff[] {
 }
 
 export function getGraduatedFdeTrait(): StaffTrait {
-  return pickRandom(ROLE_TRAITS.FDE);
+  return stripGenderLock(pickRandom(ROLE_TRAITS.FDE));
 }

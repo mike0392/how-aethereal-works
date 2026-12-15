@@ -139,7 +139,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   <li>• <strong>资金链断裂破产</strong>：账面现金 <strong>连续 3 个回合 &lt; 0 万</strong>。</li>
                   <li>• <strong>审计熔断出局</strong>：审计合规值随时跌破 <strong>20 / 100</strong>，当场停业调查。</li>
                   <li>• <strong>年度考核免职</strong>：每年 12 月末（第 12 / 24 月）内部考核分 <strong>&lt; 60 分</strong>。</li>
-                  <li>• <strong>过劳送医警告</strong>：领导精力 ≤ 0 将在下月强制跳过领导行动并扣考核分 -8。</li>
+                  <li>• <strong>过劳送医警告</strong>：领导精力 <strong>&lt; 0</strong> 时立刻送医救治，立即扣内部考核 <strong>-10</strong>，且本回合即使仍有剩余行动点也无法继续使用！</li>
                 </ul>
               </section>
 
@@ -190,13 +190,13 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>10 牌盲选</strong>：每月发牌 10 张扣置合同，按公司规模可翻开 3/4/5 张并决定是否投标。即便高口碑大公司仍有机会刷到灵活小单。
                 </p>
                 <p>
-                  • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
+                  • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超级大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
                 </p>
                 <p>
-                  • <strong>竞争者投标</strong>：口碑 ≥ 60 后大单/超大单出现竞对，基础中标率保底 <strong>30%</strong>，合规、团队人数、现金流与财务招采均可抬升中标率。
+                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分，外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>政府单</strong>合同额更高（+28%），无论单子大小必有竞标（保底 30%）、硬性要求合规值 ≥ 50，且<strong>次月起锁死已指派人员</strong>；<strong>企业单</strong>限制较少且不锁死人员，但有 <strong>20% 概率延期 1–3 个月回款</strong>。
                 </p>
                 <p>
-                  • <strong>资金投入与外包规则</strong>：自研项目的「抠门省钱 / 砸钱加速」对进度影响为 <strong>±10%</strong>，省钱/加价金额为项目利润的 <strong>10%</strong>。外包类项目无加速/省钱选项，次月起已选人员锁死不可撤换（可继续增派）；<strong>人员外包类严禁使用增益道具</strong>。
+                  • <strong>资金投入与外包规则</strong>：自研项目的「砸钱加速」花项目利润 10%（进度 +10%）；「抠门省钱」省项目利润 <strong>5%</strong>（进度 <strong>-20%</strong>，30% 埋合规隐患）。外包项目不再锁死人员；<strong>人力外包类严禁使用增益道具</strong>；所有已贴入项目的道具在锁定进入下阶段前均可随时撤回！
                 </p>
               </section>
             </>
@@ -277,7 +277,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、降 1–5 口碑合规，但下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
                 <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
                 <p>• <strong>企业宣传</strong>：-20 HP，提升 2–5 点市场口碑。</p>
-                <p>• <strong>休息回血</strong>：回 30 HP（15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
+                <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong>（不增加士气；15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
                 <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10，10% 概率获得母公司注资（最高 50 万）。</p>
                 <p>• <strong>挪用公款买六合彩</strong>：需现金 &gt;50万，-10 HP、合规 -5（1% 百倍 / 19% 翻倍 / 30% 保本 / 50% 血本无归）。</p>
                 <p>• <strong>锻炼身体</strong>：-30 HP，永久提升精力上限 +5 且下月领导行动增至 3 次！</p>
@@ -292,7 +292,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🏆 24 个月双维度评级与 9 种手绘结局
                 </h3>
                 <p className="mb-2.5 text-xs text-[#4B3626]">
-                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并分别给出 <strong>管理评价（S–D，非财务维度）</strong> 与 <strong>运营评价（S–D，财务规模维度）</strong> 及专属幽默评语，两者组合解锁 9 种八方旅人风手绘结局：
+                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90）</strong> 与 <strong>盈利财务评价（S&gt;1500万 / A&gt;1200万 / B&gt;900万 / C&gt;600万 / D≤600万）</strong> 及专属幽默评语，两者组合解锁 9 种手绘结局：
                 </p>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {Object.values(VICTORY_ENDINGS).map((end) => (
