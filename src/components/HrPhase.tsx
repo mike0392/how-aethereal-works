@@ -145,7 +145,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                         AETHEREAL TALENT DECK
                       </div>
                       <div className="font-storybook mt-1 text-lg font-black text-[#FAF3E0]">
-                        《何以美好》简历火漆袋
+                        「{state.companyName}」简历火漆袋
                       </div>
                       <div className="mt-1 text-[11px] text-amber-100/75">
                         含管培生、资深专才与外籍高手

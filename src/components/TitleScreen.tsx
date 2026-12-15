@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import {
   BookOpen,
+  Building2,
   Compass,
+  Pencil,
   Play,
   RotateCcw,
   Sparkles,
@@ -8,13 +11,14 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { AudioPrefs } from '../engine/audioEngine';
+import { DEFAULT_COMPANY_NAME } from '../engine/gameReducer';
 import type { GameState } from '../types/game';
 
 interface TitleScreenProps {
   savedState: GameState;
   hasProgress: boolean;
-  onContinue: () => void;
-  onStartNew: () => void;
+  onContinue: (companyName: string) => void;
+  onStartNew: (companyName: string) => void;
   onOpenGuide: () => void;
   audioPrefs: AudioPrefs;
   onToggleBgm: () => void;
@@ -73,8 +77,14 @@ export function TitleScreen({
   onToggleBgm,
   onToggleSfx,
 }: TitleScreenProps) {
+  const [companyNameInput, setCompanyNameInput] = useState<string>(
+    () => savedState.companyName || DEFAULT_COMPANY_NAME,
+  );
   const displayTurn = Math.min(savedState.turn, savedState.maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
+
+  const normalizedName =
+    companyNameInput.trim().slice(0, 24) || DEFAULT_COMPANY_NAME;
 
   const handleNewGameClick = () => {
     if (
@@ -83,7 +93,7 @@ export function TitleScreen({
     ) {
       return;
     }
-    onStartNew();
+    onStartNew(normalizedName);
   };
 
   return (
@@ -341,15 +351,42 @@ export function TitleScreen({
           <p className="mt-2.5 max-w-xl text-xs font-medium tracking-wider text-amber-100/85 sm:text-sm">
             深耕港陆商政风云 · 统筹七大职场英杰 · 带领科技子公司跨越 24 个月冲刺敲钟
           </p>
+
+          {/* Editable Company Name Pill (Default: Aethereal) */}
+          <div className="mt-4 flex w-full max-w-md items-center gap-2 rounded-full border border-[#C59449]/75 bg-[#20140D]/88 px-4 py-2 shadow-[0_4px_18px_rgba(0,0,0,0.65)] backdrop-blur-xs focus-within:border-amber-300 focus-within:ring-2 focus-within:ring-amber-300/35">
+            <Building2 className="h-4 w-4 shrink-0 text-amber-300" />
+            <label
+              htmlFor="company-name-input"
+              className="shrink-0 text-xs font-black tracking-wider text-amber-200/90"
+            >
+              公司名称
+            </label>
+            <span className="h-3.5 w-[1px] shrink-0 bg-amber-300/30" />
+            <input
+              id="company-name-input"
+              type="text"
+              maxLength={24}
+              value={companyNameInput}
+              onChange={(e) => setCompanyNameInput(e.target.value)}
+              onBlur={() => {
+                if (!companyNameInput.trim()) {
+                  setCompanyNameInput(DEFAULT_COMPANY_NAME);
+                }
+              }}
+              placeholder={DEFAULT_COMPANY_NAME}
+              className="min-w-0 flex-1 bg-transparent text-sm font-black tracking-wide text-amber-50 placeholder-amber-200/45 outline-none select-text"
+            />
+            <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-300/65" />
+          </div>
         </div>
 
         {/* Start Menu Actions: 继续游戏 / 开启新局 / 游戏说明 */}
-        <div className="mt-6 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:flex-row">
+        <div className="mt-5 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:flex-row">
           {hasProgress ? (
             <>
               <button
                 type="button"
-                onClick={onContinue}
+                onClick={() => onContinue(normalizedName)}
                 className="octo-menu-btn group flex flex-1 flex-col items-center justify-center rounded-full px-6 py-3 text-amber-100"
               >
                 <span className="font-storybook flex items-center gap-2 text-base font-black tracking-[0.16em] text-amber-200 group-hover:text-white">
@@ -357,7 +394,7 @@ export function TitleScreen({
                   继续游戏
                 </span>
                 <span className="mt-0.5 text-[11px] font-bold text-amber-200/75">
-                  FY{fiscalYear} · 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
+                  {normalizedName} · FY{fiscalYear} 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
                   {savedState.metrics.cash}万
                 </span>
               </button>
@@ -376,7 +413,7 @@ export function TitleScreen({
           ) : (
             <button
               type="button"
-              onClick={onStartNew}
+              onClick={() => onStartNew(normalizedName)}
               className="victorian-primary-btn flex-1 px-8 py-3.5 text-base tracking-[0.2em]"
             >
               <Sparkles className="h-5 w-5" />

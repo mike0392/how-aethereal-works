@@ -311,6 +311,13 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     else endingType = 'END_QUIET_RESET';
   }
 
+  const companyName = state.companyName?.trim() || 'Aethereal';
+  const baseEnding = VICTORY_ENDINGS[endingType];
+  const personalizedEnding: VictoryEndingMeta = {
+    ...baseEnding,
+    headline: baseEnding.headline.replace(/何以美好/g, companyName),
+  };
+
   return {
     management: {
       grade: mgmtGrade,
@@ -324,7 +331,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
       title: OPERATION_REVIEWS[opGrade].title,
       comment: OPERATION_REVIEWS[opGrade].comment,
     },
-    ending: VICTORY_ENDINGS[endingType],
+    ending: personalizedEnding,
     finalNetProfit,
     minNonFinancialMetric: minNonFin,
   };

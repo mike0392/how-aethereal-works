@@ -85,7 +85,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 FY1 · 第 1 个月 · 任职就位简报
               </span>
               <h1 className="font-storybook mt-2 text-2xl font-black tracking-wide text-[#FAF3E0] sm:text-3xl">
-                欢迎接手《何以美好》IT 子公司！
+                欢迎接手「{state.companyName}」IT 子公司！
               </h1>
             </div>
             <ComicStamp text="正式履新" tone="amber" size="lg" animate />

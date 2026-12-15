@@ -105,15 +105,18 @@ export function App() {
         <TitleScreen
           savedState={state}
           hasProgress={hasSavedProgress}
-          onContinue={() => {
+          onContinue={(companyName) => {
             audioEngine.unlockAndStart();
             audioEngine.playSfx('click');
+            if (companyName !== state.companyName) {
+              dispatch({ type: 'SET_COMPANY_NAME', companyName });
+            }
             setShowTitle(false);
           }}
-          onStartNew={() => {
+          onStartNew={(companyName) => {
             audioEngine.unlockAndStart();
             audioEngine.playSfx('flip');
-            dispatch({ type: 'RESET_GAME' });
+            dispatch({ type: 'RESET_GAME', companyName });
             setShowTitle(false);
           }}
           onOpenGuide={() => {

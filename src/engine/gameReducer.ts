@@ -38,6 +38,12 @@ import {
 
 export const SAVE_STORAGE_KEY = 'how_aethereal_works_save_v6';
 const GAME_VERSION = 6;
+export const DEFAULT_COMPANY_NAME = 'Aethereal';
+
+export function normalizeCompanyName(raw?: string): string {
+  const cleaned = (raw ?? '').trim().slice(0, 24);
+  return cleaned.length > 0 ? cleaned : DEFAULT_COMPANY_NAME;
+}
 
 export const HR_REROLL_COST = 20; // 猎头重抽成本：20万
 export const FDE_TRAINING_COST = 30; // FDE 培养成本：30万
@@ -58,7 +64,8 @@ const BEGGING_FLAVOR_POOL = [
 ];
 
 export type GameAction =
-  | { type: 'RESET_GAME' }
+  | { type: 'RESET_GAME'; companyName?: string }
+  | { type: 'SET_COMPANY_NAME'; companyName: string }
   | { type: 'RESOLVE_MID_MONTH_EVENT'; eventId: string; accept: boolean }
   | { type: 'RESOLVE_FDE_RAISE'; requestId: string; accept: boolean }
   | { type: 'RESOLVE_ANNUAL_BONUS'; optionId: 'NONE' | 'NORMAL' | 'GENEROUS' }
@@ -112,7 +119,7 @@ export type GameAction =
       jumpToTurn?: number;
     };
 
-export function createInitialGameState(): GameState {
+export function createInitialGameState(companyName?: string): GameState {
   const starterStaff = createStarterStaff();
   const starterProject = createStarterProject();
 
@@ -127,6 +134,7 @@ export function createInitialGameState(): GameState {
 
   return {
     version: GAME_VERSION,
+    companyName: normalizeCompanyName(companyName),
     turn: 1,
     maxTurns: 24,
     phase: 'SETTLEMENT',
@@ -256,7 +264,14 @@ function checkImmediateFailure(state: GameState): GameState {
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   if (action.type === 'RESET_GAME') {
-    return createInitialGameState();
+    return createInitialGameState(action.companyName ?? state.companyName);
+  }
+
+  if (action.type === 'SET_COMPANY_NAME') {
+    return {
+      ...state,
+      companyName: normalizeCompanyName(action.companyName),
+    };
   }
 
   if (action.type === 'DEBUG_PATCH') {
@@ -1749,6 +1764,7 @@ export function loadGameState(): GameState | null {
     // 平滑兼容 v6 早期存档字段
     return {
       ...parsed,
+      companyName: normalizeCompanyName(parsed.companyName),
       pendingReceivables: parsed.pendingReceivables ?? [],
       activeProjects: (parsed.activeProjects ?? []).map((p) => ({
         ...p,

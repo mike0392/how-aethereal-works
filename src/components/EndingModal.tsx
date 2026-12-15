@@ -74,7 +74,13 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
   const isFailure = isFailureEnding(state.ending);
   const evalReport = !isFailure ? evaluateFinalRun(state) : null;
   const failMeta = isFailureEnding(state.ending)
-    ? FAILURE_META[state.ending]
+    ? {
+        ...FAILURE_META[state.ending],
+        headline: FAILURE_META[state.ending].headline.replace(
+          /何以美好/g,
+          state.companyName || 'Aethereal',
+        ),
+      }
     : null;
   const chartData = state.history.map((h) => ({
     name: h.turn === 0 ? '开局' : `M${h.turn}`,

@@ -566,6 +566,7 @@ export interface CareerStats {
 
 export interface GameState {
   version: number;
+  companyName: string; // 公司名称（默认 Aethereal，可在开局页面自定义）
   turn: number;
   maxTurns: number;
   phase: TurnPhase;

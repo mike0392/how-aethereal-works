@@ -67,10 +67,10 @@ export function TopHud({
   const handleReset = () => {
     if (
       window.confirm(
-        '确定清空当前存档，重新开启《何以美好》24 个月（2 财年）挑战吗？',
+        `确定清空当前存档，重新开启「${state.companyName}」24 个月（2 财年）挑战吗？`,
       )
     ) {
-      dispatch({ type: 'RESET_GAME' });
+      dispatch({ type: 'RESET_GAME', companyName: state.companyName });
     }
   };
 
@@ -86,11 +86,11 @@ export function TopHud({
               className="flex items-center gap-2 rounded-full border border-[#C59449] bg-[#241810] px-3.5 py-1 text-[#FAF3E0] shadow-md transition hover:border-amber-300"
               title="返回标题首页（进度自动保存）"
             >
-              <span className="font-storybook text-sm font-black tracking-[0.16em] text-amber-200">
-                《何以美好》
+              <span className="font-storybook text-sm font-black tracking-[0.12em] text-amber-200">
+                {state.companyName}
               </span>
-              <span className="font-octo-latin hidden text-[10px] font-bold tracking-[0.16em] text-amber-100/70 sm:inline">
-                HOW AETHEREAL WORKS
+              <span className="hidden text-[10px] font-bold tracking-[0.12em] text-amber-100/70 sm:inline">
+                《何以美好》
               </span>
             </button>
 
