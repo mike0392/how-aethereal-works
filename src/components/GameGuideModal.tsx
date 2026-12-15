@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BookOpen,
   Briefcase,
+  Cpu,
   Crown,
   Music,
   ShieldAlert,
@@ -16,7 +17,7 @@ import {
   PROJECT_SCALE_META,
   STAFF_ROLE_META,
 } from '../data/buffItems';
-import { EVENT_CARDS } from '../data/events';
+import { EVENT_CARDS, MID_MONTH_TEMPLATES } from '../data/events';
 import { PROJECT_TEMPLATES } from '../data/projects';
 import { FDE_TRAINING_COST, HR_REROLL_COST } from '../engine/gameReducer';
 import { BGM_MOOD_META } from '../engine/audioEngine';
@@ -27,7 +28,7 @@ interface GameGuideModalProps {
   onClose: () => void;
 }
 
-type GuideTab = 'RULES' | 'PROJECTS' | 'STAFF' | 'ACTIONS' | 'ENDINGS';
+type GuideTab = 'RULES' | 'PROJECTS' | 'STAFF' | 'ACTIONS' | 'ENDINGS' | 'TECH_TREE';
 
 /**
  * 动态游戏说明手账：
@@ -41,6 +42,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
 
   const hkEventCount = EVENT_CARDS.filter((e) => e.category === 'HK_SPECIAL').length;
   const seriesProjectCount = PROJECT_TEMPLATES.filter((p) => p.seriesTag).length;
+  const regularEndings = Object.values(VICTORY_ENDINGS).filter((e) => !e.isHidden);
+  const hiddenEndingCount = Object.values(VICTORY_ENDINGS).filter((e) => e.isHidden).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#231710]/70 p-3 backdrop-blur-xs sm:p-5">
@@ -56,7 +59,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 《何以美好》经营手账 · 游戏说明
               </h2>
               <p className="text-[11px] text-[#E6CFA3]">
-                实时同步当前版本规则 · {PROJECT_TEMPLATES.length} 个项目模板 · {EVENT_CARDS.length} 个突发事件 · {Object.keys(VICTORY_ENDINGS).length} 种通关结局
+                实时同步当前版本规则 · {PROJECT_TEMPLATES.length} 个项目模板 · {EVENT_CARDS.length} 个突发事件 · {MID_MONTH_TEMPLATES.length} 个月中插曲 · {regularEndings.length} 种常规结局 + {hiddenEndingCount} 种隐藏结局
               </p>
             </div>
           </div>
@@ -79,6 +82,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
               { id: 'STAFF', label: '员工·管培生·FDE', icon: Users },
               { id: 'ACTIONS', label: '道具与领导行动', icon: Sparkles },
               { id: 'ENDINGS', label: '评级·结局·BGM', icon: Crown },
+              { id: 'TECH_TREE', label: '科技树', icon: Cpu },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -148,7 +152,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🏙️ 突发事件与香港特色机制
                 </h3>
                 <p className="text-xs leading-relaxed text-[#4B3626]">
-                  当前内置 <strong>{EVENT_CARDS.length} 个突发事件</strong>（含 <strong>{hkEventCount} 个香港商政与民生特色事件</strong>：廉政公署防贪、劳工处巡查、港铁故障、八号风球、4 月复活节与 12 月圣诞短假、创科局基金、网罪科巡检、数字办转型、税务局绿色信封等，以及正向红利事件）。事件涉及的金钱增减会随公司规模自动放大（1 档 1.0x / 2 档 1.4x / 3 档 1.8x）。
+                  当前内置 <strong>{EVENT_CARDS.length} 个突发事件</strong>（<strong>单局 24 回合绝不重复</strong>，含 <strong>{hkEventCount} 个香港商政与民生特色事件</strong>与正向红利事件），以及 <strong>{MID_MONTH_TEMPLATES.length} 个月结 30 天滚动随机插曲</strong>。事件涉及的金钱增减会随公司规模自动放大（1 档 1.0x / 2 档 1.4x / 3 档 1.8x）；季度/年度零隐患通过抽查可获 <strong>合规值 +5</strong> 奖励！
                 </p>
               </section>
             </>
@@ -193,10 +197,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超级大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
                 </p>
                 <p>
-                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分，外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>政府单</strong>合同额更高（+28%），无论单子大小必有竞标（保底 30%）、硬性要求合规值 ≥ 50，且<strong>次月起锁死已指派人员</strong>；<strong>企业单</strong>限制较少且不锁死人员，但有 <strong>20% 概率延期 1–3 个月回款</strong>。
+                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分（<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50 且次月锁死人手；<strong>企业单</strong>限制宽松但有 <strong>20% 概率延期 1–3 月回款</strong>。
                 </p>
                 <p>
-                  • <strong>资金投入与外包规则</strong>：自研项目的「砸钱加速」花项目利润 10%（进度 +10%）；「抠门省钱」省项目利润 <strong>5%</strong>（进度 <strong>-20%</strong>，30% 埋合规隐患）。外包项目不再锁死人员；<strong>人力外包类严禁使用增益道具</strong>；所有已贴入项目的道具在锁定进入下阶段前均可随时撤回！
+                  • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽）；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 5%（进度 -20%，30% 隐患）。<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
                 </p>
               </section>
             </>
@@ -229,7 +233,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   )}
                 </div>
                 <p className="mt-2.5 text-xs text-[#5C4532]">
-                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力均 ≥110，且均在入职 9 个月后（第 10 月起）解锁 FDE 培养潜质。
+                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力 110–130（月薪 = 效率 × 0.03 万），均在入职 9 个月后解锁 FDE 潜质。<strong>空闲人员不再产生任何维度加减或自动清隐患。</strong>
                 </p>
               </section>
 
@@ -237,9 +241,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <h3 className="font-storybook text-base font-black">
                   🎓 管培生、FDE 调薪与职场动态
                 </h3>
-                <p>• <strong>管培生（TRAINEE）</strong>：极低月薪、能力偏低，但可满足项目硬性工种门槛！参加完 <strong>3 个验收项目</strong> 后自动转正为正式员工，能力 <strong>+35 且不涨薪</strong>。</p>
-                <p>• <strong>猎头与 FDE 培养</strong>：猎头重抽需 <strong>{HR_REROLL_COST} 万</strong>；培养 FDE 需 <strong>{FDE_TRAINING_COST} 万</strong>（3 回合毕业）。FDE 在入职/晋升满 <strong>6 个月</strong> 后会在月报人力模块提出至少 +20% 的加薪申请：同意后 6 个月内稳定并涨士气；拒绝有 30–40% 概率离职（若留任 3 个月后再提，连续两次拒绝必离职）。</p>
-                <p>• <strong>员工动态与士气 90 护盾</strong>：入职满 3 个月有小概率出现传闲话、怠工摸鱼、病假（每人每年最多一次）及 0.1% 中六合彩头奖裸辞；能力 ≥150 的王牌每年最多面临一次高薪挖角（即便在项目锁定期也可被挖走）。<strong>当全员士气 ≥ 90 时，免疫一切挖角与离职（仅中六合彩除外）！</strong></p>
+                <p>• <strong>能力上限与管培生</strong>：非 FDE 员工初始能力上限 <strong>130</strong>，FDE 能力上限 <strong>150</strong>。<strong>管培生</strong>月薪极低但可顶硬门槛，参加完 <strong>3 个验收项目</strong> 自动转正为正式员工（能力 <strong>+35</strong>，月薪 <strong>+15%</strong>）。</p>
+                <p>• <strong>猎头与 FDE 培养</strong>：猎头重抽 <strong>{HR_REROLL_COST} 万</strong>；FDE 培养 <strong>{FDE_TRAINING_COST} 万</strong>（3 回合毕业，士气 +2）。FDE 满 <strong>6 个月</strong> 会在月报提出至少 +20% 加薪：同意后 6 个月稳定且士气 <strong>+2</strong>；拒绝有 30–40% 离职（连续两次拒绝必离职）。</p>
+                <p>• <strong>员工动态与年终奖</strong>：入职满 3 个月有小概率触发传闲话（每人每月士气 <strong>-2</strong>）、怠工摸鱼、病假及 0.1% 中六合彩裸辞；12 月末若不发年终奖将导致士气 <strong>-25</strong>。<strong>全员士气 ≥ 90 时免疫一切挖角与离职（仅中六合彩除外）！</strong></p>
               </section>
             </>
           )}
@@ -292,10 +296,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🏆 24 个月双维度评级与 9 种手绘结局
                 </h3>
                 <p className="mb-2.5 text-xs text-[#4B3626]">
-                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90）</strong> 与 <strong>盈利财务评价（S&gt;1500万 / A&gt;1200万 / B&gt;900万 / C&gt;600万 / D≤600万）</strong> 及专属幽默评语，两者组合解锁 9 种手绘结局：
+                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90；档位：S/A 高、B 中、C/D 低）</strong> 与 <strong>盈利财务评价（S&gt;2000万 / A&gt;1500万 / B&gt;1000万 / C&gt;500万 / D≤500万；档位：S 高、A/B 中、C/D 低）</strong> 及专属幽默评语，两者组合解锁 9 种常规手绘结局（另有特殊条件触发的神秘隐藏结局等你探索）：
                 </p>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {Object.values(VICTORY_ENDINGS).map((end) => (
+                  {regularEndings.map((end) => (
                     <div
                       key={end.type}
                       className="rounded-lg border border-[#322318]/40 bg-[#FAF3E0] p-2.5 text-xs"
@@ -304,6 +308,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                       <div className="mt-0.5 text-[11px] text-[#7A614A]">{end.subtitle}</div>
                     </div>
                   ))}
+                </div>
+                <div className="mt-2.5 rounded-lg border-2 border-dashed border-[#8B2635]/60 bg-[#FDF2EE] px-3 py-2 text-xs text-[#6B2028]">
+                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount}</strong>：若在终局达成某种极端的“降本增效用工结构”，将会覆盖常规结局并解锁专属彩蛋插画……
                 </div>
               </section>
 
@@ -330,6 +337,23 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 </div>
               </section>
             </>
+          )}
+
+          {tab === 'TECH_TREE' && (
+            <section className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#8A5410] bg-[#F5EAD2] px-6 py-14 text-center">
+              <div className="brass-icon-btn mb-4 flex h-16 w-16 items-center justify-center text-[#322318]">
+                <Cpu className="h-8 w-8 text-[#8A5410]" />
+              </div>
+              <span className="rounded-full border-2 border-[#322318] bg-[#F2C96B] px-3.5 py-1 text-xs font-black tracking-widest text-[#322318] uppercase">
+                UNDER DEVELOPMENT
+              </span>
+              <h3 className="font-storybook mt-3 text-2xl font-black text-[#322318]">
+                科技树 · 开发中
+              </h3>
+              <p className="mt-2 max-w-md text-xs font-bold leading-relaxed text-[#5C4532]">
+                企业核心技术研发、AI 工程中台、合规自动化与组织进化科技树正在紧锣密鼓研发中，敬请期待后续版本更新！
+              </p>
+            </section>
           )}
         </div>
 

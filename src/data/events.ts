@@ -4,9 +4,10 @@ import type {
   EventOption,
   GameState,
   MidMonthPopupEvent,
-  NpcAvatarType,
 } from '../types/game';
 import { getCompanyScaleConfig } from './buffItems';
+import { MID_MONTH_TEMPLATES, type MidMonthTemplate } from './midMonthEvents';
+export { MID_MONTH_TEMPLATES } from './midMonthEvents';
 
 const img = (id: string) => `/images/events/${id}.jpg`;
 
@@ -2207,9 +2208,9 @@ export function buildAnnualBonusOptions(totalPayroll: number): AnnualBonusOption
     {
       id: 'NONE',
       label: '今年市场寒冬，不发年终奖（发感谢信）',
-      flavorText: '一分钱不掏守住现金流，但群里鸦雀无声、全员心凉半截。',
+      flavorText: '一分钱不掏守住现金流，但群里鸦雀无声、全员心凉透顶（士气 -25）。',
       cashCost: 0,
-      moraleDelta: -18,
+      moraleDelta: -25,
       reputationDelta: 0,
       stampText: '颗粒无收',
       stampTone: 'red',
@@ -2239,22 +2240,23 @@ export function buildAnnualBonusOptions(totalPayroll: number): AnnualBonusOption
 
 export function drawContextualEvent(state: GameState): EventCard {
   const calendarMonth = ((state.turn - 1) % 12) + 1; // 1..12
-  const recentSet = new Set(state.recentEventIds.slice(-8));
+  // 整局游戏绝不重复同一突发事件（每局 24 回合必定出现 24 个不同事件）
+  const usedSet = new Set(state.recentEventIds);
   const activeCategories = new Set(state.activeProjects.map((p) => p.category));
   const hasSeniorOrFde = state.staff.some(
     (s) => s.role === 'FDE' || s.role === 'SEC' || s.efficiency >= 120,
   );
 
-  // 季节限定事件（4月复活节 / 12月圣诞节）优先高概率触发
+  // 季节限定事件（4月复活节 / 12月圣诞节）优先高概率触发，但整局同样仅限触发一次
   const seasonalMatch = EVENT_CARDS.find(
-    (evt) => evt.requiredMonth === calendarMonth && !recentSet.has(evt.id),
+    (evt) => evt.requiredMonth === calendarMonth && !usedSet.has(evt.id),
   );
   if (seasonalMatch && Math.random() < 0.78) {
     return scaleEventCard(seasonalMatch, state.companyScaleTier);
   }
 
   const candidates = EVENT_CARDS.filter((evt) => {
-    if (recentSet.has(evt.id)) return false;
+    if (usedSet.has(evt.id)) return false;
     if (evt.requiredMonth && evt.requiredMonth !== calendarMonth) return false;
     if (evt.requiredCategory && !activeCategories.has(evt.requiredCategory)) {
       return false;
@@ -2271,19 +2273,27 @@ export function drawContextualEvent(state: GameState): EventCard {
     return true;
   });
 
+  // 兜底池同样严格排除已出现过的事件（49 张卡池远超 24 回合，保证 0 重复）
+  const unusedFallback = EVENT_CARDS.filter(
+    (evt) =>
+      !usedSet.has(evt.id) &&
+      !evt.requiredMonth &&
+      !(
+        evt.category === 'PARTNER_SLEEPWALK' &&
+        state.vendorPerfectShieldNextTurn
+      ),
+  );
+
   const pool =
     candidates.length > 0
       ? candidates
-      : EVENT_CARDS.filter(
-          (evt) =>
-            !evt.requiredMonth &&
-            !(
-              evt.category === 'PARTNER_SLEEPWALK' &&
-              state.vendorPerfectShieldNextTurn
-            ),
-        );
+      : unusedFallback.length > 0
+        ? unusedFallback
+        : EVENT_CARDS.filter((evt) => !usedSet.has(evt.id));
 
-  const weighted = pool.map((evt) => {
+  const safePool = pool.length > 0 ? pool : EVENT_CARDS;
+
+  const weighted = safePool.map((evt) => {
     let weight = 1.0;
     if (evt.requiredCategory && activeCategories.has(evt.requiredCategory)) {
       weight += 1.3;
@@ -2318,138 +2328,7 @@ export function drawContextualEvent(state: GameState): EventCard {
   return scaleEventCard(weighted[0].evt, state.companyScaleTier);
 }
 
-// ==================== 月度推进中随机抉择弹窗事件池（每月 0~2 次） ====================
-
-interface MidMonthTemplate {
-  kind: MidMonthPopupEvent['kind'];
-  title: string;
-  npcName: string;
-  npcRole: string;
-  npcAvatar: NpcAvatarType;
-  description: string;
-  cashRange: [number, number];
-  moraleRange?: [number, number];
-  complianceRange?: [number, number];
-  auditRiskChance?: number;
-  auditRiskTitle?: string;
-  acceptLabel: string;
-  rejectLabel: string;
-}
-
-const MID_MONTH_TEMPLATES: MidMonthTemplate[] = [
-  {
-    kind: 'EXTRA_EXPENSE_MORALE',
-    title: '行政申请：全员高配咖啡机与下午茶升级',
-    npcName: '行政小美',
-    npcRole: '行政后勤',
-    npcAvatar: 'hr',
-    description:
-      '“老板，大家最近连轴转太辛苦了！要不要批一笔预算升级茶水间现磨咖啡机和每周三次品牌下午茶？”',
-    cashRange: [-7, -4],
-    moraleRange: [7, 11],
-    acceptLabel: '批准采购！让大家喝爽',
-    rejectLabel: '手头紧，继续喝速溶吧',
-  },
-  {
-    kind: 'EXTRA_EXPENSE_MORALE',
-    title: '研发联名请愿：周五晚上全员海底捞团建',
-    npcName: '研发代表阿哲',
-    npcRole: '技术团队',
-    npcAvatar: 'engineer',
-    description:
-      '“老板，刚扛完一轮联调大伙快虚脱了，如果今晚您请客吃顿热乎的火锅，下周干活肯定更有劲！”',
-    cashRange: [-9, -5],
-    moraleRange: [8, 13],
-    acceptLabel: '走！全员火锅我买单',
-    rejectLabel: '发个口头表扬，改天再聚',
-  },
-  {
-    kind: 'EXTRA_EXPENSE_MORALE',
-    title: '工位焕新：批量更换人体工学椅与护眼屏',
-    npcName: '工会委员老周',
-    npcRole: '员工代表',
-    npcAvatar: 'engineer',
-    description:
-      '“好几个同事腰椎间盘突出了，趁电商大促统一升级一波人体工学椅，大伙干活也能坐得住！”',
-    cashRange: [-11, -6],
-    moraleRange: [9, 14],
-    acceptLabel: '批了！身体是革命的本钱',
-    rejectLabel: '先忍忍，发两个腰靠凑合',
-  },
-  {
-    kind: 'EXTRA_EXPENSE_MORALE',
-    title: '深夜打车与加班餐报销上限放宽',
-    npcName: '行政财务对接人',
-    npcRole: '综合管理部',
-    npcAvatar: 'hr',
-    description:
-      '“最近赶项目加班晚，员工抱怨报销额度太抠门。本月临时把夜宵和打车补贴翻倍如何？”',
-    cashRange: [-6, -3],
-    moraleRange: [6, 9],
-    acceptLabel: '马上放宽！不能寒了人心',
-    rejectLabel: '维持原报销标准',
-  },
-  {
-    kind: 'EXTRA_INCOME_COMPLIANCE',
-    title: '熟人渠道来电：求挂靠走账返点抽成',
-    npcName: '神秘渠道老钱',
-    npcRole: '外部关系户',
-    npcAvatar: 'partner',
-    description:
-      '“老弟，我手头有个硬件单子缺国企资质背书，走你们公司过个账，什么活都不用干，白赚一笔过桥返点费，干不干？”',
-    cashRange: [12, 22],
-    complianceRange: [-13, -8],
-    auditRiskChance: 0.55,
-    auditRiskTitle: '无实质业务支撑的通道走账返点隐患',
-    acceptLabel: '收下这笔过桥费（合规划红）',
-    rejectLabel: '严词拒绝！不碰灰色过账',
-  },
-  {
-    kind: 'EXTRA_INCOME_COMPLIANCE',
-    title: '第三方数据商高价收购历史脱敏测试样本',
-    npcName: '数据掮客 Kevin',
-    npcRole: '外部咨询公司',
-    npcAvatar: 'vendor',
-    description:
-      '“听说你们之前项目沉淀了不少行业样本数据，稍微抹掉姓名字段打包卖给我们训模型，今天就能现金结算！”',
-    cashRange: [14, 24],
-    complianceRange: [-14, -9],
-    auditRiskChance: 0.6,
-    auditRiskTitle: '违规对外流转脱敏不完全的项目历史样本数据',
-    acceptLabel: '变现回血（牺牲合规）',
-    rejectLabel: '果断拉黑，守住数据红线',
-  },
-  {
-    kind: 'EXTRA_INCOME_COMPLIANCE',
-    title: '外部加急私活：不签正式合同、现金直结',
-    npcName: '某创业公司王总',
-    npcRole: '临时客户',
-    npcAvatar: 'client',
-    description:
-      '“我们急着演示融资，三天帮我改个接口，不走繁琐招采也不签合同，直接打款补你们现金流！”',
-    cashRange: [8, 16],
-    complianceRange: [-10, -6],
-    auditRiskChance: 0.45,
-    auditRiskTitle: '未立项无合同的体外加急服务收款隐患',
-    acceptLabel: '先赚一笔救命钱',
-    rejectLabel: '没合同不接，合规优先',
-  },
-  {
-    kind: 'EXTRA_INCOME_COMPLIANCE',
-    title: '废旧服务器与测试设备“免报批”折价清仓',
-    npcName: '二手回收商老赵',
-    npcRole: '资产回收商',
-    npcAvatar: 'vendor',
-    description:
-      '“库房那批淘汰的测试服务器走报废流程得等半年，我现在开面包车直接现金拉走，省事又来钱！”',
-    cashRange: [9, 15],
-    complianceRange: [-11, -7],
-    auditRiskChance: 0.5,
-    auditRiskTitle: '未经资产核销审批擅自变卖废旧设备',
-    acceptLabel: '现钱落袋，马上清仓',
-    rejectLabel: '老老实实走报废审批',
-  },
-];
+// ==================== 月度推进中随机抉择弹窗事件池（50 个模板，每月 0~2 次） ====================
 
 function randIntInclusive(min: number, max: number): number {
   return Math.floor(min + Math.random() * (max - min + 1));

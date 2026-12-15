@@ -1039,8 +1039,8 @@ function instantiateOpportunity(
     ? Math.max(2, Math.round(tpl.reputationReward * 0.65))
     : Math.max(3, tpl.reputationReward);
 
-  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分！
-  const kpiReward = clientType === 'INTERNAL' ? tpl.kpiReward + 6 : 0;
+  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分，且单项目上限 15！
+  const kpiReward = clientType === 'INTERNAL' ? Math.min(15, tpl.kpiReward + 6) : 0;
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
 

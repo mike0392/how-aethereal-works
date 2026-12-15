@@ -41,8 +41,8 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
     price: 4, // 价格翻倍，效果减半
     purchasable: true,
     badge: '合规护盾',
-    description: '提前开展合规自查与台账补齐，缓释交付暴雷冲击。',
-    effectSummary: '项目合规护盾 +4，交付审计暴雷惩罚减半',
+    description: '提前开展合规自查与台账补齐，完全豁免本项目因合规不足导致的考核扣减。',
+    effectSummary: '项目合规护盾 +4，完全豁免合规不足的考核扣减（网安重罚其余减半）',
   },
   VENDOR_COUPON: {
     id: 'VENDOR_COUPON',
@@ -102,7 +102,7 @@ export const PROJECT_DELIVERY_META: Record<
     label: '自研项目',
     shortLabel: '自研交付 · 全额毛利',
     badgeClass: 'bg-[#4f6d5a] text-amber-50 border-[#2b3f32]',
-    summary: '自有团队核心交付，验收获得全额项目毛利，每满 3 单沉淀产品化资产包',
+    summary: '自有团队核心交付（核心岗位战力门槛更高：120/槽），验收获全额毛利，每满 3 单沉淀产品化资产包',
   },
 };
 
@@ -262,14 +262,14 @@ export const STAFF_ROLE_META: Record<
     shortLabel: '项目管理',
     badgeClass: 'bg-[#d7e5d9] text-[#224229]',
     cardBg: 'bg-[#f4f8f4]',
-    coreDuty: '外包统筹；空闲自动清理 1 条隐患并加考核分',
+    coreDuty: '外包与多兵种项目统筹核心槽位，季度审计时降低隐患爆雷率',
   },
   SEC: {
     label: '网络安全',
     shortLabel: '网络安全',
     badgeClass: 'bg-[#e4d7ea] text-[#3e224a]',
     cardBg: 'bg-[#f7f3f9]',
-    coreDuty: '网安硬门槛；空闲巡检自动加合规值并排雷',
+    coreDuty: '网络安全类硬门槛与高危防线交付核心岗位',
   },
   SI_ENG: {
     label: '弱电工程',
@@ -290,7 +290,7 @@ export const STAFF_ROLE_META: Record<
     shortLabel: '财务招采',
     badgeClass: 'bg-[#d4e7df] text-[#194233]',
     cardBg: 'bg-[#f2f8f5]',
-    coreDuty: '压降外包成本、提升投标现金流评分、空闲加合规',
+    coreDuty: '压降外包项目成本、提升投标现金流与资信中标评分',
   },
   BD: {
     label: '客户关系',

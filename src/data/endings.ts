@@ -16,6 +16,7 @@ export interface VictoryEndingMeta {
   headline: string;
   epilogue: string;
   badgeColor: string;
+  isHidden?: boolean;
 }
 
 export interface FinalEvaluationReport {
@@ -185,11 +186,29 @@ export const VICTORY_ENDINGS: Record<
       '在预算吃紧与内耗频发的夹缝中，你艰难熬满了 24 个月的任期，既没破产也没被免职。夕阳洒满空荡的办公桌，你合上手账本深吸一口气——下一局，你知道该如何真正“何以美好”了。',
     badgeColor: '#6B5B4E',
   },
+  END_SWEATSHOP: {
+    type: 'END_SWEATSHOP',
+    title: '血汗工厂 · 管培生流水线',
+    subtitle: '隐藏结局 · 降本增效终极形态',
+    stamp: '血汗工厂',
+    artwork: '/images/endings/end_sweatshop.jpg',
+    headline: '《震惊业界！满屋都是实习工牌，“何以美好”荣登年度最硬核实训基地！》',
+    epilogue:
+      '两年任期届满，推开维港写字楼玻璃门，映入眼帘的是清一色挂着管培生工牌、桌上堆满冻柠茶与泡面桶的年轻面孔——全公司超过一半都是廉价管培生！你端着保温杯微笑巡视：“年轻人嘛，多跟几个项目就是最好的福报！”虽被求职论坛匿名挂上避雷榜，但你的极致压成本神功已载入商学院反面教材史册！',
+    badgeColor: '#8B2635',
+    isHidden: true,
+  },
 };
 
-function gradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
+function managementGradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
   if (g === 'S' || g === 'A') return 'HIGH';
   if (g === 'B') return 'MID';
+  return 'LOW';
+}
+
+function operationGradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
+  if (g === 'S') return 'HIGH';
+  if (g === 'A' || g === 'B') return 'MID';
   return 'LOW';
 }
 
@@ -202,12 +221,13 @@ function gradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
  *    - C 级：均分 ≥ 55
  *    - D 级：均分 < 55
  * 2. 盈利财务评价（最终盈利 = 累计总营收 - 累计总支出）：
- *    - S 级：最终盈利 > 1500 万！
- *    - A 级：最终盈利 > 1200 万
- *    - B 级：最终盈利 > 900 万
- *    - C 级：最终盈利 > 600 万
- *    - D 级：最终盈利 ≤ 600 万
- * 3. 3×3 矩阵映射至 9 种手绘结局（HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
+ *    - S 级：最终盈利 > 2000 万！（盈利高）
+ *    - A 级：最终盈利 > 1500 万（盈利中）
+ *    - B 级：最终盈利 > 1000 万（盈利中）
+ *    - C 级：最终盈利 > 500 万（盈利低）
+ *    - D 级：最终盈利 ≤ 500 万（盈利低）
+ * 3. 隐藏结局优先判定：游戏结束时若公司超过一半员工是管培生，触发【血汗工厂】隐藏结局！
+ * 4. 其余按 3×3 矩阵映射至 9 种常规手绘结局（HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
  */
 export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
   const { metrics, stats } = state;
@@ -238,39 +258,46 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     mgmtGrade = 'D';
   }
 
-  // 2. 盈利财务评价（以最终累计盈利为核心硬指标：>1500 S / >1200 A / >900 B / >600 C / <=600 D）
+  // 2. 盈利财务评价（以最终累计盈利为核心硬指标：>2000 S / >1500 A / >1000 B / >500 C / <=500 D）
   const finalNetProfit =
-    Math.round((stats.totalRevenue - stats.totalExpense) * 10) / 10;
+    Math.round((stats.totalRevenue - stats.totalExpense) * 100) / 100;
 
   let opGrade: EvaluationGrade;
   let opScore: number;
-  if (finalNetProfit > 1500) {
+  if (finalNetProfit > 2000) {
     opGrade = 'S';
-    opScore = Math.min(100, Math.round(92 + ((finalNetProfit - 1500) / 500) * 8));
-  } else if (finalNetProfit > 1200) {
+    opScore = Math.min(100, Math.round(92 + ((finalNetProfit - 2000) / 600) * 8));
+  } else if (finalNetProfit > 1500) {
     opGrade = 'A';
-    opScore = Math.round(80 + ((finalNetProfit - 1200) / 300) * 11);
-  } else if (finalNetProfit > 900) {
+    opScore = Math.round(80 + ((finalNetProfit - 1500) / 500) * 11);
+  } else if (finalNetProfit > 1000) {
     opGrade = 'B';
-    opScore = Math.round(66 + ((finalNetProfit - 900) / 300) * 13);
-  } else if (finalNetProfit > 600) {
+    opScore = Math.round(66 + ((finalNetProfit - 1000) / 500) * 13);
+  } else if (finalNetProfit > 500) {
     opGrade = 'C';
-    opScore = Math.round(52 + ((finalNetProfit - 600) / 300) * 13);
+    opScore = Math.round(52 + ((finalNetProfit - 500) / 500) * 13);
   } else {
     opGrade = 'D';
-    opScore = Math.max(10, Math.min(51, Math.round(25 + (finalNetProfit / 600) * 25)));
+    opScore = Math.max(10, Math.min(51, Math.round(25 + (finalNetProfit / 500) * 25)));
   }
 
-  // 3. 3×3 矩阵映射至 9 大结局
-  const mBand = gradeBand(mgmtGrade);
-  const oBand = gradeBand(opGrade);
+  // 3. 隐藏结局判定：结束时公司超过一半员工为管培生 → 【血汗工厂】
+  const traineeCount = state.staff.filter((s) => s.tier === 'TRAINEE').length;
+  const isSweatshop =
+    state.staff.length > 0 && traineeCount > state.staff.length / 2;
+
+  // 4. 3×3 矩阵映射至 9 大常规结局（管理：S/A高 · B中 · C/D低；盈利：S高 · A/B中 · C/D低）
+  const mBand = managementGradeBand(mgmtGrade);
+  const oBand = operationGradeBand(opGrade);
 
   let endingType: Exclude<
     EndingType,
     'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'
   >;
 
-  if (oBand === 'HIGH') {
+  if (isSweatshop) {
+    endingType = 'END_SWEATSHOP';
+  } else if (oBand === 'HIGH') {
     if (mBand === 'HIGH') endingType = 'END_IPO_BELL';
     else if (mBand === 'MID') endingType = 'END_TECH_TITAN';
     else endingType = 'END_RICH_TYCOON';

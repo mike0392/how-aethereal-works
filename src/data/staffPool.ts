@@ -95,9 +95,9 @@ const AVATAR_CATALOG: AvatarEntry[] = [
 ];
 
 const TRAINEE_TRAITS: GenderedTrait[] = [
-  { name: '管培新苗', description: '精力旺盛肯学肯干，参与交付满 3 个项目即可转正大幅提效且不涨薪！' },
-  { name: '校园学霸', description: '理论扎实实战尚浅，可顶专业硬门槛，磨炼 3 单后蜕变正式主力' },
-  { name: '职场海绵', description: '低薪高性价比，跟着前辈打满 3 个验收项目即免费升级' },
+  { name: '管培新苗', description: '精力旺盛肯学肯干，参与交付满 3 个项目即可转正大幅提效（月薪 +15%）！' },
+  { name: '校园学霸', description: '理论扎实实战尚浅，可顶专业硬门槛，磨炼 3 单后蜕变正式主力（月薪 +15%）' },
+  { name: '职场海绵', description: '低薪高性价比，跟着前辈打满 3 个验收项目即升级转正（月薪 +15%）' },
 ];
 
 const JUNIOR_TRAITS: GenderedTrait[] = [
@@ -212,11 +212,13 @@ const ROLE_SPECS: Record<StaffRole, RoleGenerationSpec> = {
 
 const TIER_EFFICIENCY_BASE: Record<StaffTier, [number, number]> = {
   TRAINEE: [52, 66],
-  JUNIOR: [68, 82],
-  STANDARD: [92, 112],
-  ELITE: [122, 142],
-  ACE: [148, 166],
+  JUNIOR: [68, 80],
+  STANDARD: [90, 108],
+  ELITE: [112, 124],
+  ACE: [122, 130],
 };
+
+const FDE_EFFICIENCY_BASE: [number, number] = [134, 146];
 
 const TIER_SALARY_FACTOR: Record<StaffTier, number> = {
   TRAINEE: 0.32,
@@ -343,7 +345,7 @@ function rollTier(role: StaffRole, headhuntBoost: boolean): StaffTier {
 }
 
 export function calculateSeveranceCost(staff: Staff, _currentTurn?: number): number {
-  return Math.round(staff.monthlySalary * 10) / 10;
+  return Math.round(staff.monthlySalary * 100) / 100;
 }
 
 export function generateCandidate(
@@ -371,9 +373,14 @@ export function generateCandidate(
           );
   const trait = stripGenderLock(pickRandom(rawTraitPool));
 
-  const [effMin, effMax] = TIER_EFFICIENCY_BASE[tier];
+  const [effMin, effMax] =
+    role === 'FDE' ? FDE_EFFICIENCY_BASE : TIER_EFFICIENCY_BASE[tier];
   const baseEff = randInt(effMin, effMax);
-  const finalEff = Math.max(48, Math.min(176, baseEff + (trait.efficiencyDelta ?? 0)));
+  const maxAllowedEff = role === 'FDE' ? 150 : 130;
+  const finalEff = Math.max(
+    48,
+    Math.min(maxAllowedEff, baseEff + (trait.efficiencyDelta ?? 0)),
+  );
 
   const monthlySalary =
     tier === 'TRAINEE'
@@ -445,16 +452,24 @@ export function drawHrCandidates(
 }
 
 export function createStarterStaff(): Staff[] {
-  const rollStarterEff = () => randInt(110, 128);
+  const rollStarterEff = () => randInt(110, 130);
+  const calcStarterSalary = (eff: number) => Math.round(eff * 0.03 * 100) / 100;
+
+  const peterEff = rollStarterEff();
+  const cocoEff = rollStarterEff();
+  const leonaEff = rollStarterEff();
+  const ronaEff = rollStarterEff();
+  const williamEff = rollStarterEff();
+
   return [
     {
       id: 'starter_peter',
       name: 'Peter',
       role: 'PMO',
       tier: 'ELITE',
-      monthlySalary: 2.8,
+      monthlySalary: calcStarterSalary(peterEff),
       signingFee: 0,
-      efficiency: rollStarterEff(),
+      efficiency: peterEff,
       loyalty: 85,
       traits: [stripGenderLock(ROLE_TRAITS.PMO[0])],
       hasFdePotential: true,
@@ -474,9 +489,9 @@ export function createStarterStaff(): Staff[] {
       name: 'CoCo',
       role: 'BD',
       tier: 'ELITE',
-      monthlySalary: 2.8,
+      monthlySalary: calcStarterSalary(cocoEff),
       signingFee: 0,
-      efficiency: rollStarterEff(),
+      efficiency: cocoEff,
       loyalty: 84,
       traits: [stripGenderLock(ROLE_TRAITS.BD[1])], // 人脉女王（女）
       hasFdePotential: true,
@@ -496,9 +511,9 @@ export function createStarterStaff(): Staff[] {
       name: 'Leona',
       role: 'FIN',
       tier: 'ELITE',
-      monthlySalary: 2.9,
+      monthlySalary: calcStarterSalary(leonaEff),
       signingFee: 0,
-      efficiency: rollStarterEff(),
+      efficiency: leonaEff,
       loyalty: 86,
       traits: [stripGenderLock(ROLE_TRAITS.FIN[2])], // 招采铁娘子（女）
       hasFdePotential: true,
@@ -518,9 +533,9 @@ export function createStarterStaff(): Staff[] {
       name: 'Rona',
       role: 'DEV',
       tier: 'ELITE',
-      monthlySalary: 3.6,
+      monthlySalary: calcStarterSalary(ronaEff),
       signingFee: 0,
-      efficiency: rollStarterEff(),
+      efficiency: ronaEff,
       loyalty: 85,
       traits: [stripGenderLock(ROLE_TRAITS.DEV[0])], // 代码洁癖
       hasFdePotential: true,
@@ -540,9 +555,9 @@ export function createStarterStaff(): Staff[] {
       name: 'William',
       role: 'SI_ENG',
       tier: 'ELITE',
-      monthlySalary: 3.1,
+      monthlySalary: calcStarterSalary(williamEff),
       signingFee: 0,
-      efficiency: rollStarterEff(),
+      efficiency: williamEff,
       loyalty: 86,
       traits: [stripGenderLock(ROLE_TRAITS.SI_ENG[0])], // 工地战神（男）
       hasFdePotential: true,

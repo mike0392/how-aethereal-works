@@ -112,7 +112,9 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
               <div className="text-[11px] font-black tracking-[0.2em] text-amber-200 uppercase">
                 {isFailure
                   ? `第 ${Math.min(state.turn - 1, state.maxTurns)} 月 · 经营终结特刊`
-                  : '24 MONTHS COMPLETE · 两年大通关终局结算'}
+                  : evalReport?.ending.isHidden
+                    ? 'SECRET ENDING UNLOCKED · 隐藏结局触发'
+                    : '24 MONTHS COMPLETE · 两年大通关终局结算'}
               </div>
               <h1 className="font-storybook text-xl font-black sm:text-2xl">
                 {evalReport ? evalReport.ending.title : failMeta?.title}
@@ -198,7 +200,7 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <TrendingUp className="h-4 w-4 text-[#D97724]" />
-                        盈利财务评价（财务 · S 级需最终盈利 ≥1500万）
+                        盈利财务评价（财务 · S 级需最终盈利 &gt;2000万）
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
                         {evalReport.operation.title}
@@ -207,7 +209,7 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                         最终累计盈利：
                         <strong
                           className={
-                            evalReport.finalNetProfit >= 1500
+                            evalReport.finalNetProfit > 2000
                               ? 'text-[#1F5447]'
                               : 'text-[#8B4A1B]'
                           }
@@ -215,7 +217,7 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                           {evalReport.finalNetProfit >= 0 ? '+' : ''}
                           {evalReport.finalNetProfit} 万
                         </strong>
-                        （S&gt;1500万 / A&gt;1200万 / B&gt;900万 / C&gt;600万 / D≤600万）
+                        （S&gt;2000万 / A&gt;1500万 / B&gt;1000万 / C&gt;500万 / D≤500万）
                       </div>
                     </div>
                     <div

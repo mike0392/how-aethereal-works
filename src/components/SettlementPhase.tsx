@@ -164,7 +164,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 </div>
                 <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
                   <li>• 士气 ≥ 90 免疫一切挖角与离职！</li>
-                  <li>• 管培生做完 3 单自动 +35 能力不涨薪</li>
+                  <li>• 管培生做完 3 单自动 +35 能力转正（月薪 +15%）</li>
                   <li>• 24 月后根据双维评级解锁 9 种结局</li>
                 </ul>
               </div>
@@ -922,7 +922,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   <div className="mt-1 text-[11px] font-medium text-[#5C4532]">
                     {report.pmoClearedRiskTitle
                       ? `核销隐患：「${report.pmoClearedRiskTitle}」`
-                      : '当前无空闲项目管理核销隐患记录'}
+                      : '季度/年度零隐患通过审计抽查可获合规值 +5 奖励'}
                   </div>
                 </div>
                 <div className="rounded-xl border border-[#322318]/40 bg-white/95 p-3 text-xs">

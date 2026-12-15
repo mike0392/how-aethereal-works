@@ -341,7 +341,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     if (action.accept) {
       newStatus = 'ACCEPTED';
-      nextMetrics.morale = clampMetric(nextMetrics.morale + 5);
+      nextMetrics.morale = clampMetric(nextMetrics.morale + 2);
       nextStaff = nextStaff.map((s) =>
         s.id === req.staffId
           ? {
@@ -352,7 +352,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             }
           : s,
       );
-      outcomeNote = `已同意调薪至 ${req.proposedSalary}万/月（+${req.raisePct}%）！未来 6 个月不再要求加薪，全员士气 +5。`;
+      outcomeNote = `已同意调薪至 ${req.proposedSalary}万/月（+${req.raisePct}%）！未来 6 个月不再要求加薪，全员士气 +2。`;
     } else {
       const staffMember = nextStaff.find((s) => s.id === req.staffId);
       const nextRefusalCount = (staffMember?.raiseRefusalCount ?? 0) + 1;
@@ -1177,7 +1177,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         draftEventOptionId: null,
         selectedEventOptionId: null,
         lastEventResult: null,
-        recentEventIds: [...state.recentEventIds.slice(-10), event.id],
+        // 记录本局全部已出现过的突发事件，确保 24 回合绝不重复！
+        recentEventIds: [...state.recentEventIds, event.id],
       };
     }
 

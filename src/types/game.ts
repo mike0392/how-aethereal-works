@@ -37,7 +37,7 @@ export interface FdePassiveSkill {
 export type CompanyScaleTier = 1 | 2 | 3;
 
 export type StaffNegativeEventType =
-  | 'GOSSIP' // 传闲话：1-3月每月降 1 士气
+  | 'GOSSIP' // 传闲话：1-3月每月降 2 士气
   | 'SLACKING' // 怠工摸鱼：1-6月自身效率 -30%
   | 'SICK_LEAVE'; // 病假：当月不能工作
 
@@ -76,7 +76,7 @@ export interface Staff {
   avatarIndex: number; // 1..36 对应 public/images/portraits/char_XX.jpg
   isStarter?: boolean;
 
-  // 管培生转正进度（参加完 3 个验收项目后转正，+35 能力且不涨薪）
+  // 管培生转正进度（参加完 3 个验收项目后转正，+35 能力且月薪上调 15%）
   traineeCompletedProjects: number;
 
   // FDE 加薪周期追踪（入职/晋升满 6 个月后要求加薪 >= 20%）
@@ -518,7 +518,9 @@ export type EndingType =
   | 'END_SURVIVOR_GRIT' // 低管 × 中营：夹缝极限生还者
   | 'END_IDEALIST_POOR' // 高管 × 低营：口碑封神穷开心
   | 'END_PAPER_TIGER' // 中管 × 低营：面子工程大师
-  | 'END_QUIET_RESET'; // 低管 × 低营：体面转身再出发
+  | 'END_QUIET_RESET' // 低管 × 低营：体面转身再出发
+  // 隐藏结局
+  | 'END_SWEATSHOP'; // 隐藏结局：结束时公司超过一半员工为管培生 → 血汗工厂
 
 export interface GameMetrics {
   cash: number;

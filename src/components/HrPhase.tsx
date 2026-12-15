@@ -80,7 +80,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正不涨薪）与海内外英才 · 猎头重抽 {HR_REROLL_COST} 万 · FDE 培养 {FDE_TRAINING_COST} 万。
+              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正、月薪 +15%）与海内外英才 · 猎头重抽 {HR_REROLL_COST} 万 · FDE 培养 {FDE_TRAINING_COST} 万。
             </p>
           </div>
 
@@ -247,7 +247,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
 
                       {isTrainee && (
                         <div className="mt-1.5 rounded-lg border border-[#4F7768] bg-[#EAF3EE] px-2 py-1 text-[10px] font-bold text-[#254B3E]">
-                          🎓 管培生：可顶硬门槛！参与 3 个验收项目后自动转正（能力 +35、不涨薪）
+                          🎓 管培生：可顶硬门槛！参与 3 个验收项目后自动转正（能力 +35、月薪 +15%）
                         </div>
                       )}
 
@@ -356,7 +356,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
         </div>
 
         <div className="mt-2 text-[11px] font-bold text-[#664F3B]">
-          💡 挂机被动：空闲 <strong>项目管理</strong> 清隐患 +1考核 · 空闲 <strong>网络安全</strong> +2合规 · 空闲 <strong>财务招采</strong> +2合规并降低外包成本、增强竞标资信！
+          💡 能力上限：普通员工初始上限 <strong>130</strong> · FDE 上限 <strong>150</strong> · <strong>财务招采</strong>可压降外包成本与提升竞标资信（空闲人员不再触发被动增减值或自动清隐患）
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -464,7 +464,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   {/* Trainee Progress */}
                   {m.tier === 'TRAINEE' && (
                     <div className="mt-1.5 rounded-lg border border-[#4F7768]/60 bg-[#EAF3EE] px-2 py-1 text-[10px] font-bold text-[#225444]">
-                      🎓 管培生转正进度：{m.traineeCompletedProjects} / 3 个验收项目（满 3 单能力 +35 不涨薪）
+                      🎓 管培生转正进度：{m.traineeCompletedProjects} / 3 个验收项目（满 3 单能力 +35、月薪 +15%）
                     </div>
                   )}
 

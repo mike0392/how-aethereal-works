@@ -125,7 +125,7 @@ export function TopHud({
                     ? 'border-amber-400/75 bg-amber-950/75 text-amber-200'
                     : 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
               }`}
-              title="后台台账隐患队列将在季度/年度审计时翻牌清算，空闲项目管理/网安/财务岗可自动排查闭环。"
+              title="后台台账隐患队列将在季度/年度审计时翻牌清算；若当期零隐患通过抽查，奖励合规值 +5。"
             >
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>未闭环隐患：{auditRisks.length} 条</span>
