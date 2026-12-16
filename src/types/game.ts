@@ -1,5 +1,6 @@
 export type TurnPhase =
   | 'SETTLEMENT'
+  | 'TALENT'
   | 'HR'
   | 'PROJECTS'
   | 'EVENT'

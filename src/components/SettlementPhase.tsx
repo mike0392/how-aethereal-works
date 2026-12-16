@@ -179,7 +179,9 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 }}
                 className="victorian-primary-btn px-7 py-3 text-sm sm:text-base"
               >
-                翻开手账，进入第 1 月【人事调配】
+                {state.gameMode === 'TALENT'
+                  ? '翻开手账，进入第 1 月【运营天赋确认】'
+                  : '翻开手账，进入第 1 月【人事调配】'}
                 <ArrowRight className="h-5 w-5" />
               </button>
             </div>
@@ -1106,7 +1108,9 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 }}
                 className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
               >
-                确认月结，进入【阶段 2：人事调配】
+                {state.gameMode === 'TALENT'
+                  ? '确认月结，进入【阶段 2：运营天赋确认】'
+                  : '确认月结，进入【阶段 2：人事调配】'}
                 <ArrowRight className="h-5 w-5" />
               </button>
             </div>

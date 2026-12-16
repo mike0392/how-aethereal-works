@@ -89,6 +89,7 @@ export type GameAction =
   | { type: 'RESOLVE_ANNUAL_BONUS'; optionId: 'NONE' | 'NORMAL' | 'GENEROUS' }
   | { type: 'DISMISS_LOTTERY_POPUP' }
   | { type: 'CONFIRM_SETTLEMENT' }
+  | { type: 'FINISH_TALENT_PHASE' }
   // Phase 2: HR
   | { type: 'REVEAL_CANDIDATE'; candidateId: string }
   | { type: 'HIRE_CANDIDATE'; candidateId: string }
@@ -790,7 +791,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   if (state.ending) return state;
 
   switch (action.type) {
-    // ================= Phase 1: SETTLEMENT -> HR =================
+    // ================= Phase 1: SETTLEMENT -> TALENT (天赋模式) / HR (正常模式) =================
     case 'CONFIRM_SETTLEMENT': {
       if (state.phase !== 'SETTLEMENT') return state;
       if (state.pendingReport) {
@@ -801,6 +802,29 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           state.pendingReport.annualBonusDecision?.chosenOptionId === 'PENDING';
         if (hasPendingFde || hasPendingBonus) return state;
       }
+      // 天赋模式下：每月人事招聘前先进入「运营天赋确认」阶段，由玩家手动确认正在研发的天赋或点击开启新天赋研发
+      if (state.gameMode === 'TALENT') {
+        return {
+          ...state,
+          phase: 'TALENT',
+        };
+      }
+      const candidates = drawHrCandidates(
+        state.staff,
+        state.headhuntBoostActive,
+        state.unlockedTechIds,
+      );
+      return {
+        ...state,
+        phase: 'HR',
+        hrCandidates: candidates,
+        hrRerolledThisTurn: false,
+      };
+    }
+
+    // ================= Phase 1.5 (天赋模式专属): TALENT -> HR =================
+    case 'FINISH_TALENT_PHASE': {
+      if (state.phase !== 'TALENT') return state;
       const candidates = drawHrCandidates(
         state.staff,
         state.headhuntBoostActive,

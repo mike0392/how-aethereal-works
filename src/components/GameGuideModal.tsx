@@ -352,7 +352,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   ✨ 企业运营天赋（正常模式无此系统 · 天赋模式 3 大路线 × 10 节点 = {TECH_NODES.length} 项）
                 </h3>
                 <p>
-                  • <strong>双模式自由选择</strong>：开局可选择<strong>正常模式</strong>（纯经典经营，无运营天赋）或<strong>天赋模式</strong>（从「暗黑商人 / 运营大师 / 超人领袖」三条专精天赋路线中三选一锁定，每次限修炼 <strong>1 项</strong>，月结自动推进 1 个月）。
+                  • <strong>双模式与每月天赋确认</strong>：开局可选择<strong>正常模式</strong>（无运营天赋）或<strong>天赋模式</strong>（从「暗黑商人 / 运营大师 / 超人领袖」三选一锁定）。天赋模式下，<strong>每月人事招聘前都会进入独立的【运营天赋确认】阶段</strong>，由您手动确认当前研发中的天赋或点击开启新天赋（系统绝不会自动研发，每次限研 1 项，月结推进 1 个月）。
                 </p>
                 <p className="mt-1">
                   • <strong>精确 24 月成长节奏</strong>：L1 启蒙（1月）→ 左右双轨 L2–L5（各 4 项、每项 2 月）。单轨冲到终极前一层约 <strong>9 个月</strong>，双轨点满约 <strong>18 个月</strong>；<strong>L6 终极奥义</strong>需左右双轨同时点满方可修炼，约在 <strong>第 20–21 个月</strong> 大成！

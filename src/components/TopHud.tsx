@@ -43,12 +43,21 @@ interface TopHudProps {
   onToggleSfx: () => void;
 }
 
-const PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
+const NORMAL_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
   { id: 'SETTLEMENT', step: 1, label: '月结复盘' },
   { id: 'HR', step: 2, label: '人事调配' },
   { id: 'PROJECTS', step: 3, label: '项目运筹' },
   { id: 'EVENT', step: 4, label: '突发事件' },
   { id: 'EXEC_ACTION', step: 5, label: '领导行动' },
+];
+
+const TALENT_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
+  { id: 'SETTLEMENT', step: 1, label: '月结复盘' },
+  { id: 'TALENT', step: 2, label: '运营天赋' },
+  { id: 'HR', step: 3, label: '人事调配' },
+  { id: 'PROJECTS', step: 4, label: '项目运筹' },
+  { id: 'EVENT', step: 5, label: '突发事件' },
+  { id: 'EXEC_ACTION', step: 6, label: '领导行动' },
 ];
 
 export function TopHud({
@@ -69,7 +78,9 @@ export function TopHud({
   const fiscalYear = Math.ceil(displayTurn / 12);
   const monthInYear = ((displayTurn - 1) % 12) + 1;
   const monthsToQuarter = (3 - (displayTurn % 3)) % 3;
-  const currentPhaseIdx = PHASE_STEPS.findIndex((p) => p.id === phase);
+  const phaseSteps =
+    state.gameMode === 'TALENT' ? TALENT_PHASE_STEPS : NORMAL_PHASE_STEPS;
+  const currentPhaseIdx = phaseSteps.findIndex((p) => p.id === phase);
   const moodMeta = BGM_MOOD_META[currentMood];
 
   const handleReset = () => {
@@ -372,7 +383,7 @@ export function TopHud({
 
         {/* 5-Step Victorian Phase Pill Bar */}
         <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {PHASE_STEPS.map((item, idx) => {
+          {phaseSteps.map((item, idx) => {
             const isCurrent = item.id === phase;
             const isDone = idx < currentPhaseIdx;
             return (

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Cog,
@@ -27,6 +28,9 @@ interface TechTreeModalProps {
   onClose: () => void;
   state: GameState;
   dispatch: React.Dispatch<GameAction>;
+  /** 是否作为每回合人事招聘前的独立【运营天赋确认】阶段内嵌展示 */
+  inlinePhase?: boolean;
+  onConfirmPhase?: () => void;
 }
 
 export const TechTreeModal: React.FC<TechTreeModalProps> = ({
@@ -34,6 +38,8 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   onClose,
   state,
   dispatch,
+  inlinePhase = false,
+  onConfirmPhase,
 }) => {
   const [viewingBranch, setViewingBranch] = useState<TechBranchId>(
     state.selectedTechBranch ?? 'ROYAL',
@@ -197,9 +203,23 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
     );
   };
 
+  const wrapperClass = inlinePhase
+    ? 'mx-auto max-w-6xl'
+    : 'fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/80 p-2.5 backdrop-blur-xs sm:p-5';
+  const panelClass = inlinePhase
+    ? 'storybook-panel relative flex w-full flex-col overflow-hidden'
+    : 'storybook-panel animate-pop-in relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden';
+
+  const canProceedFromPhase = Boolean(selectedBranch);
+  const proceedButtonLabel = activeNode
+    ? '确认研发进度，进入【人事调配】'
+    : unlockedInSelected >= 10
+      ? '天赋已全满，进入【人事调配】'
+      : '暂不研发，进入【人事调配】';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/80 p-2.5 backdrop-blur-xs sm:p-5">
-      <div className="storybook-panel animate-pop-in relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
+    <div className={wrapperClass}>
+      <div className={panelClass}>
         {/* Top Espresso Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
           <div className="flex items-center gap-3">
@@ -207,8 +227,10 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               <Cpu className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-storybook flex items-center gap-2 text-lg font-black tracking-wide">
-                企业运营天赋
+              <h2 className="font-storybook flex flex-wrap items-center gap-2 text-lg font-black tracking-wide">
+                {inlinePhase
+                  ? `阶段 2：第 ${state.turn} 月运营天赋确认`
+                  : '企业运营天赋'}
                 {selectedBranch && (
                   <span
                     className={`rounded-full border border-amber-200/50 px-2.5 py-0.5 text-[11px] font-black ${TECH_BRANCH_META[selectedBranch].badgeClass}`}
@@ -220,23 +242,65 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               </h2>
               <p className="text-[11px] text-[#E6CFA3]">
                 {activeNode
-                  ? `✨ 当前修炼中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月领悟）· 账面现金 ${state.metrics.cash} 万`
+                  ? `✨ 当前正在研发：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月完成）· 账面现金 ${state.metrics.cash} 万`
                   : selectedBranch
-                    ? `✨ 天赋槽位空闲，可立即投入修炼 · 账面现金 ${state.metrics.cash} 万（单轨约 9 月 / 双轨约 18 月 / 终极 20–21 月）`
+                    ? `⚠️ 当前暂无正在研发的天赋（需手动点击下方节点启动研发，系统不会自动运行）· 账面现金 ${state.metrics.cash} 万`
                     : '请在下方三选一锁定本局专属运营天赋路线（每局 24 个月仅够点通一条完整路线）'}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-            aria-label="关闭运营天赋"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {inlinePhase ? (
+            <button
+              type="button"
+              disabled={!canProceedFromPhase}
+              onClick={() => {
+                audioEngine.playSfx('click');
+                onConfirmPhase?.();
+              }}
+              className="victorian-primary-btn px-5 py-2 text-xs sm:text-sm disabled:opacity-50"
+            >
+              {proceedButtonLabel}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
+              aria-label="关闭运营天赋"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
+
+        {/* Inline Phase Status Banner */}
+        {inlinePhase && selectedBranch && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] px-5 py-2.5 text-xs font-black ${
+              activeNode
+                ? 'bg-[#EDF7F2] text-[#1D4E3E]'
+                : unlockedInSelected >= 10
+                  ? 'bg-[#FFF8E6] text-[#8A5410]'
+                  : 'bg-[#FEF3C7] text-[#92400E]'
+            }`}
+          >
+            {activeNode ? (
+              <span>
+                ⚙️ 正在推进研发：【{activeNode.name}】（剩余 {activeResearch?.remainingMonths} 个月，月结时自动推进 1 个月）— 确认无误后点击进入人事调配即可！
+              </span>
+            ) : unlockedInSelected >= 10 ? (
+              <span>
+                👑 恭喜！本路线全部 10 项运营天赋已全部研发大成，请直接进入【人事调配】！
+              </span>
+            ) : (
+              <span>
+                👆 本月尚未启动任何运营天赋研发！天赋完全由您手动点击下方可解锁节点开启（系统不会自动研发），建议先选定一项再进入人事调配。
+              </span>
+            )}
+          </div>
+        )}
 
         {/* If no branch selected yet: Initial 3-Branch Selection Screen */}
         {!selectedBranch ? (
@@ -453,6 +517,28 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               {/* Layer 6: Capstone */}
               {renderNodeCard(l6Node, true)}
             </div>
+
+            {inlinePhase && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#322318] bg-[#EFE3C8] px-5 py-3.5">
+                <span className="text-xs font-bold text-[#5C4532]">
+                  {activeNode
+                    ? `当前研发中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月）`
+                    : '提示：每次仅可研发 1 项天赋，且必须手动点击开启。'}
+                </span>
+                <button
+                  type="button"
+                  disabled={!canProceedFromPhase}
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    onConfirmPhase?.();
+                  }}
+                  className="victorian-primary-btn px-7 py-2.5 text-sm disabled:opacity-50"
+                >
+                  {proceedButtonLabel}
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

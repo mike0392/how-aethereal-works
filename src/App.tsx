@@ -167,6 +167,16 @@ export function App() {
         {state.phase === 'SETTLEMENT' && (
           <SettlementPhase state={state} dispatch={dispatch} />
         )}
+        {state.phase === 'TALENT' && state.gameMode === 'TALENT' && (
+          <TechTreeModal
+            open
+            inlinePhase
+            onClose={() => {}}
+            onConfirmPhase={() => dispatch({ type: 'FINISH_TALENT_PHASE' })}
+            state={state}
+            dispatch={dispatch}
+          />
+        )}
         {state.phase === 'HR' && <HrPhase state={state} dispatch={dispatch} />}
         {state.phase === 'PROJECTS' && (
           <ProjectPhase state={state} dispatch={dispatch} />
