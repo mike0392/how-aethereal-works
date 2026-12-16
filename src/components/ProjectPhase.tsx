@@ -163,17 +163,30 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               </button>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {BUFF_ITEM_LIST.map((item) => {
-                const count = buffInventory[item.id];
+              {BUFF_ITEM_LIST.filter(
+                (item) =>
+                  item.id !== 'VIP_GIFT_VOUCHER' ||
+                  techMods.canBuyVipGiftVoucher ||
+                  (buffInventory[item.id] ?? 0) > 0,
+              ).map((item) => {
+                const count = buffInventory[item.id] ?? 0;
                 const atCap = count >= MAX_BUFF_STACK;
+                const isVipVoucher = item.id === 'VIP_GIFT_VOUCHER';
+                const vipLockedThisTurn =
+                  isVipVoucher && state.vipGiftVoucherBoughtThisTurn;
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col justify-between rounded-xl border-2 border-[#322318] bg-white/95 p-2.5"
+                    className={`flex flex-col justify-between rounded-xl border-2 p-2.5 ${
+                      isVipVoucher
+                        ? 'border-[#8B4A1B] bg-[#FFF8E6]'
+                        : 'border-[#322318] bg-white/95'
+                    }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-black text-[#322318]">
+                          {isVipVoucher ? '🎟️ ' : ''}
                           {item.name}
                         </span>
                         <span
@@ -200,11 +213,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         const effPrice = getEffectiveBuffPrice(
                           item.price,
                           state.unlockedTechIds,
+                          item.id,
                         );
                         return (
                           <button
                             type="button"
-                            disabled={atCap || metrics.cash < effPrice}
+                            disabled={
+                              atCap ||
+                              vipLockedThisTurn ||
+                              metrics.cash < effPrice
+                            }
                             onClick={() => {
                               audioEngine.playSfx('coin');
                               dispatch({
@@ -214,9 +232,11 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             }}
                             className="comic-btn w-full rounded-full bg-[#F2C96B] py-1 text-[11px] font-black text-[#322318] hover:bg-[#E5B852]"
                           >
-                            {atCap
-                              ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
-                              : `购入囤货 (-${effPrice}万)`}
+                            {vipLockedThisTurn
+                              ? '本月限购 1 张已用完'
+                              : atCap
+                                ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
+                                : `购入囤货 (-${effPrice}万)`}
                           </button>
                         );
                       })() : (
@@ -242,31 +262,54 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
             const disabledFlip = !opp.revealed && flipsRemaining <= 0;
 
             if (!opp.revealed) {
+              const isDemonCard = Boolean(opp.isGrayMarket);
               return (
                 <button
                   key={opp.id}
                   type="button"
                   disabled={disabledFlip}
                   onClick={() => {
-                    audioEngine.playSfx('flip');
+                    audioEngine.playSfx(isDemonCard ? 'alert' : 'flip');
                     dispatch({ type: 'REVEAL_PROJECT', opportunityId: opp.id });
                   }}
-                  className={`card-back-project-pattern relative flex h-28 flex-col items-center justify-center rounded-xl border-2 border-[#322318] p-2 text-center shadow-[3px_3px_0px_#322318] transition ${
+                  className={`relative flex h-28 flex-col items-center justify-center rounded-xl border-2 p-2 text-center shadow-[3px_3px_0px_#322318] transition ${
+                    isDemonCard
+                      ? 'border-[#DC2626] bg-gradient-to-br from-[#2B0A10] via-[#4A0E1B] to-[#1A0509] ring-2 ring-[#EF4444]/60'
+                      : 'card-back-project-pattern border-[#322318]'
+                  } ${
                     disabledFlip
                       ? 'opacity-45 grayscale'
                       : 'hover:-translate-y-1 hover:border-[#D97724]'
                   }`}
                 >
-                  <span className="font-octo-latin text-[10px] font-black tracking-widest text-amber-300/90">
-                    CONTRACT #{String(idx + 1).padStart(2, '0')}
+                  <span
+                    className={`font-octo-latin text-[10px] font-black tracking-widest ${
+                      isDemonCard ? 'text-[#FCA5A5]' : 'text-amber-300/90'
+                    }`}
+                  >
+                    {isDemonCard
+                      ? '😈 DEVIL CONTRACT'
+                      : `CONTRACT #${String(idx + 1).padStart(2, '0')}`}
                   </span>
-                  <div className="font-storybook mt-1 text-xs font-black text-[#FAF3E0]">
-                    {disabledFlip ? '本月翻牌已满' : '密封商业标书'}
+                  <div
+                    className={`font-storybook mt-1 text-xs font-black ${
+                      isDemonCard ? 'text-[#FEF08A]' : 'text-[#FAF3E0]'
+                    }`}
+                  >
+                    {disabledFlip
+                      ? '本月翻牌已满'
+                      : isDemonCard
+                        ? '恶魔卡片 · 黑灰产密报'
+                        : '密封商业标书'}
                   </div>
                   {!disabledFlip && (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#D97724] px-2.5 py-0.5 text-[10px] font-black text-white">
+                    <span
+                      className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black text-white ${
+                        isDemonCard ? 'bg-[#B91C1C]' : 'bg-[#D97724]'
+                      }`}
+                    >
                       <Eye className="h-3 w-3" />
-                      点击翻开
+                      {isDemonCard ? '揭开黑灰产' : '点击翻开'}
                     </span>
                   )}
                 </button>
@@ -1080,7 +1123,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
                                       title={
                                         wasBought
-                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds)}万`
+                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds, bId)}万`
                                           : '撤回并退回公司道具箱库存 +1'
                                       }
                                     >
@@ -1093,6 +1136,12 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             </div>
                           )}
 
+                          {proj.earlyPaidAmount && proj.earlyPaidAmount > 0 && (
+                            <div className="mt-2 rounded-lg border border-[#B45309] bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-black text-[#78350F]">
+                              🎟️ 已凭【大客户的礼品券】提前收款 +{proj.earlyPaidAmount}万（注意：若原工期 {proj.durationMonths} 月到期仍未完工，将全额扣回！）
+                            </div>
+                          )}
+
                           <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                             {BUFF_ITEM_LIST.map((item) => {
                               if (
@@ -1101,17 +1150,43 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                               ) {
                                 return null;
                               }
+                              if (item.id === 'VIP_GIFT_VOUCHER') {
+                                const hasVipAccess =
+                                  techMods.canBuyVipGiftVoucher ||
+                                  (buffInventory[item.id] ?? 0) > 0 ||
+                                  proj.activeBuffs.includes(item.id);
+                                if (
+                                  !hasVipAccess ||
+                                  proj.clientType !== 'ENTERPRISE'
+                                ) {
+                                  return null;
+                                }
+                              }
                               const active = proj.activeBuffs.includes(item.id);
                               const wasBought =
                                 proj.purchasedBuffIdThisTurn === item.id;
-                              const owned = buffInventory[item.id];
+                              const owned = buffInventory[item.id] ?? 0;
                               const effPrice = getEffectiveBuffPrice(
                                 item.price,
                                 state.unlockedTechIds,
+                                item.id,
                               );
-                              const canUseFromBag = owned > 0;
+                              const alreadyEarlyPaid =
+                                item.id === 'VIP_GIFT_VOUCHER' &&
+                                !active &&
+                                Boolean(
+                                  proj.earlyPaidAmount &&
+                                    proj.earlyPaidAmount > 0,
+                                );
+                              const vipLimitReached =
+                                item.id === 'VIP_GIFT_VOUCHER' &&
+                                state.vipGiftVoucherBoughtThisTurn;
+                              const canUseFromBag =
+                                owned > 0 && !alreadyEarlyPaid;
                               const canBuyNow =
                                 !canUseFromBag &&
+                                !alreadyEarlyPaid &&
+                                !vipLimitReached &&
                                 item.purchasable &&
                                 !proj.purchasedBuffThisTurn &&
                                 metrics.cash >= effPrice;

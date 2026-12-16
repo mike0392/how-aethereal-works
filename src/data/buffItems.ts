@@ -71,6 +71,16 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
     description: '每交付 3 个自研项目自动沉淀 1–2 次，复用通用架构组件稳步提速。',
     effectSummary: '仅限自研项目：本月进度 +11%（无任何负面副作用）',
   },
+  VIP_GIFT_VOUCHER: {
+    id: 'VIP_GIFT_VOUCHER',
+    name: '大客户的礼品券',
+    price: 30,
+    purchasable: true,
+    badge: '资本运作',
+    description: '【运营大师 L5B 专属 · 每月限购 1 张】向企业大客户提前兑现回款对赌协议。',
+    effectSummary: '仅限企业单：当月立即提前收款（免除 35% 延期风险）',
+    warningText: '⚠️ 若原交付周期过后仍未完工，甲方将全额扣回提前付款！',
+  },
 };
 
 export const BUFF_ITEM_LIST: BuffItemConfig[] = [
@@ -80,6 +90,7 @@ export const BUFF_ITEM_LIST: BuffItemConfig[] = [
   BUFF_ITEMS.SECRETARY_ADVICE,
   BUFF_ITEMS.VENDOR_COUPON,
   BUFF_ITEMS.TEMP_TEAM_PERMIT,
+  BUFF_ITEMS.VIP_GIFT_VOUCHER,
 ];
 
 export const PROJECT_DELIVERY_META: Record<

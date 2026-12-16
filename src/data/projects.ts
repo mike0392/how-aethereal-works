@@ -1,5 +1,6 @@
 import type {
   GameMetrics,
+  GameMode,
   Project,
   ProjectClientType,
   ProjectDeliveryMode,
@@ -909,12 +910,123 @@ export function calculateEffectiveBidWinRate(
  * - 只有完成 prerequisiteTemplateId 的系列上一期，二期/衍生项目才会进入牌池；
  * - 高口碑高规模下仍保留一定比例小单（避免后期清一色超大单）。
  */
+const GRAY_MARKET_TEMPLATES: {
+  name: string;
+  clientName: string;
+  category: ProjectTemplate['category'];
+  description: string;
+  requiredRoles: StaffRole[];
+}[] = [
+  {
+    name: '【黑灰产】跨境灰产支付通道密包',
+    clientName: '匿名离岸金主（员工密报）',
+    category: 'SOFTWARE',
+    description: '被腐蚀员工悄悄引荐的地下高利私活：无视一切合规与口碑门槛，利润较同级 +20%，但完工不增加任何维度评价。',
+    requiredRoles: ['DEV', 'FIN'],
+  },
+  {
+    name: '【黑灰产】地下流量劫持与暗网清洗中台',
+    clientName: '隐秘渠道财团（员工密报）',
+    category: 'CYBERSECURITY',
+    description: '见不得光但油水极厚的灰色高利单：无视合规与岗位硬门槛，完工纯赚厚利，不提升任何正面维度。',
+    requiredRoles: ['SEC', 'DEV'],
+  },
+  {
+    name: '【黑灰产】离岸博彩数据实时分发专线',
+    clientName: '海外神秘机房（员工密报）',
+    category: 'INTEGRATION',
+    description: '现金直付、不走招投标、无视一切门槛的恶魔卡片！利润较同级项目 +20%，完成后不增考核/口碑/合规/士气。',
+    requiredRoles: ['SI_ENG', 'DEV'],
+  },
+  {
+    name: '【黑灰产】灰产机房隐蔽弱电与翻墙骨干布线',
+    clientName: '不愿具名中间人（员工密报）',
+    category: 'ELV',
+    description: '深夜进场施工、免垫资免审查的高利灰产单，利润较同级 +20%，完工不计入任何维度成长。',
+    requiredRoles: ['SI_ENG', 'BD'],
+  },
+];
+
+function instantiateGrayMarketOpportunity(
+  reputation: number,
+  gameMode: GameMode,
+): ProjectOpportunity {
+  const maxTier = getUnlockedMaxScaleTier(reputation);
+  const pick =
+    GRAY_MARKET_TEMPLATES[
+      Math.floor(Math.random() * GRAY_MARKET_TEMPLATES.length)
+    ];
+  // 参考同等级一般项目金额，再额外提升 20% 利润
+  const tierSpec: Record<
+    ProjectScaleTier,
+    { minB: number; maxB: number; minD: number; maxD: number }
+  > = {
+    SMALL: { minB: 52, maxB: 86, minD: 2, maxD: 3 },
+    MEDIUM: { minB: 135, maxB: 220, minD: 3, maxD: 4 },
+    LARGE: { minB: 280, maxB: 430, minD: 4, maxD: 6 },
+    MEGA: { minB: 540, maxB: 780, minD: 6, maxD: 8 },
+  };
+  const spec = tierSpec[maxTier];
+  const durationMonths = randInt(spec.minD, spec.maxD);
+  const baseNormalBudget =
+    randInt(spec.minB, spec.maxB) *
+    (0.75 * (gameMode === 'TALENT' ? 0.8 : 1.0));
+  const totalBudget = Math.round(baseNormalBudget * 1.2);
+  const isLargeOrder = maxTier === 'LARGE' || maxTier === 'MEGA';
+
+  return {
+    id: nextProjectId(),
+    templateId: `gray_market_${maxTier.toLowerCase()}`,
+    name: pick.name,
+    category: pick.category,
+    deliveryMode: 'IN_HOUSE',
+    profitMarginRate: 1.0,
+    scaleTier: maxTier,
+    isLargeOrder,
+    clientName: pick.clientName,
+    clientType: 'ENTERPRISE',
+    description: pick.description,
+    isInternal: false,
+    seriesTag: '😈 恶魔卡片 · 黑灰产',
+    totalBudget,
+    upfrontCost: 0,
+    monthlyPayout: 0,
+    durationMonths,
+    elapsedMonths: 0,
+    progress: 0,
+    requiredRoles: [...pick.requiredRoles],
+    hardGateRoles: [], // 无视所有维度与硬门槛限制
+    fixedComboRequired: false,
+    complianceRequirement: 0,
+    complianceShield: 0,
+    kpiReward: 0,
+    reputationReward: 0,
+    assignedStaffIds: [],
+    lockedStaffIds: [],
+    budgetTier: 'STANDARD',
+    activeBuffs: [],
+    purchasedBuffThisTurn: false,
+    purchasedBuffIdThisTurn: null,
+    vendorCouponApplied: false,
+    secretaryShieldActive: false,
+    bossRescuedThisTurn: false,
+    acceptedTurn: 0,
+    isGrayMarket: true,
+    revealed: false,
+    decision: 'PENDING',
+    hasCompetitor: false,
+    baseBidWinRate: 100,
+    competitorName: undefined,
+  };
+}
+
 export function drawProjectOpportunities(
   reputation: number,
   activeTemplateIds: string[],
   completedTemplateIds: string[],
   turn: number,
   unlockedTechIds?: TechId[],
+  gameMode: GameMode = 'NORMAL',
 ): ProjectOpportunity[] {
   const activeSet = new Set(activeTemplateIds);
   const completedSet = new Set(completedTemplateIds);
@@ -978,11 +1090,30 @@ export function drawProjectOpportunities(
   const shuffledDeck = picked.sort(() => Math.random() - 0.5);
   const outProb = getOutsourcedMgmtProbability(turn);
 
-  return shuffledDeck.map((tpl) => {
+  const deck = shuffledDeck.map((tpl) => {
     const mode: ProjectDeliveryMode =
       Math.random() < outProb ? 'OUTSOURCED_MGMT' : 'IN_HOUSE';
-    return instantiateOpportunity(tpl, reputation, mode, unlockedTechIds);
+    return instantiateOpportunity(
+      tpl,
+      reputation,
+      mode,
+      unlockedTechIds,
+      gameMode,
+    );
   });
+
+  // 暗黑商人 L4A【腐蚀员工】：每月 20% 概率刷出 1 张员工密报的黑灰产项目（恶魔卡片）
+  const mods = getTechModifiers(unlockedTechIds);
+  if (
+    mods.grayMarketProjectChance > 0 &&
+    deck.length > 0 &&
+    Math.random() < mods.grayMarketProjectChance
+  ) {
+    const replaceIdx = Math.floor(Math.random() * deck.length);
+    deck[replaceIdx] = instantiateGrayMarketOpportunity(reputation, gameMode);
+  }
+
+  return deck;
 }
 
 function instantiateOpportunity(
@@ -990,6 +1121,7 @@ function instantiateOpportunity(
   reputation: number,
   deliveryMode: ProjectDeliveryMode,
   unlockedTechIds?: TechId[],
+  gameMode: GameMode = 'NORMAL',
 ): ProjectOpportunity {
   const isInternal = Math.random() < tpl.internalChance;
   // 外部市场单细分为【政府单】与【企业单】，两者均不增加考核值
@@ -1012,7 +1144,16 @@ function instantiateOpportunity(
         : 1.0;
   const inHouseProfitFactor =
     deliveryMode === 'IN_HOUSE' ? 0.7 + Math.random() * 0.1 : 1.0;
-  const totalBudget = Math.round(rawBudget * budgetScale * inHouseProfitFactor);
+  // 天赋模式下：自研类项目金额减少 20%
+  const talentInHouseBudgetScale =
+    gameMode === 'TALENT' &&
+    deliveryMode === 'IN_HOUSE' &&
+    tpl.category !== 'OUTSOURCING'
+      ? 0.8
+      : 1.0;
+  const totalBudget = Math.round(
+    rawBudget * budgetScale * inHouseProfitFactor * talentInHouseBudgetScale,
+  );
 
   let requiredRoles: StaffRole[] = [...tpl.requiredRoles];
   let hardGateRoles: StaffRole[] = [...(tpl.hardGateRoles ?? [])];
@@ -1034,6 +1175,13 @@ function instantiateOpportunity(
       }
       profitMarginRate = 0.2;
     }
+    // 天赋模式下：外包类项目利润增加 10%
+    if (gameMode === 'TALENT') {
+      profitMarginRate = Math.min(
+        0.9,
+        Math.round(profitMarginRate * 1.1 * 1000) / 1000,
+      );
+    }
   }
 
   const fixedComboRequired = Boolean(tpl.fixedComboRequired && hardGateRoles.length >= 2);
@@ -1042,6 +1190,10 @@ function instantiateOpportunity(
     tpl.category === 'OUTSOURCING' || deliveryMode === 'OUTSOURCED_MGMT'
       ? 0
       : Math.max(4, Math.round(totalBudget * tpl.upfrontRatio));
+
+  // 天赋模式下：人力外包类项目利润同样增加 10%
+  const talentOutsourceScale =
+    gameMode === 'TALENT' && tpl.category === 'OUTSOURCING' ? 1.1 : 1.0;
 
   const monthlyPayout =
     tpl.category === 'OUTSOURCING' && tpl.monthlyPayoutRange
@@ -1052,7 +1204,8 @@ function instantiateOpportunity(
               : clientType === 'GOVERNMENT'
                 ? 1.25
                 : 1.0) *
-            inHouseProfitFactor,
+            inHouseProfitFactor *
+            talentOutsourceScale,
         )
       : 0;
 

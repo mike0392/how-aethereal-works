@@ -19,6 +19,7 @@ import { getEffectiveExecHpCost, getTechModifiers } from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
 import { estimateMonthlyProgress } from '../engine/monthlySimulator';
 import type { ExecActionId, ExecActionLog, GameState } from '../types/game';
+import { BlackjackModal, type BlackjackOutcome } from './BlackjackModal';
 import { ComicStamp } from './ComicVisuals';
 import { SketchArtwork } from './SketchArtwork';
 
@@ -181,6 +182,8 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
     rescuableProjects[0]?.id ?? '',
   );
   const [dismissedModalCount, setDismissedModalCount] = useState(0);
+  const [lotteryStake, setLotteryStake] = useState<50 | 100 | 200>(50);
+  const [blackjackOpen, setBlackjackOpen] = useState(false);
 
   const actionsLeft = Math.max(
     0,
@@ -217,6 +220,11 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
   );
 
   const executeAction = (actionId: ExecActionId) => {
+    if (actionId === 'EMBEZZLE_LOTTERY' && techMods.blackjackCasinoMode) {
+      audioEngine.playSfx('flip');
+      setBlackjackOpen(true);
+      return;
+    }
     if (actionId === 'EMBEZZLE_LOTTERY') {
       audioEngine.playSfx('alert');
     } else if (actionId === 'BIZ_RECEPTION' || actionId === 'BEG_FUNDS') {
@@ -231,6 +239,31 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
         actionId === 'FIREFIGHT'
           ? targetProjectId || rescuableProjects[0]?.id
           : undefined,
+      lotteryStake:
+        actionId === 'EMBEZZLE_LOTTERY' && techMods.lotteryMultiStakeMode
+          ? lotteryStake
+          : undefined,
+    });
+  };
+
+  const handleBlackjackResolve = (
+    outcome: BlackjackOutcome,
+    playerScore: number,
+    dealerScore: number,
+  ) => {
+    setBlackjackOpen(false);
+    if (outcome === 'BLACKJACK_WIN' || outcome === 'WIN') {
+      audioEngine.playSfx('coin');
+    } else if (outcome === 'LOSE') {
+      audioEngine.playSfx('alert');
+    } else {
+      audioEngine.playSfx('stamp');
+    }
+    dispatch({
+      type: 'RESOLVE_BLACKJACK_GAME',
+      outcome,
+      playerScore,
+      dealerScore,
     });
   };
 
@@ -386,6 +419,11 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                   noTargetProject ||
                   hpExhausted;
 
+              const isBlackjackAction =
+                card.id === 'EMBEZZLE_LOTTERY' && techMods.blackjackCasinoMode;
+              const dynamicTitle = isBlackjackAction
+                ? '维港赌神 · 21 点豪赌对决'
+                : card.title;
               const dynamicCostBadge =
                 card.id === 'FIREFIGHT'
                   ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · 可用${techMods.firefightMaxPerTurn}次` : ''}`
@@ -401,8 +439,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                             ? `-${hpCostOf(30)} HP`
                             : card.id === 'EMBEZZLE_LOTTERY'
                               ? isUnlimitedLottery
-                                ? `空手套白狼 · 0 HP · 免行动点 · 合规-5 · ${state.lotteryUsesThisTurn}/10次`
-                                : `-${hpCostOf(10)} HP · 合规-5 · 需现金>50万`
+                                ? `公海赌王 · 0 HP · 免行动点 · 合规-5 · ${state.lotteryUsesThisTurn}/10次`
+                                : isBlackjackAction
+                                  ? `-${hpCostOf(10)} HP · 合规-5 · 21点小游戏 · 需现金>50万`
+                                  : `-${hpCostOf(10)} HP · 合规-5 · 需现金>50万`
                               : card.id === 'WORKOUT'
                                 ? `-${hpCostOf(30)} HP`
                                 : card.costBadge;
@@ -413,8 +453,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                   : card.id === 'REST_RECOVER'
                     ? `恢复 +${techMods.restRecoverHp} HP（不增加士气）；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！`
                     : card.id === 'EMBEZZLE_LOTTERY' && isUnlimitedLottery
-                      ? '【空手套白狼】生效：可无视体力与行动次数限制连续重复买六合彩（上限 10 次或直至账面变为负资产为止）！'
-                      : card.effectText;
+                      ? `【黑暗之路 · 公海赌王】可选单次押注 50/100/200 万，无视体力与行动点连抽（上限 10 次或直至负资产为止）！当前押注：${lotteryStake} 万。`
+                      : card.id === 'EMBEZZLE_LOTTERY' && isBlackjackAction
+                        ? '【维港赌神】开启一局 21 点对决：普通赢 +100万，以 21 点赢 +500万，平局无事发生，输赔 50万！'
+                        : card.effectText;
 
               return (
                 <div
@@ -436,7 +478,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-black text-[#322318]">
-                            {card.title}
+                            {dynamicTitle}
                           </span>
                           <span className="rounded-full border border-[#322318]/40 bg-[#FAF3E0] px-2 py-0.5 text-[10px] font-black text-[#8B4A1B]">
                             {dynamicCostBadge}
@@ -477,10 +519,40 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                                 ? '需账面>50万'
                                 : '现金不足'
                             : isUnlimitedLottery
-                              ? `连抽博彩 (${state.lotteryUsesThisTurn}/10)`
-                              : '立即执行'}
+                              ? `押${lotteryStake}万连抽 (${state.lotteryUsesThisTurn}/10)`
+                              : isBlackjackAction
+                                ? '进入 21 点牌桌'
+                                : '立即执行'}
                     </button>
                   </div>
+
+                  {/* Dark Merchant L6 Multi-Stake Selector */}
+                  {card.id === 'EMBEZZLE_LOTTERY' &&
+                    techMods.lotteryMultiStakeMode &&
+                    !alreadyUsed && (
+                      <div
+                        className="mt-2 flex flex-wrap items-center gap-2 border-t border-dashed border-[#322318]/20 pt-2 pl-11"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="text-[11px] font-black text-[#8B2635]">
+                          🎰 挪用单注档位：
+                        </span>
+                        {([50, 100, 200] as const).map((stakeVal) => (
+                          <button
+                            key={stakeVal}
+                            type="button"
+                            onClick={() => setLotteryStake(stakeVal)}
+                            className={`rounded-full border-2 px-3 py-0.5 text-[11px] font-black transition cursor-pointer ${
+                              lotteryStake === stakeVal
+                                ? 'border-[#322318] bg-[#8B2635] text-[#FAF3E0] shadow-[2px_2px_0px_#322318]'
+                                : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532] hover:bg-[#F3E6CC]'
+                            }`}
+                          >
+                            {stakeVal} 万（头奖 {stakeVal * 100}万）
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                   {/* Target Project Selector + Live Progress Reference for Firefight */}
                   {card.id === 'FIREFIGHT' &&
@@ -608,6 +680,9 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
             </div>
           </div>
         </div>
+      )}
+      {blackjackOpen && (
+        <BlackjackModal onResolve={handleBlackjackResolve} />
       )}
     </section>
   );

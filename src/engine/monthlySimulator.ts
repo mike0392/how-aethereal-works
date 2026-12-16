@@ -1032,8 +1032,8 @@ export function simulateMonth(state: GameState): {
           addIncome(
             arbBonus,
             28,
-            `《${proj.name}》资本财技套利溢价`,
-            `【资本财技】生效：项目结项额外套利合同额 12%（+${arbBonus}万）！`,
+            `《${proj.name}》公海赌王套利溢价`,
+            `【黑暗之路 · 公海赌王】生效：项目结项额外套利合同额 12%（+${arbBonus}万）！`,
           );
         }
         stats.completedProjects += 1;
@@ -1141,7 +1141,49 @@ export function simulateMonth(state: GameState): {
       completedTemplateSet.add(proj.templateId);
       rewardTraineesOnCompletion();
 
-      if (proj.category === 'CYBERSECURITY' && complianceGap > 8) {
+      if (proj.isGrayMarket) {
+        // 😈 暗黑商人 L4A【腐蚀员工】恶魔卡片：无视一切合规/维度限制，完工不增加任何维度数值，但享 +20% 高额利润
+        const alreadyEarlyPaid = Boolean(proj.earlyPaidAmount && proj.earlyPaidAmount > 0);
+        if (alreadyEarlyPaid) {
+          payoutCash = 0;
+          dailyLogs.push({
+            day: acceptDay,
+            title: `😈《${proj.name}》灰产交付结项（已提前收款）`,
+            detail: proj.earlyPayClawbackTriggered
+              ? '此前逾期已全额扣回提前付款，本次收尾结项（不增任何维度）'
+              : `已凭【大客户的礼品券】提前收款 ${proj.earlyPaidAmount}万，本次按期交付免重复入账（不增任何维度）`,
+            tone: 'milestone',
+          });
+          statusStamp = '灰产结项';
+        } else {
+          payoutCash = proj.totalBudget;
+          inHouseProjectRevenue = roundMoney(inHouseProjectRevenue + payoutCash);
+          addIncome(
+            payoutCash,
+            acceptDay,
+            `😈《${proj.name}》黑灰产私活验收落袋`,
+            `恶魔卡片无视一切合规与维度门槛，高额利润 +${payoutCash}万 直接入账！（不增加考核/合规/士气/口碑）`,
+          );
+          statusStamp = '灰产落袋';
+        }
+        kpiDelta = 0;
+        repDelta = 0;
+        if (mods.completionArbitrageRate > 0) {
+          const arbBonus = Math.max(
+            3,
+            Math.round(proj.totalBudget * mods.completionArbitrageRate),
+          );
+          otherRevenue = roundMoney(otherRevenue + arbBonus);
+          addIncome(
+            arbBonus,
+            acceptDay,
+            `《${proj.name}》公海赌王套利溢价`,
+            `【黑暗之路 · 公海赌王】生效：项目完工额外套利合同额 12%（+${arbBonus}万）！`,
+          );
+        }
+        stats.completedProjects += 1;
+        stats.inHouseCompleted += 1;
+      } else if (proj.category === 'CYBERSECURITY' && complianceGap > 8) {
         const penaltyScale = proj.secretaryShieldActive ? 0.5 : 1.0;
         const penaltyComp = Math.max(5, Math.round(16 * penaltyScale));
         const penaltyRep = Math.round(8 * penaltyScale);
@@ -1179,7 +1221,16 @@ export function simulateMonth(state: GameState): {
           payoutCash = rawCyberPayout;
         }
 
-        if (isOutsourcedMgmt) {
+        const cyberEarlyPaid = Boolean(proj.earlyPaidAmount && proj.earlyPaidAmount > 0);
+        if (cyberEarlyPaid) {
+          payoutCash = 0;
+          dailyLogs.push({
+            day: acceptDay,
+            title: `《${proj.name}》测评整改扣款结项`,
+            detail: `安全红线未达标遭甲方扣分（合规 -${penaltyComp}，口碑 -${penaltyRep}${penaltyKpi > 0 ? `，考核 -${penaltyKpi}` : ''}）；本项目已通过【大客户的礼品券】提前回款，不再重复结算`,
+            tone: 'warning',
+          });
+        } else if (isOutsourcedMgmt) {
           outsourcedMgmtRevenue = roundMoney(outsourcedMgmtRevenue + payoutCash);
           subCost = roundMoney(proj.totalBudget * costRate);
           subcontractCost = roundMoney(subcontractCost + subCost);
@@ -1254,7 +1305,33 @@ export function simulateMonth(state: GameState): {
         // 完成项目对士气增加下调为 +1
         morale = clampMetric(morale + 1);
 
-        if (isOutsourcedMgmt) {
+        const alreadyEarlyPaid = Boolean(proj.earlyPaidAmount && proj.earlyPaidAmount > 0);
+        if (alreadyEarlyPaid) {
+          payoutCash = 0;
+          if (proj.earlyPayClawbackTriggered) {
+            dailyLogs.push({
+              day: acceptDay,
+              title: `《${proj.name}》逾期收尾结项`,
+              detail: `项目最终完工（考核 ${kpiDelta >= 0 ? '+' : ''}${kpiDelta}，口碑 +${repDelta}），但因原工期违约已全额扣回【大客户的礼品券】提前付款`,
+              tone: 'warning',
+            });
+            statusStamp = '违约结项';
+          } else {
+            dailyLogs.push({
+              day: acceptDay,
+              title: `《${proj.name}》按期交付 · 礼品券履约成功！`,
+              detail: `已凭【大客户的礼品券】提前收款 ${proj.earlyPaidAmount}万，本次按期终验免重复入账并彻底规避延期风险（考核 ${kpiDelta >= 0 ? '+' : ''}${kpiDelta}，口碑 +${repDelta}）`,
+              tone: 'milestone',
+            });
+            statusStamp = '提前款履约';
+          }
+          if (isOutsourcedMgmt) {
+            stats.outsourcedMgmtCompleted += 1;
+          } else {
+            stats.inHouseCompleted += 1;
+            inHouseProductCounter += 1;
+          }
+        } else if (isOutsourcedMgmt) {
           subCost = roundMoney(payoutCash * costRate);
           subcontractCost = roundMoney(subcontractCost + subCost);
           const netMargin = roundMoney(payoutCash - subCost);
@@ -1417,8 +1494,8 @@ export function simulateMonth(state: GameState): {
           addIncome(
             arbBonus,
             acceptDay,
-            `《${proj.name}》资本财技套利溢价`,
-            `【资本财技】生效：项目完工额外套利合同额 12%（+${arbBonus}万）！`,
+            `《${proj.name}》公海赌王套利溢价`,
+            `【黑暗之路 · 公海赌王】生效：项目完工额外套利合同额 12%（+${arbBonus}万）！`,
           );
         }
 
@@ -1457,6 +1534,24 @@ export function simulateMonth(state: GameState): {
         }
       }
     } else if (overdue) {
+      // 运营大师 L5B【大客户的礼品券】对赌违约检查：原本交付周期过后仍未完工 → 全额扣回提前付款！
+      if (
+        proj.earlyPaidAmount &&
+        proj.earlyPaidAmount > 0 &&
+        !proj.earlyPayClawbackTriggered
+      ) {
+        const clawback = proj.earlyPaidAmount;
+        proj.earlyPayClawbackTriggered = true;
+        overdueFine = roundMoney(overdueFine + clawback);
+        fineAndAuditExpense = roundMoney(fineAndAuditExpense + clawback);
+        stats.totalOverdueFines = roundMoney(stats.totalOverdueFines + clawback);
+        addExpense(
+          clawback,
+          26,
+          `⚠️《${proj.name}》礼品券对赌违约 · 全额扣款！`,
+          `使用【大客户的礼品券】提前收款 ${clawback}万，但原交付周期（${proj.durationMonths}月）已过仍未完工，甲方按约全额扣回 -${clawback}万！`,
+        );
+      }
       const overdueMonths = proj.elapsedMonths - proj.durationMonths;
       const breachThreshold = 1 + (proj.isLargeOrder ? mods.overdueExtraGraceMonths : 0);
       if (overdueMonths >= breachThreshold) {
@@ -1566,16 +1661,25 @@ export function simulateMonth(state: GameState): {
   });
 
   // === Day 15: 发薪日 ===
-  const totalPayroll = roundMoney(
+  const basePayroll = roundMoney(
     staffList.reduce((sum, s) => sum + s.monthlySalary, 0),
   );
+  const corruptExtraPayroll =
+    mods.corruptStaffPayrollSurcharge > 0
+      ? roundMoney(basePayroll * mods.corruptStaffPayrollSurcharge)
+      : 0;
+  const totalPayroll = roundMoney(basePayroll + corruptExtraPayroll);
   if (totalPayroll > 0) {
     payrollExpense = roundMoney(payrollExpense + totalPayroll);
     addExpense(
       totalPayroll,
       15,
-      '发薪日！支付全员薪酬',
-      `本月在职 ${staffList.length} 人，实发工资与福利合计 -${totalPayroll}万`,
+      corruptExtraPayroll > 0
+        ? '发薪日！全员薪酬 + 腐蚀封口津贴'
+        : '发薪日！支付全员薪酬',
+      corruptExtraPayroll > 0
+        ? `本月在职 ${staffList.length} 人，基础薪酬 ${basePayroll}万 +【腐蚀员工】额外 20% 封口费 ${corruptExtraPayroll}万，合计 -${totalPayroll}万`
+        : `本月在职 ${staffList.length} 人，实发工资与福利合计 -${totalPayroll}万`,
     );
   }
 
@@ -2210,6 +2314,7 @@ export function simulateMonth(state: GameState): {
     eventRerolledThisTurn: false,
     firefightUsesThisTurn: 0,
     lotteryUsesThisTurn: 0,
+    vipGiftVoucherBoughtThisTurn: false,
     pendingReport: null,
     hrCandidates: [],
     hrRerolledThisTurn: false,

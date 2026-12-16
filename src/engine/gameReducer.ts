@@ -20,6 +20,7 @@ import {
 import {
   canStartResearch,
   getEffectiveBuffPrice,
+  getEffectiveEventOptionEffects,
   getEffectiveExecHpCost,
   getTechModifiers,
   TECH_NODE_MAP,
@@ -121,6 +122,13 @@ export type GameAction =
       type: 'RUN_EXEC_ACTION';
       actionId: ExecActionId;
       targetProjectId?: string;
+      lotteryStake?: 50 | 100 | 200;
+    }
+  | {
+      type: 'RESOLVE_BLACKJACK_GAME';
+      outcome: 'BLACKJACK_WIN' | 'WIN' | 'PUSH' | 'LOSE';
+      playerScore: number;
+      dealerScore: number;
     }
   | { type: 'END_MONTH' }
   // Debugger
@@ -190,6 +198,7 @@ export function createInitialGameState(
       VENDOR_COUPON: 0,
       TEMP_TEAM_PERMIT: 0,
       PRODUCTIZATION_KIT: 0,
+      VIP_GIFT_VOUCHER: 0,
     },
     auditRisks: [
       createAuditRisk(
@@ -208,6 +217,7 @@ export function createInitialGameState(
     eventRerolledThisTurn: false,
     firefightUsesThisTurn: 0,
     lotteryUsesThisTurn: 0,
+    vipGiftVoucherBoughtThisTurn: false,
     pendingReport: null,
     hrCandidates: [],
     hrRerolledThisTurn: false,
@@ -963,6 +973,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.completedTemplateIds,
         state.turn,
         state.unlockedTechIds,
+        state.gameMode,
       );
       const quota = COMPANY_SCALE_TIERS[state.companyScaleTier].projectFlipQuota;
       return {
@@ -1174,12 +1185,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'BUY_BUFF_TO_INVENTORY': {
       if (state.phase !== 'PROJECTS') return state;
       const cfg = BUFF_ITEMS[action.buffId];
+      const mods = getTechModifiers(state.unlockedTechIds);
+      if (action.buffId === 'VIP_GIFT_VOUCHER') {
+        if (!mods.canBuyVipGiftVoucher || state.vipGiftVoucherBoughtThisTurn) {
+          return state;
+        }
+      }
       const effectivePrice = getEffectiveBuffPrice(
         cfg.price,
         state.unlockedTechIds,
+        action.buffId,
       );
       if (!cfg.purchasable || state.metrics.cash < effectivePrice) return state;
-      if (state.buffInventory[action.buffId] >= MAX_BUFF_STACK) return state;
+      if ((state.buffInventory[action.buffId] ?? 0) >= MAX_BUFF_STACK) return state;
 
       return {
         ...state,
@@ -1189,8 +1207,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         buffInventory: {
           ...state.buffInventory,
-          [action.buffId]: state.buffInventory[action.buffId] + 1,
+          [action.buffId]: (state.buffInventory[action.buffId] ?? 0) + 1,
         },
+        vipGiftVoucherBoughtThisTurn:
+          action.buffId === 'VIP_GIFT_VOUCHER'
+            ? true
+            : state.vipGiftVoucherBoughtThisTurn,
         stats: {
           ...state.stats,
           totalExpense: roundMoney(state.stats.totalExpense + effectivePrice),
@@ -1211,19 +1233,31 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       ) {
         return state;
       }
+      const mods = getTechModifiers(state.unlockedTechIds);
+      if (action.buffId === 'VIP_GIFT_VOUCHER') {
+        if (
+          proj.clientType !== 'ENTERPRISE' ||
+          (proj.earlyPaidAmount && proj.earlyPaidAmount > 0)
+        ) {
+          return state;
+        }
+      }
 
-      const owned = state.buffInventory[action.buffId];
+      const owned = state.buffInventory[action.buffId] ?? 0;
       const cfg = BUFF_ITEMS[action.buffId];
       const effectivePrice = getEffectiveBuffPrice(
         cfg.price,
         state.unlockedTechIds,
+        action.buffId,
       );
 
       let nextCash = state.metrics.cash;
       const nextInventory = { ...state.buffInventory };
       let addedExpense = 0;
+      let addedRevenue = 0;
       let usedPurchaseSlot = proj.purchasedBuffThisTurn;
       let purchasedId = proj.purchasedBuffIdThisTurn ?? null;
+      let nextVipBought = state.vipGiftVoucherBoughtThisTurn;
 
       if (owned > 0) {
         nextInventory[action.buffId] = owned - 1;
@@ -1231,14 +1265,30 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         action.buyIfMissing &&
         cfg.purchasable &&
         !proj.purchasedBuffThisTurn &&
-        state.metrics.cash >= effectivePrice
+        state.metrics.cash >= effectivePrice &&
+        (action.buffId !== 'VIP_GIFT_VOUCHER' ||
+          (mods.canBuyVipGiftVoucher && !state.vipGiftVoucherBoughtThisTurn))
       ) {
         nextCash = roundMoney(nextCash - effectivePrice);
         addedExpense = effectivePrice;
         usedPurchaseSlot = true;
         purchasedId = action.buffId;
+        if (action.buffId === 'VIP_GIFT_VOUCHER') {
+          nextVipBought = true;
+        }
       } else {
         return state;
+      }
+
+      // 运营大师 L5B【大客户的礼品券】：令企业单当月立即提前收款！
+      let earlyPaidAdded = 0;
+      if (action.buffId === 'VIP_GIFT_VOUCHER') {
+        earlyPaidAdded =
+          proj.deliveryMode === 'OUTSOURCED_MGMT'
+            ? Math.max(10, Math.round(proj.totalBudget * proj.profitMarginRate))
+            : proj.totalBudget;
+        nextCash = roundMoney(nextCash + earlyPaidAdded);
+        addedRevenue = earlyPaidAdded;
       }
 
       return {
@@ -1248,6 +1298,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           cash: nextCash,
         },
         buffInventory: nextInventory,
+        vipGiftVoucherBoughtThisTurn: nextVipBought,
         activeProjects: state.activeProjects.map((p) =>
           p.id === proj.id
             ? {
@@ -1255,11 +1306,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 activeBuffs: [...p.activeBuffs, action.buffId],
                 purchasedBuffThisTurn: usedPurchaseSlot,
                 purchasedBuffIdThisTurn: purchasedId,
+                earlyPaidAmount:
+                  earlyPaidAdded > 0 ? earlyPaidAdded : p.earlyPaidAmount,
+                earlyPayClawbackTriggered:
+                  earlyPaidAdded > 0 ? false : p.earlyPayClawbackTriggered,
               }
             : p,
         ),
         stats: {
           ...state.stats,
+          totalRevenue: roundMoney(state.stats.totalRevenue + addedRevenue),
           totalExpense: roundMoney(state.stats.totalExpense + addedExpense),
         },
       };
@@ -1274,20 +1330,31 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const effectivePrice = getEffectiveBuffPrice(
         cfg.price,
         state.unlockedTechIds,
+        action.buffId,
       );
       const wasPurchasedDirect = proj.purchasedBuffIdThisTurn === action.buffId;
       let nextCash = state.metrics.cash;
       let refundedExpense = 0;
+      let reversedRevenue = 0;
       const nextInventory = { ...state.buffInventory };
+      let nextVipBought = state.vipGiftVoucherBoughtThisTurn;
 
       if (wasPurchasedDirect) {
         nextCash = roundMoney(nextCash + effectivePrice);
         refundedExpense = effectivePrice;
+        if (action.buffId === 'VIP_GIFT_VOUCHER') {
+          nextVipBought = false;
+        }
       } else {
         nextInventory[action.buffId] = Math.min(
           MAX_BUFF_STACK,
-          nextInventory[action.buffId] + 1,
+          (nextInventory[action.buffId] ?? 0) + 1,
         );
+      }
+
+      if (action.buffId === 'VIP_GIFT_VOUCHER' && proj.earlyPaidAmount) {
+        nextCash = roundMoney(nextCash - proj.earlyPaidAmount);
+        reversedRevenue = proj.earlyPaidAmount;
       }
 
       return {
@@ -1297,6 +1364,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           cash: nextCash,
         },
         buffInventory: nextInventory,
+        vipGiftVoucherBoughtThisTurn: nextVipBought,
         activeProjects: state.activeProjects.map((p) =>
           p.id === proj.id
             ? {
@@ -1308,11 +1376,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 purchasedBuffIdThisTurn: wasPurchasedDirect
                   ? null
                   : p.purchasedBuffIdThisTurn,
+                earlyPaidAmount:
+                  action.buffId === 'VIP_GIFT_VOUCHER' ? 0 : p.earlyPaidAmount,
+                earlyPayClawbackTriggered:
+                  action.buffId === 'VIP_GIFT_VOUCHER'
+                    ? false
+                    : p.earlyPayClawbackTriggered,
               }
             : p,
         ),
         stats: {
           ...state.stats,
+          totalRevenue: roundMoney(
+            Math.max(0, state.stats.totalRevenue - reversedRevenue),
+          ),
           totalExpense: roundMoney(
             Math.max(0, state.stats.totalExpense - refundedExpense),
           ),
@@ -1387,24 +1464,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!option) return state;
 
       const mods = getTechModifiers(state.unlockedTechIds);
-      const scaleEffectVal = (val?: number): number | undefined => {
-        if (val === undefined || val === 0) return val;
-        if (val > 0 && mods.eventPositiveMultiplier !== 1) {
-          return Math.max(1, Math.round(val * mods.eventPositiveMultiplier));
-        }
-        if (val < 0 && mods.eventNegativeMultiplier !== 1) {
-          return Math.min(-1, Math.round(val * mods.eventNegativeMultiplier));
-        }
-        return val;
-      };
-      const effectiveEffects: MetricDelta = {
-        cash: scaleEffectVal(option.effects.cash),
-        kpi: scaleEffectVal(option.effects.kpi),
-        compliance: scaleEffectVal(option.effects.compliance),
-        morale: scaleEffectVal(option.effects.morale),
-        reputation: scaleEffectVal(option.effects.reputation),
-        bossHp: scaleEffectVal(option.effects.bossHp),
-      };
+      const effectiveEffects: MetricDelta = getEffectiveEventOptionEffects(
+        option.effects,
+        state.gameMode,
+        state.unlockedTechIds,
+      );
 
       const nextMetrics = applyMetricDelta(state.metrics, effectiveEffects);
       const summaryLines: string[] = [];
@@ -1564,7 +1628,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         action.actionId === 'EMBEZZLE_LOTTERY' && mods.unlimitedLotteryMode;
 
       if (isUnlimitedLottery) {
-        // 暗黑商人 L6【空手套白狼】：无视体力与行动次数限制连续重复博彩，上限 10 次或账面变为负资产为止
+        // 暗黑商人 L6【黑暗之路 · 公海赌王】：无视体力与行动次数限制连续重复博彩，上限 10 次或账面变为负资产为止
         if (state.lotteryUsesThisTurn >= 10 || state.metrics.cash < 0) {
           return state;
         }
@@ -1870,7 +1934,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'EMBEZZLE_LOTTERY': {
-          if (!isUnlimitedLottery && state.metrics.cash <= 50) return state;
+          const stake: 50 | 100 | 200 =
+            mods.lotteryMultiStakeMode &&
+            (action.lotteryStake === 100 || action.lotteryStake === 200)
+              ? action.lotteryStake
+              : 50;
+          if (!isUnlimitedLottery && state.metrics.cash <= stake) return state;
           const cost = isUnlimitedLottery ? 0 : hpCost(10);
           rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
@@ -1881,43 +1950,44 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           nextMetrics.compliance = clampMetric(nextMetrics.compliance - 5);
           nextLotteryUses += 1;
           const hpCostTag = isUnlimitedLottery
-            ? `空手套白狼第 ${nextLotteryUses}/10 抽 · 免体力免行动点`
+            ? `公海赌王第 ${nextLotteryUses}/10 抽 · 押注 ${stake}万 · 免体力免行动点`
             : `-${cost} HP`;
           const roll = Math.random();
-          const p100 = mods.lotteryLuckyMode ? 0.05 : 0.01;
-          const p2 = mods.lotteryLuckyMode ? 0.45 : 0.2;
-          const pEven = mods.lotteryLuckyMode ? 0.8 : 0.5;
+          const p100 = 0.01;
+          const p2 = 0.2;
+          const pEven = 0.5;
           if (roll < p100) {
-            nextMetrics.cash = roundMoney(nextMetrics.cash + 5000);
-            nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 5000);
-            logTitle = '挪用公款买六合彩 · 世纪头奖！';
-            logSummary = `逆天改命！50 万本金狂中 100 倍超级头奖 +5000万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
+            const jackpot = stake * 100;
+            nextMetrics.cash = roundMoney(nextMetrics.cash + jackpot);
+            nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + jackpot);
+            logTitle = `挪用公款买六合彩（${stake}万注）· 世纪头奖！`;
+            logSummary = `逆天改命！${stake} 万本金狂中 100 倍超级头奖 +${jackpot}万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
             stampText = '百倍神话';
             stampTone = 'green';
             specialModal = {
               title: '🎰 世纪神迹！六合彩 100 倍超级头奖！',
-              description:
-                '六个正码加特别号全中！你颤抖着把 5,000 万奖金悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！',
+              description: `六个正码加特别号全中！你颤抖着把 ${jackpot.toLocaleString()} 万奖金悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
               image: '/images/actions/lottery_win.jpg',
-              effectsLine: `账面现金 +5000万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
+              effectsLine: `账面现金 +${jackpot}万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
             };
           } else if (roll < p2) {
-            nextMetrics.cash = roundMoney(nextMetrics.cash + 50);
-            nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 50);
-            logTitle = '挪用公款买六合彩 · 翻倍回本！';
-            logSummary = `手气爆棚中了二等奖！收回 100 万（净赚 +50万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
+            const profit = stake;
+            nextMetrics.cash = roundMoney(nextMetrics.cash + profit);
+            nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + profit);
+            logTitle = `挪用公款买六合彩（${stake}万注）· 翻倍回本！`;
+            logSummary = `手气爆棚中了二等奖！收回 ${stake * 2} 万（净赚 +${profit}万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
             stampText = '翻倍落袋';
             stampTone = 'green';
           } else if (roll < pEven) {
-            logTitle = '挪用公款买六合彩 · 虚惊一场';
-            logSummary = `小奖连连刚好保本退回 50 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
+            logTitle = `挪用公款买六合彩（${stake}万注）· 虚惊一场`;
+            logSummary = `小奖连连刚好保本退回 ${stake} 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
             stampText = '保本退场';
             stampTone = 'amber';
           } else {
-            nextMetrics.cash = roundMoney(nextMetrics.cash - 50);
-            nextStats.totalExpense = roundMoney(nextStats.totalExpense + 50);
-            logTitle = '挪用公款买六合彩 · 血本无归！';
-            logSummary = `开奖号码一个没中！50 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-50万，${hpCostTag}，合规 -5）！`;
+            nextMetrics.cash = roundMoney(nextMetrics.cash - stake);
+            nextStats.totalExpense = roundMoney(nextStats.totalExpense + stake);
+            logTitle = `挪用公款买六合彩（${stake}万注）· 血本无归！`;
+            logSummary = `开奖号码一个没中！${stake} 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-${stake}万，${hpCostTag}，合规 -5）！`;
             stampText = '血本无归';
             stampTone = 'red';
           }
@@ -1996,6 +2066,90 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       });
     }
 
+    case 'RESOLVE_BLACKJACK_GAME': {
+      if (state.phase !== 'EXEC_ACTION') return state;
+      if (state.bossHospitalizedThisTurn) return state;
+      const mods = getTechModifiers(state.unlockedTechIds);
+      if (!mods.blackjackCasinoMode) return state;
+      if (state.execActionsUsed.length >= state.execActionsLimitThisTurn) {
+        return state;
+      }
+      if (state.execActionsUsed.includes('EMBEZZLE_LOTTERY')) return state;
+      if (state.metrics.cash <= 50) return state;
+
+      const cost = getEffectiveExecHpCost(10, state.unlockedTechIds);
+      const nextMetrics = { ...state.metrics };
+      const rawHpAfterAction = nextMetrics.bossHp - cost;
+      nextMetrics.bossHp = clampMetric(
+        rawHpAfterAction,
+        0,
+        nextMetrics.maxBossHp,
+      );
+      nextMetrics.compliance = clampMetric(nextMetrics.compliance - 5);
+
+      const nextStats = { ...state.stats };
+      let logTitle = '';
+      let logSummary = '';
+      let stampText = '';
+      let stampTone: 'green' | 'red' | 'amber' = 'amber';
+
+      if (action.outcome === 'BLACKJACK_WIN') {
+        nextMetrics.cash = roundMoney(nextMetrics.cash + 500);
+        nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 500);
+        logTitle = '维港赌神 21 点对决 · 天选 21 点暴赢！';
+        logSummary = `你以精准 21 点完胜庄家（${action.playerScore} vs ${action.dealerScore}）！豪取 +500万 奖金入账（-${cost} HP，合规 -5）！`;
+        stampText = '21点赢500万';
+        stampTone = 'green';
+      } else if (action.outcome === 'WIN') {
+        nextMetrics.cash = roundMoney(nextMetrics.cash + 100);
+        nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 100);
+        logTitle = '维港赌神 21 点对决 · 稳赢庄家！';
+        logSummary = `牌技在线击败庄家（你 ${action.playerScore} 点 vs 庄家 ${action.dealerScore > 21 ? `${action.dealerScore}爆牌` : `${action.dealerScore}点`}）！净赚 +100万（-${cost} HP，合规 -5）！`;
+        stampText = '赢取100万';
+        stampTone = 'green';
+      } else if (action.outcome === 'PUSH') {
+        logTitle = '维港赌神 21 点对决 · 平局走水';
+        logSummary = `与庄家同为 ${action.playerScore} 点打平，筹码原样退回无事发生（-${cost} HP，合规 -5）。`;
+        stampText = '平局走水';
+        stampTone = 'amber';
+      } else {
+        nextMetrics.cash = roundMoney(nextMetrics.cash - 50);
+        nextStats.totalExpense = roundMoney(nextStats.totalExpense + 50);
+        logTitle = '维港赌神 21 点对决 · 惜败赔付';
+        logSummary = `本局落败（你 ${action.playerScore > 21 ? `${action.playerScore}爆牌` : `${action.playerScore}点`} vs 庄家 ${action.dealerScore}点），赔付 -50万（-${cost} HP，合规 -5）。`;
+        stampText = '惜败-50万';
+        stampTone = 'red';
+      }
+
+      const newLog: ExecActionLog = {
+        actionId: 'EMBEZZLE_LOTTERY',
+        title: logTitle,
+        summary: logSummary,
+        stampText,
+        stampTone,
+      };
+
+      const triggeredHospitalize =
+        rawHpAfterAction < 0 && !mods.immuneBossHospitalize;
+      if (triggeredHospitalize) {
+        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
+      }
+
+      return {
+        ...state,
+        metrics: nextMetrics,
+        stats: nextStats,
+        execActionsUsed: [...state.execActionsUsed, 'EMBEZZLE_LOTTERY'],
+        execActionLogs: [...state.execActionLogs, newLog],
+        bossHospitalizedThisTurn: triggeredHospitalize
+          ? true
+          : state.bossHospitalizedThisTurn,
+        bossHospitalizedNextTurn: triggeredHospitalize
+          ? true
+          : state.bossHospitalizedNextTurn,
+      };
+    }
+
     case 'END_MONTH': {
       if (state.phase !== 'EXEC_ACTION') return state;
       const { nextState } = simulateMonth(state);
@@ -2042,6 +2196,16 @@ export function loadGameState(): GameState | null {
       eventRerolledThisTurn: parsed.eventRerolledThisTurn ?? false,
       firefightUsesThisTurn: parsed.firefightUsesThisTurn ?? 0,
       lotteryUsesThisTurn: parsed.lotteryUsesThisTurn ?? 0,
+      vipGiftVoucherBoughtThisTurn: parsed.vipGiftVoucherBoughtThisTurn ?? false,
+      buffInventory: {
+        AI_BOOST: parsed.buffInventory?.AI_BOOST ?? 0,
+        OVERTIME_ORDER: parsed.buffInventory?.OVERTIME_ORDER ?? 0,
+        SECRETARY_ADVICE: parsed.buffInventory?.SECRETARY_ADVICE ?? 0,
+        VENDOR_COUPON: parsed.buffInventory?.VENDOR_COUPON ?? 0,
+        TEMP_TEAM_PERMIT: parsed.buffInventory?.TEMP_TEAM_PERMIT ?? 0,
+        PRODUCTIZATION_KIT: parsed.buffInventory?.PRODUCTIZATION_KIT ?? 0,
+        VIP_GIFT_VOUCHER: parsed.buffInventory?.VIP_GIFT_VOUCHER ?? 0,
+      },
       pendingReceivables: parsed.pendingReceivables ?? [],
       activeProjects: (parsed.activeProjects ?? []).map((p) => ({
         ...p,

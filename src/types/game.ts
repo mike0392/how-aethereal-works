@@ -166,7 +166,8 @@ export type BuffItemId =
   | 'SECRETARY_ADVICE'
   | 'VENDOR_COUPON'
   | 'TEMP_TEAM_PERMIT'
-  | 'PRODUCTIZATION_KIT';
+  | 'PRODUCTIZATION_KIT'
+  | 'VIP_GIFT_VOUCHER';
 
 export interface BuffItemConfig {
   id: BuffItemId;
@@ -242,6 +243,12 @@ export interface Project {
   secretaryShieldActive: boolean;
   bossRescuedThisTurn: boolean;
   acceptedTurn: number;
+  /** 暗黑商人 L4A【腐蚀员工】：员工反馈的黑灰产项目（恶魔卡片） */
+  isGrayMarket?: boolean;
+  /** 运营大师 L5B【资本运作大师】：通过大客户的礼品券提前入账的金额 */
+  earlyPaidAmount?: number;
+  /** 提前付款后若原工期到期仍未完工，是否已触发全额扣款 */
+  earlyPayClawbackTriggered?: boolean;
 }
 
 export interface ProjectOpportunity extends Project {
@@ -656,7 +663,8 @@ export interface GameState {
   activeTechResearch: ActiveTechResearch | null;
   eventRerolledThisTurn: boolean;
   firefightUsesThisTurn: number;
-  lotteryUsesThisTurn: number; // 暗黑商人 L6 空手套白狼：本回合已连续博彩次数（上限 10 次或负资产为止）
+  lotteryUsesThisTurn: number; // 暗黑商人 L6 黑暗之路 · 公海赌王：本回合已连续博彩次数（上限 10 次或负资产为止）
+  vipGiftVoucherBoughtThisTurn: boolean; // 运营大师 L5B 资本运作大师：本月是否已购大客户的礼品券（限购 1 张/月）
 
   // Phase 1 月结数据
   pendingReport: MonthlyReport | null;

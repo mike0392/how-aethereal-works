@@ -357,6 +357,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <p className="mt-1">
                   • <strong>精确 24 月成长节奏</strong>：L1 启蒙（1月）→ 左右双轨 L2–L5（各 4 项、每项 2 月）。单轨冲到终极前一层约 <strong>9 个月</strong>，双轨点满约 <strong>18 个月</strong>；<strong>L6 终极奥义</strong>需左右双轨同时点满方可修炼，约在 <strong>第 20–21 个月</strong> 大成！
                 </p>
+                <p className="mt-1 text-[#8B2635]">
+                  • <strong>天赋模式专属环境修正</strong>：突发事件的维度负向扣减力度加重（+35%），外包类项目利润 <strong>+10%</strong>，自研类项目合同金额 <strong>-20%</strong>，更考验流派构筑与运营取舍！
+                </p>
               </section>
 
               {TECH_BRANCH_ORDER.map((bId) => {

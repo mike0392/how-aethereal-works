@@ -1,4 +1,10 @@
-import type { TechBranchId, TechId } from '../types/game';
+import type {
+  BuffItemId,
+  GameMode,
+  MetricDelta,
+  TechBranchId,
+  TechId,
+} from '../types/game';
 
 export interface TechNodeConfig {
   id: TechId;
@@ -158,13 +164,13 @@ export const TECH_NODES: TechNodeConfig[] = [
     branch: 'DARK',
     tier: 4,
     lane: 'LEFT',
-    name: '廉价劳力流水线',
-    shortTag: '零赔裁员 · 管培潮',
+    name: '腐蚀员工',
+    shortTag: '薪资+20% · 恶魔灰产卡',
     durationMonths: 2,
     cost: 42,
     prerequisites: ['DARK_L3A'],
-    effectSummary: '管培生招聘出现率翻倍且转正不再加薪；辞退任何员工免付补偿金、士气惩罚减半。',
-    flavorText: '“只要工位足够挤，永远有刚毕业的年轻人愿意用爱发电。”',
+    effectSummary: '每月额外支付员工薪水 +20% 作为封口与线人费；每月 20% 概率刷出员工密报的黑灰产项目（恶魔卡片：无视一切维度门槛、完工不加任何维度，但利润较同级 +20%）！',
+    flavorText: '“高薪封口之后，底下的兄弟自然会把见不得光但油水极厚的私活悄悄递到你桌上。”',
   },
   {
     id: 'DARK_L4B',
@@ -210,13 +216,13 @@ export const TECH_NODES: TechNodeConfig[] = [
     branch: 'DARK',
     tier: 6,
     lane: 'CENTER',
-    name: '资本财技 · 空手套白狼',
-    shortTag: '终极奥义 · +12%溢价 · 无限博彩',
+    name: '黑暗之路 · 公海赌王',
+    shortTag: '终极奥义 · +12%溢价 · 200万连抽',
     durationMonths: 2,
     cost: 70,
     prerequisites: ['DARK_L5A', 'DARK_L5B'],
-    effectSummary: '每验收 1 个项目额外套利合同额 +12% 的资本溢价收益；领导行动【挪用公款买六合彩】可无视体力与行动次数限制连续重复行动，单回合上限 10 次或直至账面变为负资产为止！',
-    flavorText: '“营收包装、财技腾挪、梭哈连抽——你已成为资本市场最令人胆寒的暗黑巨鳄！”',
+    effectSummary: '每验收 1 个项目额外套利合同额 +12% 资本溢价；【挪用公款买六合彩】可选单次押注 50 / 100 / 200 万，且无视体力与行动次数连续重复行动（上限 10 次或变为负资产为止）！',
+    flavorText: '“营收包装、财技腾挪、两百万一注连抽梭哈——你已成为资本市场最令人胆寒的暗黑巨鳄！”',
   },
 
   // ==================== ⚙️ 王道精工路线（10 节点） ====================
@@ -329,13 +335,13 @@ export const TECH_NODES: TechNodeConfig[] = [
     branch: 'ROYAL',
     tier: 5,
     lane: 'RIGHT',
-    name: '大客户战略信赖',
-    shortTag: '口碑+2 · 零延期回款',
+    name: '资本运作大师',
+    shortTag: '月购礼品券 · 企单提前收款',
     durationMonths: 2,
     cost: 55,
     prerequisites: ['ROYAL_L4B'],
-    effectSummary: '项目验收口碑额外 +2，单项目考核上限由 15 提至 20；企业单 35% 延期付款彻底归零！',
-    flavorText: '“口碑好到甲方 CFO 主动排第一顺位打款，绝不拖账。”',
+    effectSummary: '解锁专属道具【大客户的礼品券】（30 万/张，每月限购 1 张）：贴于企业单可令其当月立即提前付款；但若原本交付周期过后仍未完工，甲方将全额扣款！',
+    flavorText: '“用精准的履约对赌撬动现金流周转——前提是你的交付节奏绝不能掉链子。”',
   },
   {
     id: 'ROYAL_L6',
@@ -462,12 +468,12 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 5,
     lane: 'RIGHT',
     name: '维港赌神 · 玄学博弈',
-    shortTag: '六合彩大翻身 · 接待无损',
+    shortTag: '21点对决 · 接待无损',
     durationMonths: 2,
     cost: 50,
     prerequisites: ['HERO_L4B'],
-    effectSummary: '【买六合彩】亏光率降至 20%（翻倍 40% / 百倍 5%！）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
-    flavorText: '“跑马地夜风一吹，连彩票机和供应商都忍不住偏心你。”',
+    effectSummary: '【买六合彩】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
+    flavorText: '“牌桌之上见真章——一张黑桃 A 配一张人头牌，就是维港最响亮的钞票声。”',
   },
   {
     id: 'HERO_L6',
@@ -549,15 +555,18 @@ export interface TechModifiers {
   signingFeeMultiplier: number; // default 1.0 -> DARK_L3A 0.6
   auditExplodeCashMultiplier: number; // default 1.0 -> DARK_L3B 0.5
   auditExplodeNoKpiPenalty: boolean; // DARK_L3B
-  traineeRateBoost: boolean; // DARK_L4A
-  traineeNoRaiseOnPromote: boolean; // DARK_L4A
-  freeSeveranceAndHalfMorale: boolean; // DARK_L4A
+  traineeRateBoost: boolean; // 已废弃，固定 false
+  traineeNoRaiseOnPromote: boolean; // 已废弃，固定 false
+  freeSeveranceAndHalfMorale: boolean; // 已废弃，固定 false
+  corruptStaffPayrollSurcharge: number; // default 0 -> DARK_L4A 0.20（每月多付 20% 薪水）
+  grayMarketProjectChance: number; // default 0 -> DARK_L4A 0.20（每月 20% 概率刷出黑灰产恶魔卡）
   shadowPoolInterestRate: number; // default 0 -> DARK_L4B 0.03
   bypassGovComplianceGate: boolean; // DARK_L5A
   extraBidWinRate: number; // default 0 -> DARK_L5A 18
   projectComplianceNoKpiPenalty: boolean; // DARK_L5B
   completionArbitrageRate: number; // default 0 -> DARK_L6 0.12
   unlimitedLotteryMode: boolean; // DARK_L6：无视体力与行动点限制连抽六合彩（上限 10 次或变为负资产为止）
+  lotteryMultiStakeMode: boolean; // DARK_L6：挪用公款支持 50 / 100 / 200 万三档
   bankruptStreakLimit: number; // 固定 3 回合
 
   // 王道精工线
@@ -579,9 +588,10 @@ export interface TechModifiers {
   fdeTrainingCost: number; // default 30 -> ROYAL_L5A 20
   fdeEffCap: number; // default 150 -> ROYAL_L5A 168
   nonFdeEffCap: number; // default 130 -> ROYAL_L5A 142
-  completionExtraReputation: number; // default 0 -> ROYAL_L5B 2
-  projectKpiCap: number; // default 15 -> ROYAL_L5B 20
-  enterpriseDelayMultiplier: number; // default 1.0 -> ROYAL_L5B 0
+  completionExtraReputation: number; // default 0
+  projectKpiCap: number; // default 15
+  enterpriseDelayMultiplier: number; // default 1.0
+  canBuyVipGiftVoucher: boolean; // ROYAL_L5B：资本运作大师，每月限购 1 张大客户的礼品券（30 万）
   systemAutoProgressBonus: number; // default 0 -> ROYAL_L6 8
   overdueExtraGraceMonths: number; // default 0 -> ROYAL_L6 1
 
@@ -604,7 +614,8 @@ export interface TechModifiers {
   workoutMaxHpBonus: number; // default 5 -> HERO_L5A 10
   workoutMoraleBonus: number; // default 0 -> HERO_L5A 5
   moraleQuitShieldThreshold: number; // default 90 -> HERO_L5A 75
-  lotteryLuckyMode: boolean; // HERO_L5B（互换后）
+  lotteryLuckyMode: boolean; // 已由 21 点小游戏替代
+  blackjackCasinoMode: boolean; // HERO_L5B：维港赌神 21 点小游戏对决
   vendorUpgradeNoPenalty: boolean; // HERO_L5B
   vendorUpgradeOutsourceDiscount: number; // default 0.05 -> HERO_L5B 0.1
   extraExecActionsPerTurn: number; // default 0 -> HERO_L6 1
@@ -627,15 +638,18 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     signingFeeMultiplier: has('DARK_L3A') ? 0.6 : 1.0,
     auditExplodeCashMultiplier: has('DARK_L3B') ? 0.5 : 1.0,
     auditExplodeNoKpiPenalty: has('DARK_L3B'),
-    traineeRateBoost: has('DARK_L4A'),
-    traineeNoRaiseOnPromote: has('DARK_L4A'),
-    freeSeveranceAndHalfMorale: has('DARK_L4A'),
+    traineeRateBoost: false,
+    traineeNoRaiseOnPromote: false,
+    freeSeveranceAndHalfMorale: false,
+    corruptStaffPayrollSurcharge: has('DARK_L4A') ? 0.2 : 0,
+    grayMarketProjectChance: has('DARK_L4A') ? 0.2 : 0,
     shadowPoolInterestRate: has('DARK_L4B') ? 0.03 : 0,
     bypassGovComplianceGate: has('DARK_L5A'),
     extraBidWinRate: has('DARK_L5A') ? 18 : 0,
     projectComplianceNoKpiPenalty: has('DARK_L5B'),
     completionArbitrageRate: has('DARK_L6') ? 0.12 : 0,
     unlimitedLotteryMode: has('DARK_L6'),
+    lotteryMultiStakeMode: has('DARK_L6'),
     bankruptStreakLimit: 3,
 
     // ROYAL
@@ -662,9 +676,10 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     fdeTrainingCost: has('ROYAL_L5A') ? 20 : 30,
     fdeEffCap: has('ROYAL_L5A') ? 168 : 150,
     nonFdeEffCap: has('ROYAL_L5A') ? 142 : 130,
-    completionExtraReputation: has('ROYAL_L5B') ? 2 : 0,
-    projectKpiCap: has('ROYAL_L5B') ? 20 : 15,
-    enterpriseDelayMultiplier: has('ROYAL_L5B') ? 0 : 1.0,
+    completionExtraReputation: 0,
+    projectKpiCap: 15,
+    enterpriseDelayMultiplier: 1.0,
+    canBuyVipGiftVoucher: has('ROYAL_L5B'),
     systemAutoProgressBonus: has('ROYAL_L6') ? 8 : 0,
     overdueExtraGraceMonths: has('ROYAL_L6') ? 1 : 0,
 
@@ -687,7 +702,8 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     workoutMaxHpBonus: has('HERO_L5A') ? 10 : 5,
     workoutMoraleBonus: has('HERO_L5A') ? 5 : 0,
     moraleQuitShieldThreshold: has('HERO_L5A') ? 75 : 90,
-    lotteryLuckyMode: has('HERO_L5B'),
+    lotteryLuckyMode: false,
+    blackjackCasinoMode: has('HERO_L5B'),
     vendorUpgradeNoPenalty: has('HERO_L5B'),
     vendorUpgradeOutsourceDiscount: has('HERO_L5B') ? 0.1 : 0.05,
     extraExecActionsPerTurn: has('HERO_L6') ? 1 : 0,
@@ -699,8 +715,11 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
 export function getEffectiveBuffPrice(
   basePrice: number,
   unlockedTechIds?: TechId[],
+  buffId?: BuffItemId,
 ): number {
   if (basePrice <= 0) return 0;
+  // 运营大师 L5B 专属【大客户的礼品券】固定 30 万，不受常规道具折扣变动
+  if (buffId === 'VIP_GIFT_VOUCHER') return basePrice;
   const mods = getTechModifiers(unlockedTechIds);
   return Math.max(1, Math.round(basePrice * mods.buffPriceMultiplier));
 }
@@ -712,4 +731,50 @@ export function getEffectiveExecHpCost(
   if (baseCost <= 0) return 0;
   const mods = getTechModifiers(unlockedTechIds);
   return Math.max(5, baseCost - mods.execHpCostReduction);
+}
+
+/**
+ * 统一计算突发事件选项的实际生效数值（供 EventPhase 预览与 gameReducer 结算共用）：
+ * - 天赋模式（TALENT）：所有负向维度数值（kpi / compliance / morale / reputation）扣减力度加重 +35%（至少多扣 1 点）
+ * - 超人领袖 L4B：正向收益 +30%
+ * - 超人领袖 L6：负向扣减减半（×0.5）
+ */
+export function getEffectiveEventOptionEffects(
+  effects: MetricDelta,
+  gameMode: GameMode,
+  unlockedTechIds?: TechId[],
+): MetricDelta {
+  const mods = getTechModifiers(unlockedTechIds);
+  const talentDimensionPenaltyScale = gameMode === 'TALENT' ? 1.35 : 1.0;
+
+  const scaleVal = (
+    val: number | undefined,
+    isDimensionMetric: boolean,
+  ): number | undefined => {
+    if (val === undefined || val === 0) return val;
+    if (val > 0) {
+      if (mods.eventPositiveMultiplier !== 1) {
+        return Math.max(1, Math.round(val * mods.eventPositiveMultiplier));
+      }
+      return val;
+    }
+    // 负向扣减
+    let scaled = val;
+    if (isDimensionMetric && talentDimensionPenaltyScale !== 1) {
+      scaled = Math.min(val - 1, Math.round(val * talentDimensionPenaltyScale));
+    }
+    if (mods.eventNegativeMultiplier !== 1) {
+      scaled = Math.min(-1, Math.round(scaled * mods.eventNegativeMultiplier));
+    }
+    return scaled;
+  };
+
+  return {
+    cash: scaleVal(effects.cash, false),
+    kpi: scaleVal(effects.kpi, true),
+    compliance: scaleVal(effects.compliance, true),
+    morale: scaleVal(effects.morale, true),
+    reputation: scaleVal(effects.reputation, true),
+    bossHp: scaleVal(effects.bossHp, false),
+  };
 }

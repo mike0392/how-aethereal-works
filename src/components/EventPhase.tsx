@@ -6,7 +6,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getCompanyScaleConfig } from '../data/buffItems';
-import { getTechModifiers } from '../data/techTree';
+import {
+  getEffectiveEventOptionEffects,
+  getTechModifiers,
+} from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import type { EventCategory, EventOption, GameState } from '../types/game';
@@ -31,9 +34,16 @@ const CATEGORY_STAMP: Record<
   POSITIVE_OPPORTUNITY: { text: '正向红利', tone: 'green' },
 };
 
-function formatOptionBadges(opt: EventOption): { text: string; positive: boolean }[] {
+function formatOptionBadges(
+  opt: EventOption,
+  state: GameState,
+): { text: string; positive: boolean }[] {
   const badges: { text: string; positive: boolean }[] = [];
-  const e = opt.effects;
+  const e = getEffectiveEventOptionEffects(
+    opt.effects,
+    state.gameMode,
+    state.unlockedTechIds,
+  );
   if (e.cash) {
     badges.push({
       text: `现金 ${e.cash > 0 ? '+' : ''}${e.cash}万`,
@@ -116,6 +126,11 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
             </h1>
           </div>
           <div className="flex items-center gap-2">
+            {state.gameMode === 'TALENT' && (
+              <span className="rounded-full border border-[#EF4444]/70 bg-[#5C1A1A] px-2.5 py-0.5 text-[10px] font-bold text-[#FECACA]">
+                天赋模式 · 维度扣减加重
+              </span>
+            )}
             {scaleMult > 1 && (
               <span className="rounded-full border border-[#C59449] bg-[#4A3320] px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
                 {companyScaleTier}档规模金额 ×{scaleMult}
@@ -181,7 +196,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
 
           <div className="grid gap-3">
             {currentEvent.options.map((opt, idx) => {
-              const badges = formatOptionBadges(opt);
+              const badges = formatOptionBadges(opt, state);
               const isDrafted = !isConfirmed && draftEventOptionId === opt.id;
               const isFinalChosen = selectedEventOptionId === opt.id;
               const letter = ['A', 'B', 'C'][idx];
