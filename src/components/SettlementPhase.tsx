@@ -527,6 +527,23 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   ))
                 )}
 
+                {report.completedTech && (
+                  <div className="rounded-xl border-2 border-[#2E6B5E] bg-[#EDF7F2] p-3 text-xs text-[#1F5447] shadow-[2px_2px_0px_#1F5447]">
+                    <div className="font-storybook font-black">
+                      ✨ 运营天赋领悟完成：【{report.completedTech.name}】正式生效！
+                    </div>
+                    <p className="mt-1 text-[11px] font-bold">
+                      {report.completedTech.effectSummary}
+                    </p>
+                  </div>
+                )}
+
+                {!report.completedTech && report.techProgressNote && (
+                  <div className="rounded-xl border border-[#8A5410]/50 bg-[#FFF8E6] px-3 py-2 text-[11px] font-bold text-[#7A4B16]">
+                    ⚙️ {report.techProgressNote}
+                  </div>
+                )}
+
                 {report.fdePassiveTriggers && report.fdePassiveTriggers.length > 0 && (
                   <div className="fde-gold-card rounded-xl border-2 border-[#322318] p-3 text-xs font-black text-[#322318]">
                     <div>✦ FDE 专属被动触发：</div>

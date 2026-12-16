@@ -19,6 +19,12 @@ import {
 } from '../data/buffItems';
 import { EVENT_CARDS, MID_MONTH_TEMPLATES } from '../data/events';
 import { PROJECT_TEMPLATES } from '../data/projects';
+import {
+  getBranchNodes,
+  TECH_BRANCH_META,
+  TECH_BRANCH_ORDER,
+  TECH_NODES,
+} from '../data/techTree';
 import { FDE_TRAINING_COST, HR_REROLL_COST } from '../engine/gameReducer';
 import { BGM_MOOD_META } from '../engine/audioEngine';
 import { VICTORY_ENDINGS } from '../data/endings';
@@ -59,7 +65,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 《何以美好》经营手账 · 游戏说明
               </h2>
               <p className="text-[11px] text-[#E6CFA3]">
-                实时同步当前版本规则 · {PROJECT_TEMPLATES.length} 个项目模板 · {EVENT_CARDS.length} 个突发事件 · {MID_MONTH_TEMPLATES.length} 个月中插曲 · {regularEndings.length} 种常规结局 + {hiddenEndingCount} 种隐藏结局
+                实时同步当前版本规则 · {PROJECT_TEMPLATES.length} 个项目 · {EVENT_CARDS.length} 个突发事件 · {MID_MONTH_TEMPLATES.length} 个月中插曲 · {TECH_NODES.length} 项科技 · {regularEndings.length}+{hiddenEndingCount} 种结局
               </p>
             </div>
           </div>
@@ -82,7 +88,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
               { id: 'STAFF', label: '员工·管培生·FDE', icon: Users },
               { id: 'ACTIONS', label: '道具与领导行动', icon: Sparkles },
               { id: 'ENDINGS', label: '评级·结局·BGM', icon: Crown },
-              { id: 'TECH_TREE', label: '科技树', icon: Cpu },
+              { id: 'TECH_TREE', label: '运营天赋', icon: Cpu },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -197,10 +203,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超级大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
                 </p>
                 <p>
-                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分（<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50 且次月锁死人手；<strong>企业单</strong>限制宽松但有 <strong>20% 概率延期 1–3 月回款</strong>。
+                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分（<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50、次月锁死人手，且<strong>完工先回款九成（余下一成 3 个月后支付）</strong>；<strong>企业单</strong>限制宽松但有 <strong>35% 概率延期 1–3 月回款</strong>。
                 </p>
                 <p>
-                  • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽）；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 5%（进度 -20%，30% 隐患）。<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
+                  • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽），利润率亦回归精打细算；项目配人时所属职业为所需职业的人员旁会标注 <strong>*</strong> 星号；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 5%（进度 -20%，30% 隐患）。<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
                 </p>
               </section>
             </>
@@ -296,7 +302,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🏆 24 个月双维度评级与 9 种手绘结局
                 </h3>
                 <p className="mb-2.5 text-xs text-[#4B3626]">
-                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图，并按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90；档位：S/A 高、B 中、C/D 低）</strong> 与 <strong>盈利财务评价（S&gt;2000万 / A&gt;1500万 / B&gt;1000万 / C&gt;500万 / D≤500万；档位：S 高、A/B 中、C/D 低）</strong> 及专属幽默评语，两者组合解锁 9 种常规手绘结局（另有特殊条件触发的神秘隐藏结局等你探索）：
+                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图并呈上整体财务报表与人事报表，按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90；档位：S/A 高、B 中、C/D 低）</strong> 与 <strong>盈利财务评价（考核期末现金：S&gt;3000万 / A&gt;2500万 / B&gt;1500万 / C&gt;1000万 / D≤1000万；档位：S 高、A/B 中、C/D 低）</strong> 及专属幽默评语，两者组合解锁 9 种常规手绘结局（另有特殊条件触发的神秘隐藏结局等你探索）：
                 </p>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {regularEndings.map((end) => (
@@ -340,20 +346,80 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
           )}
 
           {tab === 'TECH_TREE' && (
-            <section className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#8A5410] bg-[#F5EAD2] px-6 py-14 text-center">
-              <div className="brass-icon-btn mb-4 flex h-16 w-16 items-center justify-center text-[#322318]">
-                <Cpu className="h-8 w-8 text-[#8A5410]" />
-              </div>
-              <span className="rounded-full border-2 border-[#322318] bg-[#F2C96B] px-3.5 py-1 text-xs font-black tracking-widest text-[#322318] uppercase">
-                UNDER DEVELOPMENT
-              </span>
-              <h3 className="font-storybook mt-3 text-2xl font-black text-[#322318]">
-                科技树 · 开发中
-              </h3>
-              <p className="mt-2 max-w-md text-xs font-bold leading-relaxed text-[#5C4532]">
-                企业核心技术研发、AI 工程中台、合规自动化与组织进化科技树正在紧锣密鼓研发中，敬请期待后续版本更新！
-              </p>
-            </section>
+            <div className="space-y-4">
+              <section className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-4 text-xs leading-relaxed text-[#4B3626]">
+                <h3 className="font-storybook mb-1.5 text-base font-black text-[#322318]">
+                  ✨ 企业运营天赋（正常模式无此系统 · 天赋模式 3 大路线 × 10 节点 = {TECH_NODES.length} 项）
+                </h3>
+                <p>
+                  • <strong>双模式自由选择</strong>：开局可选择<strong>正常模式</strong>（纯经典经营，无运营天赋）或<strong>天赋模式</strong>（从「暗黑商人 / 运营大师 / 超人领袖」三条专精天赋路线中三选一锁定，每次限修炼 <strong>1 项</strong>，月结自动推进 1 个月）。
+                </p>
+                <p className="mt-1">
+                  • <strong>精确 24 月成长节奏</strong>：L1 启蒙（1月）→ 左右双轨 L2–L5（各 4 项、每项 2 月）。单轨冲到终极前一层约 <strong>9 个月</strong>，双轨点满约 <strong>18 个月</strong>；<strong>L6 终极奥义</strong>需左右双轨同时点满方可修炼，约在 <strong>第 20–21 个月</strong> 大成！
+                </p>
+              </section>
+
+              {TECH_BRANCH_ORDER.map((bId) => {
+                const meta = TECH_BRANCH_META[bId];
+                const bNodes = getBranchNodes(bId);
+                return (
+                  <section
+                    key={bId}
+                    className="rounded-xl border-2 border-[#322318] bg-white/95 p-4"
+                  >
+                    <div
+                      className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#322318] p-2.5 text-[#FAF3E0] ${meta.accentBg}`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={meta.artwork}
+                          alt={meta.name}
+                          className="h-10 w-18 rounded border border-amber-200/45 object-cover"
+                        />
+                        <div className="font-storybook text-sm font-black">
+                          {meta.icon} {meta.name} · {meta.subtitle}
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-amber-200">
+                        左轨：{meta.leftLaneName} ｜ 右轨：{meta.rightLaneName}
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {bNodes.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`rounded-lg border p-2.5 text-xs ${
+                            n.tier === 1 || n.tier === 6
+                              ? 'border-[#8A5410] bg-[#FFF8E6] sm:col-span-2'
+                              : 'border-[#322318]/30 bg-[#FAF3E0]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1 font-black text-[#322318]">
+                            <span>
+                              L{n.tier}
+                              {n.lane === 'LEFT'
+                                ? '左'
+                                : n.lane === 'RIGHT'
+                                  ? '右'
+                                  : n.tier === 6
+                                    ? '终极'
+                                    : '启蒙'}
+                              · {n.name}
+                            </span>
+                            <span className="text-[11px] text-[#8B4A1B]">
+                              {n.durationMonths}月 / {n.cost}万
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[11px] font-medium text-[#4B3626]">
+                            {n.effectSummary}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
           )}
         </div>
 

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
+import { getEffectiveExecHpCost, getTechModifiers } from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
 import { estimateMonthlyProgress } from '../engine/monthlySimulator';
 import type { ExecActionId, ExecActionLog, GameState } from '../types/game';
@@ -147,6 +148,9 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
     turn,
   } = state;
 
+  const techMods = getTechModifiers(state.unlockedTechIds);
+  const hpCostOf = (base: number) =>
+    getEffectiveExecHpCost(base, state.unlockedTechIds);
   const rescuableProjects = activeProjects.filter(
     (p) => p.category !== 'OUTSOURCING',
   );
@@ -156,7 +160,15 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
       const assigned = p.assignedStaffIds
         .map((id) => staffMap.get(id))
         .filter((s): s is NonNullable<typeof s> => Boolean(s));
-      return [p.id, estimateMonthlyProgress(p, assigned, metrics.morale)];
+      return [
+        p.id,
+        estimateMonthlyProgress(
+          p,
+          assigned,
+          metrics.morale,
+          state.unlockedTechIds,
+        ),
+      ];
     }),
   );
   const [selectedActionId, setSelectedActionId] = useState<ExecActionId | null>(
@@ -189,8 +201,20 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
       ? specialLogs[specialLogs.length - 1]
       : undefined;
 
-  const begEstMin = Math.min(35, Math.round(8 + metrics.reputation * 0.28));
-  const begEstMax = Math.min(50, Math.round(16 + metrics.reputation * 0.42));
+  const begEstMin = Math.min(
+    techMods.beggingCap,
+    Math.round(
+      Math.min(35, Math.round(8 + metrics.reputation * 0.28)) *
+        techMods.beggingMultiplier,
+    ),
+  );
+  const begEstMax = Math.min(
+    techMods.beggingCap,
+    Math.round(
+      Math.min(50, Math.round(16 + metrics.reputation * 0.42)) *
+        techMods.beggingMultiplier,
+    ),
+  );
 
   const executeAction = (actionId: ExecActionId) => {
     if (actionId === 'EMBEZZLE_LOTTERY') {
@@ -335,20 +359,62 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
           <div className="space-y-2.5 lg:col-span-7">
             {ACTION_CARDS.map((card) => {
               const Icon = card.icon;
-              const alreadyUsed = execActionsUsed.includes(card.id);
-              const needsCash =
-                (card.id === 'BIZ_RECEPTION' && metrics.cash < 5) ||
-                (card.id === 'EMBEZZLE_LOTTERY' && metrics.cash <= 50);
+              const isUnlimitedLottery =
+                card.id === 'EMBEZZLE_LOTTERY' && techMods.unlimitedLotteryMode;
+              const isFirefightMulti =
+                card.id === 'FIREFIGHT' &&
+                state.firefightUsesThisTurn < techMods.firefightMaxPerTurn;
+              const alreadyUsed = isUnlimitedLottery
+                ? state.lotteryUsesThisTurn >= 10
+                : execActionsUsed.includes(card.id) && !isFirefightMulti;
+              const needsCash = isUnlimitedLottery
+                ? metrics.cash < 0
+                : (card.id === 'BIZ_RECEPTION' && metrics.cash < 5) ||
+                  (card.id === 'EMBEZZLE_LOTTERY' && metrics.cash <= 50);
               const noTargetProject =
                 card.id === 'FIREFIGHT' && rescuableProjects.length === 0;
               const hpExhausted =
-                metrics.bossHp <= 0 && card.id !== 'REST_RECOVER';
-              const disabled =
-                !canDoMore ||
-                alreadyUsed ||
-                needsCash ||
-                noTargetProject ||
-                hpExhausted;
+                !isUnlimitedLottery &&
+                metrics.bossHp <= 0 &&
+                card.id !== 'REST_RECOVER' &&
+                !techMods.immuneBossHospitalize;
+              const disabled = isUnlimitedLottery
+                ? bossHospitalizedThisTurn || alreadyUsed || needsCash
+                : !canDoMore ||
+                  alreadyUsed ||
+                  needsCash ||
+                  noTargetProject ||
+                  hpExhausted;
+
+              const dynamicCostBadge =
+                card.id === 'FIREFIGHT'
+                  ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · 可用${techMods.firefightMaxPerTurn}次` : ''}`
+                  : card.id === 'HEADHUNT'
+                    ? `-${hpCostOf(15)} HP`
+                    : card.id === 'BIZ_RECEPTION'
+                      ? `-${hpCostOf(25)} HP · -5万`
+                      : card.id === 'BEG_FUNDS'
+                        ? `-${hpCostOf(15)} HP`
+                        : card.id === 'PR_PROMOTION'
+                          ? `-${hpCostOf(20)} HP`
+                          : card.id === 'HQ_MEETING'
+                            ? `-${hpCostOf(30)} HP`
+                            : card.id === 'EMBEZZLE_LOTTERY'
+                              ? isUnlimitedLottery
+                                ? `空手套白狼 · 0 HP · 免行动点 · 合规-5 · ${state.lotteryUsesThisTurn}/10次`
+                                : `-${hpCostOf(10)} HP · 合规-5 · 需现金>50万`
+                              : card.id === 'WORKOUT'
+                                ? `-${hpCostOf(30)} HP`
+                                : card.costBadge;
+
+              const dynamicEffectText =
+                card.id === 'FIREFIGHT'
+                  ? `指定一个非外包在建项目进度 +${techMods.firefightProgressBonus}%，且本月无视岗位硬门槛卡壳！`
+                  : card.id === 'REST_RECOVER'
+                    ? `恢复 +${techMods.restRecoverHp} HP（不增加士气）；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！`
+                    : card.id === 'EMBEZZLE_LOTTERY' && isUnlimitedLottery
+                      ? '【空手套白狼】生效：可无视体力与行动次数限制连续重复买六合彩（上限 10 次或直至账面变为负资产为止）！'
+                      : card.effectText;
 
               return (
                 <div
@@ -373,11 +439,11 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                             {card.title}
                           </span>
                           <span className="rounded-full border border-[#322318]/40 bg-[#FAF3E0] px-2 py-0.5 text-[10px] font-black text-[#8B4A1B]">
-                            {card.costBadge}
+                            {dynamicCostBadge}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] font-medium text-[#5C4532]">
-                          {card.effectText}
+                          {dynamicEffectText}
                         </p>
                       </div>
                     </div>
@@ -399,14 +465,20 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                       }`}
                     >
                       {alreadyUsed
-                        ? '本月已执行'
+                        ? isUnlimitedLottery
+                          ? '本回合已满10次'
+                          : '本月已执行'
                         : noTargetProject
                           ? '无在建自研/集成单'
                           : needsCash
-                            ? card.id === 'EMBEZZLE_LOTTERY'
-                              ? '需账面>50万'
-                              : '现金不足'
-                            : '立即执行'}
+                            ? isUnlimitedLottery
+                              ? '已负资产停手'
+                              : card.id === 'EMBEZZLE_LOTTERY'
+                                ? '需账面>50万'
+                                : '现金不足'
+                            : isUnlimitedLottery
+                              ? `连抽博彩 (${state.lotteryUsesThisTurn}/10)`
+                              : '立即执行'}
                     </button>
                   </div>
 
@@ -424,7 +496,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                         100,
                         activeProj.progress + (activeEst?.estimatedGain ?? 0),
                       );
-                      const afterRescuePct = Math.min(100, afterStaffPct + 10);
+                      const afterRescuePct = Math.min(
+                        100,
+                        afterStaffPct + techMods.firefightProgressBonus,
+                      );
                       return (
                         <div
                           className="mt-2 space-y-2 border-t border-dashed border-[#322318]/20 pt-2 pl-11"

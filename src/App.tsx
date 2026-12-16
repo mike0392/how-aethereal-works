@@ -7,6 +7,7 @@ import { GameGuideModal } from './components/GameGuideModal';
 import { HrPhase } from './components/HrPhase';
 import { ProjectPhase } from './components/ProjectPhase';
 import { SettlementPhase } from './components/SettlementPhase';
+import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import {
@@ -30,6 +31,7 @@ export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGameState);
   const [showTitle, setShowTitle] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [techTreeOpen, setTechTreeOpen] = useState(false);
   const [ackedYearEndTurn, setAckedYearEndTurn] = useState<number | null>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() =>
     audioEngine.getPrefs(),
@@ -113,10 +115,15 @@ export function App() {
             }
             setShowTitle(false);
           }}
-          onStartNew={(companyName) => {
+          onStartNew={(companyName, gameMode, selectedTechBranch) => {
             audioEngine.unlockAndStart();
             audioEngine.playSfx('flip');
-            dispatch({ type: 'RESET_GAME', companyName });
+            dispatch({
+              type: 'RESET_GAME',
+              companyName,
+              gameMode,
+              selectedTechBranch,
+            });
             setShowTitle(false);
           }}
           onOpenGuide={() => {
@@ -146,6 +153,10 @@ export function App() {
           audioEngine.playSfx('tab');
           setGuideOpen(true);
         }}
+        onOpenTechTree={() => {
+          audioEngine.playSfx('tab');
+          setTechTreeOpen(true);
+        }}
         audioPrefs={audioPrefs}
         currentMood={currentMood}
         onToggleBgm={handleToggleBgm}
@@ -169,6 +180,14 @@ export function App() {
       </main>
 
       <GameGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {state.gameMode === 'TALENT' && (
+        <TechTreeModal
+          open={techTreeOpen}
+          onClose={() => setTechTreeOpen(false)}
+          state={state}
+          dispatch={dispatch}
+        />
+      )}
       <EndingModal state={state} dispatch={dispatch} />
 
       {/* 第 12 个月 / 第 24 个月来临时：年终考核提醒弹窗事件 */}
@@ -219,7 +238,7 @@ export function App() {
               </div>
 
               <div className="rounded-xl border border-[#322318]/25 bg-white/90 p-3 text-xs font-bold text-[#5C4532]">
-                💡 冲刺贴士：优先交付【内部考核单】、保留空闲【项目管理】岗加考核、避免精力跌破 0 送医（扣 10 考核）及审计爆雷扣分！
+                💡 冲刺贴士：优先交付【内部考核单】、善用【书记的规劝】豁免合规考核扣减、避免精力跌破 0 送医（扣 10 考核）及审计爆雷扣分！
               </div>
 
               <div className="flex justify-end">

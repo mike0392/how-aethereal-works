@@ -5,7 +5,9 @@ import type {
   StaffRole,
   StaffTier,
   StaffTrait,
+  TechId,
 } from '../types/game';
+import { getTechModifiers } from './techTree';
 
 type Gender = 'M' | 'F';
 
@@ -327,24 +329,40 @@ function rollRole(headhuntBoost: boolean): StaffRole {
   return 'PMO';
 }
 
-function rollTier(role: StaffRole, headhuntBoost: boolean): StaffTier {
+function rollTier(
+  role: StaffRole,
+  headhuntBoost: boolean,
+  traineeRateBoost = false,
+): StaffTier {
   if (role === 'FDE') return 'ACE';
   const r = Math.random();
+  const traineeCut = traineeRateBoost
+    ? headhuntBoost
+      ? 0.24
+      : 0.44
+    : headhuntBoost
+      ? 0.12
+      : 0.22;
+  if (r < traineeCut) return 'TRAINEE';
   if (headhuntBoost) {
-    if (r < 0.12) return 'TRAINEE';
-    if (r < 0.22) return 'JUNIOR';
-    if (r < 0.52) return 'STANDARD';
-    if (r < 0.82) return 'ELITE';
+    if (r < traineeCut + 0.1) return 'JUNIOR';
+    if (r < traineeCut + 0.4) return 'STANDARD';
+    if (r < traineeCut + 0.7) return 'ELITE';
     return 'ACE';
   }
-  if (r < 0.22) return 'TRAINEE';
-  if (r < 0.42) return 'JUNIOR';
-  if (r < 0.74) return 'STANDARD';
-  if (r < 0.91) return 'ELITE';
+  if (r < traineeCut + 0.18) return 'JUNIOR';
+  if (r < traineeCut + 0.5) return 'STANDARD';
+  if (r < traineeCut + 0.69) return 'ELITE';
   return 'ACE';
 }
 
-export function calculateSeveranceCost(staff: Staff, _currentTurn?: number): number {
+export function calculateSeveranceCost(
+  staff: Staff,
+  _currentTurn?: number,
+  unlockedTechIds?: TechId[],
+): number {
+  const mods = getTechModifiers(unlockedTechIds);
+  if (mods.freeSeveranceAndHalfMorale) return 0;
   return Math.round(staff.monthlySalary * 100) / 100;
 }
 
@@ -352,9 +370,11 @@ export function generateCandidate(
   existingNames: Set<string>,
   headhuntBoost: boolean,
   forcedRole?: StaffRole,
+  unlockedTechIds?: TechId[],
 ): StaffCandidate {
+  const mods = getTechModifiers(unlockedTechIds);
   const role = forcedRole ?? rollRole(headhuntBoost);
-  const tier = rollTier(role, headhuntBoost);
+  const tier = rollTier(role, headhuntBoost, mods.traineeRateBoost);
   const spec = ROLE_SPECS[role];
 
   // 先确定性别与姓名风格，再严格筛选同性别词条与肖像，彻底杜绝“女词条配男头像”！
@@ -375,8 +395,15 @@ export function generateCandidate(
 
   const [effMin, effMax] =
     role === 'FDE' ? FDE_EFFICIENCY_BASE : TIER_EFFICIENCY_BASE[tier];
-  const baseEff = randInt(effMin, effMax);
-  const maxAllowedEff = role === 'FDE' ? 150 : 130;
+  const baseEff = randInt(
+    effMin,
+    role === 'FDE' && mods.fdeEffCap > 150
+      ? Math.min(mods.fdeEffCap, effMax + 16)
+      : tier === 'ACE' && mods.nonFdeEffCap > 130
+        ? mods.nonFdeEffCap
+        : effMax,
+  );
+  const maxAllowedEff = role === 'FDE' ? mods.fdeEffCap : mods.nonFdeEffCap;
   const finalEff = Math.max(
     48,
     Math.min(maxAllowedEff, baseEff + (trait.efficiencyDelta ?? 0)),
@@ -402,9 +429,13 @@ export function generateCandidate(
           : tier === 'ELITE'
             ? randFloat(0.9, 1.3)
             : randFloat(1.15, 1.5);
-  const signingFee = Math.min(
+  const rawSigningFee = Math.min(
     maxAllowedFee,
     Math.max(0.5, Math.round(monthlySalary * tierFeeRatio * 10) / 10),
+  );
+  const signingFee = Math.max(
+    0.2,
+    Math.round(rawSigningFee * mods.signingFeeMultiplier * 100) / 100,
   );
 
   const hasFdePotential =
@@ -441,12 +472,13 @@ export function generateCandidate(
 export function drawHrCandidates(
   currentStaff: Staff[],
   headhuntBoost: boolean,
+  unlockedTechIds?: TechId[],
 ): StaffCandidate[] {
   const existingNames = new Set(currentStaff.map((s) => s.name));
   const count = headhuntBoost ? 3 : 2;
   const list: StaffCandidate[] = [];
   for (let i = 0; i < count; i += 1) {
-    list.push(generateCandidate(existingNames, headhuntBoost));
+    list.push(generateCandidate(existingNames, headhuntBoost, undefined, unlockedTechIds));
   }
   return list;
 }

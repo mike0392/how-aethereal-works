@@ -15,6 +15,7 @@ import {
   STAFF_TIER_META,
 } from '../data/buffItems';
 import { calculateSeveranceCost } from '../data/staffPool';
+import { getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import {
   FDE_TRAINING_COST,
@@ -44,6 +45,9 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
   const totalMonthlyPayroll = staff.reduce((sum, s) => sum + s.monthlySalary, 0);
   const projectNameById = new Map(activeProjects.map((p) => [p.id, p.name]));
   const hasUnrevealed = hrCandidates.some((c) => !c.revealed);
+  const techMods = getTechModifiers(state.unlockedTechIds);
+  const fdeTrainCost = techMods.fdeTrainingCost;
+  const fdeTrainMonths = techMods.fdeTrainingMonths;
 
   const revealAll = () => {
     audioEngine.playSfx('flip');
@@ -80,7 +84,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正、月薪 +15%）与海内外英才 · 猎头重抽 {HR_REROLL_COST} 万 · FDE 培养 {FDE_TRAINING_COST} 万。
+              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正{techMods.traineeNoRaiseOnPromote ? '不涨薪' : '、月薪 +15%'}）与海内外英才 · 猎头重抽 {HR_REROLL_COST} 万 · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
             </p>
           </div>
 
@@ -364,7 +368,11 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
             const meta = STAFF_ROLE_META[m.role];
             const tierMeta = STAFF_TIER_META[m.tier];
             const isFde = m.role === 'FDE';
-            const severance = calculateSeveranceCost(m, turn);
+            const severance = calculateSeveranceCost(
+              m,
+              turn,
+              state.unlockedTechIds,
+            );
             const projName = m.assignedProjectId
               ? projectNameById.get(m.assignedProjectId)
               : null;
@@ -503,7 +511,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   {canTrainFde(m) && (
                     <button
                       type="button"
-                      disabled={!trainReady || metrics.cash < FDE_TRAINING_COST}
+                      disabled={!trainReady || metrics.cash < fdeTrainCost}
                       onClick={() => {
                         audioEngine.playSfx('coin');
                         dispatch({ type: 'START_FDE_TRAINING', staffId: m.id });
@@ -512,13 +520,13 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       title={
                         !trainReady
                           ? `初始元老需磨合 9 个月（第 ${m.fdePotentialUnlockTurn} 月起可开启 FDE 培养）`
-                          : `花费 ${FDE_TRAINING_COST}万，3 回合培养晋升 SSR 金卡 FDE`
+                          : `花费 ${fdeTrainCost}万，${fdeTrainMonths} 回合培养晋升 SSR 金卡 FDE`
                       }
                     >
                       {trainReady ? (
                         <>
                           <GraduationCap className="h-3.5 w-3.5" />
-                          培养 FDE (-{FDE_TRAINING_COST}万)
+                          培养 FDE (-{fdeTrainCost}万)
                         </>
                       ) : (
                         <>

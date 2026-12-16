@@ -1,0 +1,461 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowDown,
+  CheckCircle2,
+  Clock,
+  Cog,
+  Cpu,
+  Crown,
+  Lock,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  canStartResearch,
+  getBranchNodes,
+  TECH_BRANCH_META,
+  TECH_BRANCH_ORDER,
+  TECH_NODE_MAP,
+  type TechNodeConfig,
+} from '../data/techTree';
+import { audioEngine } from '../engine/audioEngine';
+import type { GameAction } from '../engine/gameReducer';
+import type { GameState, TechBranchId } from '../types/game';
+
+interface TechTreeModalProps {
+  open: boolean;
+  onClose: () => void;
+  state: GameState;
+  dispatch: React.Dispatch<GameAction>;
+}
+
+export const TechTreeModal: React.FC<TechTreeModalProps> = ({
+  open,
+  onClose,
+  state,
+  dispatch,
+}) => {
+  const [viewingBranch, setViewingBranch] = useState<TechBranchId>(
+    state.selectedTechBranch ?? 'ROYAL',
+  );
+
+  useEffect(() => {
+    if (open && state.selectedTechBranch) {
+      setViewingBranch(state.selectedTechBranch);
+    }
+  }, [open, state.selectedTechBranch]);
+
+  if (!open || state.gameMode !== 'TALENT') return null;
+
+  const selectedBranch = state.selectedTechBranch;
+  const activeResearch = state.activeTechResearch;
+  const activeNode = activeResearch
+    ? TECH_NODE_MAP[activeResearch.techId]
+    : null;
+
+  const branchMeta = TECH_BRANCH_META[viewingBranch];
+  const nodes = getBranchNodes(viewingBranch);
+  const l1Node = nodes.find((n) => n.tier === 1)!;
+  const l6Node = nodes.find((n) => n.tier === 6)!;
+  const leftLaneNodes = [2, 3, 4, 5].map(
+    (tier) => nodes.find((n) => n.tier === tier && n.lane === 'LEFT')!,
+  );
+  const rightLaneNodes = [2, 3, 4, 5].map(
+    (tier) => nodes.find((n) => n.tier === tier && n.lane === 'RIGHT')!,
+  );
+
+  const unlockedInSelected = selectedBranch
+    ? getBranchNodes(selectedBranch).filter((n) =>
+        state.unlockedTechIds.includes(n.id),
+      ).length
+    : 0;
+
+  const handleSelectBranch = (branch: TechBranchId) => {
+    audioEngine.playSfx('stamp');
+    dispatch({ type: 'SELECT_TECH_BRANCH', branch });
+    setViewingBranch(branch);
+  };
+
+  const handleStartResearch = (node: TechNodeConfig) => {
+    audioEngine.playSfx('coin');
+    dispatch({ type: 'START_TECH_RESEARCH', techId: node.id });
+  };
+
+  const renderNodeCard = (node: TechNodeConfig, wide = false) => {
+    const unlocked = state.unlockedTechIds.includes(node.id);
+    const isResearching = activeResearch?.techId === node.id;
+    const isOwnBranch = selectedBranch === node.branch;
+    const check = canStartResearch(
+      node.id,
+      selectedBranch,
+      state.unlockedTechIds,
+      activeResearch,
+      state.metrics.cash,
+    );
+
+    const cardTone = unlocked
+      ? 'border-[#2E6B5E] bg-[#EDF7F2] shadow-[3px_3px_0px_#1F5447]'
+      : isResearching
+        ? 'border-[#C57B27] bg-[#FFF8E6] shadow-[3px_3px_0px_#8A5410] ring-2 ring-[#E5A93C]/50'
+        : check.ok
+          ? 'border-[#322318] bg-[#FAF3E0] shadow-[3px_3px_0px_#322318] hover:-translate-y-0.5'
+          : 'border-[#322318]/40 bg-[#EFE4CC]/75 opacity-85';
+
+    return (
+      <div
+        key={node.id}
+        className={`relative rounded-xl border-2 p-3.5 transition ${cardTone} ${
+          wide ? 'mx-auto w-full max-w-2xl' : 'w-full'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded-full border border-[#322318] px-2 py-0.5 text-[10px] font-black ${
+                node.tier === 6
+                  ? 'bg-[#F2C96B] text-[#322318]'
+                  : branchMeta.badgeClass
+              }`}
+            >
+              L{node.tier}
+              {node.tier === 1
+                ? ' 启蒙'
+                : node.tier === 6
+                  ? ' 终极奥义'
+                  : node.lane === 'LEFT'
+                    ? ' 左轨'
+                    : ' 右轨'}
+            </span>
+            <h4 className="font-storybook text-sm font-black text-[#322318] sm:text-base">
+              {node.name}
+            </h4>
+            <span className="rounded-md bg-[#322318]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#5C4532]">
+              {node.shortTag}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-black">
+            <span className="flex items-center gap-0.5 rounded-full border border-[#322318]/40 bg-white/85 px-2 py-0.5 text-[#5C4532]">
+              <Clock className="h-3 w-3 text-[#B45309]" />
+              {node.durationMonths}月
+            </span>
+            <span className="rounded-full border border-[#322318]/40 bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
+              {node.cost}万
+            </span>
+          </div>
+        </div>
+
+        <p className="mt-2 text-xs font-bold leading-relaxed text-[#3D2B1F]">
+          {node.effectSummary}
+        </p>
+        <p className="mt-1 text-[11px] italic text-[#7A614A]">{node.flavorText}</p>
+
+        {/* Action / Status Footer */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#322318]/15 pt-2">
+          {unlocked ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#2E6B5E] px-2.5 py-0.5 text-[11px] font-black text-[#FAF3E0]">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              已掌握生效
+            </span>
+          ) : isResearching ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97724] px-2.5 py-0.5 text-[11px] font-black text-white">
+              <Cog className="h-3.5 w-3.5 animate-spin" />
+              修炼中（还剩 {activeResearch.remainingMonths} /{' '}
+              {activeResearch.totalMonths} 个月）
+            </span>
+          ) : !isOwnBranch ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A614A]">
+              <Lock className="h-3 w-3" />
+              预览模式（本局已锁定其他天赋路线）
+            </span>
+          ) : check.ok ? (
+            <button
+              type="button"
+              onClick={() => handleStartResearch(node)}
+              className="victorian-primary-btn px-3.5 py-1.5 text-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              投入修炼（-{node.cost}万 · {node.durationMonths}月）
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8C1D18]">
+              <Lock className="h-3 w-3 shrink-0" />
+              {check.reason}
+            </span>
+          )}
+
+          {node.prerequisites.length > 0 && !unlocked && (
+            <span className="text-[10px] font-bold text-[#6E5641]">
+              前置：
+              {node.prerequisites
+                .map((p) => TECH_NODE_MAP[p].name)
+                .join(' ＋ ')}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A110A]/80 p-2.5 backdrop-blur-xs sm:p-5">
+      <div className="storybook-panel animate-pop-in relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
+        {/* Top Espresso Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+          <div className="flex items-center gap-3">
+            <span className="brass-icon-btn flex h-9 w-9 items-center justify-center text-[#322318]">
+              <Cpu className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="font-storybook flex items-center gap-2 text-lg font-black tracking-wide">
+                企业运营天赋
+                {selectedBranch && (
+                  <span
+                    className={`rounded-full border border-amber-200/50 px-2.5 py-0.5 text-[11px] font-black ${TECH_BRANCH_META[selectedBranch].badgeClass}`}
+                  >
+                    {TECH_BRANCH_META[selectedBranch].icon}{' '}
+                    {TECH_BRANCH_META[selectedBranch].name}（{unlockedInSelected}/10）
+                  </span>
+                )}
+              </h2>
+              <p className="text-[11px] text-[#E6CFA3]">
+                {activeNode
+                  ? `✨ 当前修炼中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月领悟）· 账面现金 ${state.metrics.cash} 万`
+                  : selectedBranch
+                    ? `✨ 天赋槽位空闲，可立即投入修炼 · 账面现金 ${state.metrics.cash} 万（单轨约 9 月 / 双轨约 18 月 / 终极 20–21 月）`
+                    : '请在下方三选一锁定本局专属运营天赋路线（每局 24 个月仅够点通一条完整路线）'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
+            aria-label="关闭运营天赋"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* If no branch selected yet: Initial 3-Branch Selection Screen */}
+        {!selectedBranch ? (
+          <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5">
+            <div className="mb-4 rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-3.5 text-center text-xs font-bold text-[#4B3626]">
+              📌 开局需从以下三条战略路线中<strong>三选一永久锁定</strong>：单轨点到终极前约需{' '}
+              <strong>9 个月</strong>，双轨点满约需 <strong>18 个月</strong>，终极奥义需左右双轨全部完成（约第{' '}
+              <strong>20–21 个月</strong> 大成）！
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {TECH_BRANCH_ORDER.map((bId) => {
+                const meta = TECH_BRANCH_META[bId];
+                const bNodes = getBranchNodes(bId);
+                const l1 = bNodes.find((n) => n.tier === 1)!;
+                const l6 = bNodes.find((n) => n.tier === 6)!;
+                return (
+                  <div
+                    key={bId}
+                    className="flex flex-col justify-between rounded-2xl border-2 border-[#322318] bg-white/95 p-4 shadow-[4px_4px_0px_#322318]"
+                  >
+                    <div>
+                      <div className="relative overflow-hidden rounded-xl border-2 border-[#322318] bg-[#1C120B]">
+                        <img
+                          src={meta.artwork}
+                          alt={meta.name}
+                          className="aspect-[16/9] w-full object-cover"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1008]/95 via-[#1A1008]/60 to-transparent px-3 pb-2 pt-6 text-[#FAF3E0]">
+                          <div className="font-storybook flex items-center gap-1.5 text-base font-black">
+                            <span>{meta.icon}</span>
+                            <span>{meta.name}</span>
+                          </div>
+                          <div className="text-[11px] font-bold text-amber-200">
+                            {meta.subtitle}
+                          </div>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-xs font-bold leading-relaxed text-[#4B3626]">
+                        {meta.tagline}
+                      </p>
+
+                      <div className="mt-3 space-y-2 text-[11px]">
+                        <div className="rounded-lg border border-[#322318]/25 bg-[#FAF3E0] p-2">
+                          <div className="font-black text-[#8B4A1B]">
+                            L1 启蒙（1月 · {l1.cost}万）：{l1.name}
+                          </div>
+                          <div className="mt-0.5 text-[#4B3626]">{l1.effectSummary}</div>
+                        </div>
+                        <div className="rounded-lg border border-[#322318]/25 bg-[#F5EAD2] p-2">
+                          <div className="font-black text-[#322318]">
+                            双轨演进：{meta.leftLaneName} × {meta.rightLaneName}
+                          </div>
+                          <div className="mt-0.5 text-[#5C4532]">
+                            各 4 项进阶运营天赋（每项 2 个月），共 8 项规则改写！
+                          </div>
+                        </div>
+                        <div className="rounded-lg border-2 border-[#C59449] bg-[#FFF8E6] p-2">
+                          <div className="font-black text-[#8A5410]">
+                            👑 L6 终极奥义（2月 · {l6.cost}万）：{l6.name}
+                          </div>
+                          <div className="mt-0.5 text-[#4B3626]">{l6.effectSummary}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBranch(bId)}
+                      className="victorian-primary-btn mt-4 w-full py-2.5 text-xs"
+                    >
+                      <Crown className="h-4 w-4" />
+                      锁定【{meta.name}】
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Branch Folder Tabs (Own branch + Preview tabs for other 2 branches) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] bg-[#EADBC0] px-4 pt-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {TECH_BRANCH_ORDER.map((bId) => {
+                  const meta = TECH_BRANCH_META[bId];
+                  const active = viewingBranch === bId;
+                  const isOwn = selectedBranch === bId;
+                  return (
+                    <button
+                      key={bId}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSfx('tab');
+                        setViewingBranch(bId);
+                      }}
+                      className={`flex items-center gap-1.5 rounded-t-xl border-2 border-b-0 border-[#322318] px-3.5 py-2 text-xs font-extrabold transition ${
+                        active
+                          ? '-mb-[2px] bg-[#FAF3E0] text-[#322318]'
+                          : 'bg-[#DFCCA8] text-[#5C4532] hover:bg-[#EFE2C8]'
+                      }`}
+                    >
+                      <span>{meta.icon}</span>
+                      <span>{meta.name}</span>
+                      {isOwn ? (
+                        <span className="rounded-full bg-[#2E6B5E] px-1.5 py-0.2 text-[10px] text-white">
+                          本局主线
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-[#322318]/15 px-1.5 py-0.2 text-[10px] text-[#6E5641]">
+                          仅预览
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pb-2 text-[11px] font-black text-[#5C4532]">
+                每次限修 1 项 · 月结自动推进 1 个月
+              </div>
+            </div>
+
+            {/* 6-Layer Diamond Blueprint Body */}
+            <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-4 sm:p-5">
+              <div
+                className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#322318] p-3 text-[#FAF3E0] ${branchMeta.accentBg}`}
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src={branchMeta.artwork}
+                    alt={branchMeta.name}
+                    className="h-14 w-24 shrink-0 rounded-lg border border-amber-200/50 object-cover shadow"
+                  />
+                  <div>
+                    <div className="font-storybook text-sm font-black sm:text-base">
+                      {branchMeta.icon} {branchMeta.name} · {branchMeta.subtitle}
+                    </div>
+                    <div className="text-[11px] text-amber-100/90">
+                      {branchMeta.tagline}
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-full border border-amber-200/40 bg-black/25 px-3 py-1 text-[11px] font-black text-amber-200">
+                  单轨 9 月 · 双轨 18 月 · 终极 20–21 月
+                </div>
+              </div>
+
+              {/* Layer 1: Center Root */}
+              {renderNodeCard(l1Node, true)}
+
+              {/* Split Connector */}
+              <div className="my-2 flex flex-col items-center">
+                <div className="h-4 w-0.5 bg-[#322318]/50" />
+                <div className="relative h-4 w-1/2 border-x-2 border-t-2 border-[#322318]/50" />
+              </div>
+
+              {/* Dual Lanes: L2 -> L5 */}
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* Left Lane */}
+                <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#322318]/35 bg-[#F5EAD2]/65 p-3">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="font-storybook text-xs font-black text-[#322318]">
+                      ◀ 左轨：{branchMeta.leftLaneName}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#7A614A]">
+                      L2→L5 共 8 个月（含 L1 = 9 月）
+                    </span>
+                  </div>
+                  {leftLaneNodes.map((node, idx) => (
+                    <React.Fragment key={node.id}>
+                      {renderNodeCard(node)}
+                      {idx < leftLaneNodes.length - 1 && (
+                        <div className="flex justify-center py-0.5 text-[#5C4532]">
+                          <ArrowDown className="h-4 w-4" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                {/* Right Lane */}
+                <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#322318]/35 bg-[#F5EAD2]/65 p-3">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="font-storybook text-xs font-black text-[#322318]">
+                      ▶ 右轨：{branchMeta.rightLaneName}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#7A614A]">
+                      L2→L5 共 8 个月（双轨共 17–18 月）
+                    </span>
+                  </div>
+                  {rightLaneNodes.map((node, idx) => (
+                    <React.Fragment key={node.id}>
+                      {renderNodeCard(node)}
+                      {idx < rightLaneNodes.length - 1 && (
+                        <div className="flex justify-center py-0.5 text-[#5C4532]">
+                          <ArrowDown className="h-4 w-4" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+
+              {/* Converge Connector */}
+              <div className="my-2 flex flex-col items-center">
+                <div className="relative h-4 w-1/2 border-x-2 border-b-2 border-[#8A5410]/70" />
+                <div className="rounded-full border border-[#8A5410] bg-[#FFF8E6] px-3 py-0.5 text-[10px] font-black text-[#8A5410]">
+                  需同时点满左轨 L5 与右轨 L5 方可解锁终极奥义
+                </div>
+                <div className="h-3 w-0.5 bg-[#8A5410]/70" />
+              </div>
+
+              {/* Layer 6: Capstone */}
+              {renderNodeCard(l6Node, true)}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

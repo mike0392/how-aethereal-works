@@ -17,14 +17,24 @@ import {
   createStarterStaff,
   drawHrCandidates,
 } from '../data/staffPool';
+import {
+  canStartResearch,
+  getEffectiveBuffPrice,
+  getEffectiveExecHpCost,
+  getTechModifiers,
+  TECH_NODE_MAP,
+} from '../data/techTree';
 import type {
   BudgetTier,
   BuffItemId,
   ExecActionId,
   ExecActionLog,
   FdeRaiseRequest,
+  GameMode,
   GameState,
   MetricDelta,
+  TechBranchId,
+  TechId,
 } from '../types/game';
 import {
   clampMetric,
@@ -64,8 +74,15 @@ const BEGGING_FLAVOR_POOL = [
 ];
 
 export type GameAction =
-  | { type: 'RESET_GAME'; companyName?: string }
+  | {
+      type: 'RESET_GAME';
+      companyName?: string;
+      gameMode?: GameMode;
+      selectedTechBranch?: TechBranchId | null;
+    }
   | { type: 'SET_COMPANY_NAME'; companyName: string }
+  | { type: 'SELECT_TECH_BRANCH'; branch: TechBranchId }
+  | { type: 'START_TECH_RESEARCH'; techId: TechId }
   | { type: 'RESOLVE_MID_MONTH_EVENT'; eventId: string; accept: boolean }
   | { type: 'RESOLVE_FDE_RAISE'; requestId: string; accept: boolean }
   | { type: 'RESOLVE_ANNUAL_BONUS'; optionId: 'NONE' | 'NORMAL' | 'GENEROUS' }
@@ -94,8 +111,9 @@ export type GameAction =
   | { type: 'REMOVE_BUFF_FROM_PROJECT'; projectId: string; buffId: BuffItemId }
   | { type: 'BUY_BUFF_TO_INVENTORY'; buffId: BuffItemId }
   | { type: 'FINISH_PROJECTS_PHASE' }
-  // Phase 4: EVENT（支持确认前反复切换选项！）
+  // Phase 4: EVENT（支持确认前反复切换选项；英雄 L5B 支持每回合重掷一次！）
   | { type: 'SELECT_EVENT_OPTION'; optionId: string }
+  | { type: 'REROLL_EVENT' }
   | { type: 'CONFIRM_EVENT_OPTION' }
   | { type: 'FINISH_EVENT_PHASE' }
   // Phase 5: EXEC_ACTION
@@ -119,7 +137,11 @@ export type GameAction =
       jumpToTurn?: number;
     };
 
-export function createInitialGameState(companyName?: string): GameState {
+export function createInitialGameState(
+  companyName?: string,
+  gameMode: GameMode = 'NORMAL',
+  selectedTechBranch: TechBranchId | null = null,
+): GameState {
   const starterStaff = createStarterStaff();
   const starterProject = createStarterProject();
 
@@ -131,18 +153,20 @@ export function createInitialGameState(companyName?: string): GameState {
   );
 
   const tier1 = COMPANY_SCALE_TIERS[1];
+  const effectiveBranch = gameMode === 'TALENT' ? selectedTechBranch : null;
 
   return {
     version: GAME_VERSION,
     companyName: normalizeCompanyName(companyName),
+    gameMode,
     turn: 1,
     maxTurns: 24,
     phase: 'SETTLEMENT',
     metrics: {
       cash: 200,
-      kpi: 60,
-      compliance: 70,
-      morale: 70,
+      kpi: 50,
+      compliance: 50,
+      morale: 50,
       reputation: 10,
       bossHp: 100,
       maxBossHp: 100,
@@ -178,6 +202,12 @@ export function createInitialGameState(companyName?: string): GameState {
         3,
       ),
     ],
+    selectedTechBranch: effectiveBranch,
+    unlockedTechIds: [],
+    activeTechResearch: null,
+    eventRerolledThisTurn: false,
+    firefightUsesThisTurn: 0,
+    lotteryUsesThisTurn: 0,
     pendingReport: null,
     hrCandidates: [],
     hrRerolledThisTurn: false,
@@ -202,9 +232,9 @@ export function createInitialGameState(companyName?: string): GameState {
       {
         turn: 0,
         cash: 200,
-        kpi: 60,
-        compliance: 70,
-        morale: 70,
+        kpi: 50,
+        compliance: 50,
+        morale: 50,
         reputation: 10,
         headcount: initializedStaff.length,
         revenue: 0,
@@ -215,6 +245,16 @@ export function createInitialGameState(companyName?: string): GameState {
     stats: {
       totalRevenue: 0,
       totalExpense: 0,
+      inHouseRevenueTotal: 0,
+      outsourcedMgmtRevenueTotal: 0,
+      staffOutsourcingRevenueTotal: 0,
+      otherRevenueTotal: 0,
+      subcontractCostTotal: 0,
+      projectDirectCostTotal: 0,
+      payrollExpenseTotal: 0,
+      overheadExpenseTotal: 0,
+      moraleWelfareExpenseTotal: 0,
+      fineAndAuditExpenseTotal: 0,
       completedProjects: 0,
       internalProjectsCompleted: 0,
       outsourcedMgmtCompleted: 0,
@@ -224,6 +264,8 @@ export function createInitialGameState(companyName?: string): GameState {
       hiredCount: 0,
       firedCount: 0,
       fdeCultivatedCount: 0,
+      traineesPromotedCount: 0,
+      attritionCount: 0,
       auditsSurvived: 0,
       risksExploded: 0,
       beggingCount: 0,
@@ -252,7 +294,8 @@ function applyMetricDelta(
 
 function checkImmediateFailure(state: GameState): GameState {
   if (state.ending) return state;
-  if (state.metrics.compliance < 20) {
+  const mods = getTechModifiers(state.unlockedTechIds);
+  if (state.metrics.compliance < 20 && !mods.immuneAuditMeltdown) {
     return {
       ...state,
       ending: 'AUDIT_MELTDOWN',
@@ -264,13 +307,68 @@ function checkImmediateFailure(state: GameState): GameState {
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   if (action.type === 'RESET_GAME') {
-    return createInitialGameState(action.companyName ?? state.companyName);
+    const nextMode: GameMode = action.gameMode ?? state.gameMode ?? 'NORMAL';
+    const nextBranch =
+      nextMode === 'TALENT'
+        ? action.selectedTechBranch !== undefined
+          ? action.selectedTechBranch
+          : state.selectedTechBranch
+        : null;
+    return createInitialGameState(
+      action.companyName ?? state.companyName,
+      nextMode,
+      nextBranch,
+    );
   }
 
   if (action.type === 'SET_COMPANY_NAME') {
     return {
       ...state,
       companyName: normalizeCompanyName(action.companyName),
+    };
+  }
+
+  if (action.type === 'SELECT_TECH_BRANCH') {
+    if (
+      state.ending ||
+      state.gameMode !== 'TALENT' ||
+      state.selectedTechBranch !== null
+    ) {
+      return state;
+    }
+    return {
+      ...state,
+      selectedTechBranch: action.branch,
+    };
+  }
+
+  if (action.type === 'START_TECH_RESEARCH') {
+    if (state.ending || state.gameMode !== 'TALENT') return state;
+    const check = canStartResearch(
+      action.techId,
+      state.selectedTechBranch,
+      state.unlockedTechIds,
+      state.activeTechResearch,
+      state.metrics.cash,
+    );
+    if (!check.ok) return state;
+    const node = TECH_NODE_MAP[action.techId];
+    return {
+      ...state,
+      metrics: {
+        ...state.metrics,
+        cash: roundMoney(state.metrics.cash - node.cost),
+      },
+      activeTechResearch: {
+        techId: node.id,
+        totalMonths: node.durationMonths,
+        remainingMonths: node.durationMonths,
+        startedTurn: state.turn,
+      },
+      stats: {
+        ...state.stats,
+        totalExpense: roundMoney(state.stats.totalExpense + node.cost),
+      },
     };
   }
 
@@ -371,8 +469,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     } else {
       const staffMember = nextStaff.find((s) => s.id === req.staffId);
       const nextRefusalCount = (staffMember?.raiseRefusalCount ?? 0) + 1;
-      // 士气 >= 90 时全员免疫离职（包括 FDE 两次拒加薪！）
-      if (nextMetrics.morale >= 90) {
+      const techMods = getTechModifiers(state.unlockedTechIds);
+      // 士气 >= 90（英雄 L5A 为 75）时全员免疫离职（包括 FDE 两次拒加薪！）
+      if (nextMetrics.morale >= techMods.moraleQuitShieldThreshold) {
         newStatus = 'REFUSED_STAYED';
         nextStaff = nextStaff.map((s) =>
           s.id === req.staffId
@@ -383,7 +482,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               }
             : s,
         );
-        outcomeNote = `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥90），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`;
+        outcomeNote = `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥${techMods.moraleQuitShieldThreshold}），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`;
       } else {
         const mustQuit = nextRefusalCount >= 2;
         const quitRoll = mustQuit || Math.random() < 0.35; // 30-40% 离职率，第二次必离职
@@ -482,6 +581,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       stats: {
         ...state.stats,
         totalExpense: roundMoney(state.stats.totalExpense + chosen.cashCost),
+        payrollExpenseTotal: roundMoney(
+          (state.stats.payrollExpenseTotal ?? 0) + chosen.cashCost,
+        ),
       },
       pendingReport: {
         ...report,
@@ -535,11 +637,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextStats.totalRevenue = roundMoney(
           nextStats.totalRevenue + target.cashDelta,
         );
+        nextStats.otherRevenueTotal = roundMoney(
+          (nextStats.otherRevenueTotal ?? 0) + target.cashDelta,
+        );
       } else if (target.cashDelta < 0) {
         const spent = Math.abs(target.cashDelta);
         nextTotalExpense = roundMoney(nextTotalExpense + spent);
         fs.moraleWelfareExpense = roundMoney(fs.moraleWelfareExpense + spent);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + spent);
+        nextStats.moraleWelfareExpenseTotal = roundMoney(
+          (nextStats.moraleWelfareExpenseTotal ?? 0) + spent,
+        );
       }
 
       let plantedRisk = false;
@@ -635,6 +743,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     let nextNegativeCashStreak = state.negativeCashStreak;
     let ending = state.ending;
     let endingReason = state.endingReason;
+    const midMods = getTechModifiers(state.unlockedTechIds);
 
     if (report.cashEnd < 0 && nextMetrics.cash >= 0) {
       nextNegativeCashStreak = 0;
@@ -644,13 +753,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
     } else if (report.cashEnd >= 0 && nextMetrics.cash < 0) {
       nextNegativeCashStreak = state.negativeCashStreak + 1;
-      if (!ending && nextNegativeCashStreak >= 3) {
+      if (!ending && nextNegativeCashStreak >= midMods.bankruptStreakLimit) {
         ending = 'BANKRUPT';
-        endingReason = `月中额外支出导致账面现金连续 3 回合为负（当前 ${nextMetrics.cash}万），资金链断裂破产！`;
+        endingReason = `月中额外支出导致账面现金连续 ${midMods.bankruptStreakLimit} 回合为负（当前 ${nextMetrics.cash}万），资金链断裂破产！`;
       }
     }
 
-    if (!ending && nextMetrics.compliance < 20) {
+    if (!ending && nextMetrics.compliance < 20 && !midMods.immuneAuditMeltdown) {
       ending = 'AUDIT_MELTDOWN';
       endingReason = `月中灰色创收导致审计合规值跌破 20 红线（当前 ${nextMetrics.compliance}/100），触发“审计熔断”！`;
     }
@@ -685,6 +794,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const candidates = drawHrCandidates(
         state.staff,
         state.headhuntBoostActive,
+        state.unlockedTechIds,
       );
       return {
         ...state,
@@ -751,6 +861,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const newCandidates = drawHrCandidates(
         state.staff,
         state.headhuntBoostActive,
+        state.unlockedTechIds,
       );
       return {
         ...state,
@@ -772,8 +883,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const target = state.staff.find((s) => s.id === action.staffId);
       if (!target || target.status !== 'IDLE') return state;
 
-      const severance = calculateSeveranceCost(target, state.turn);
-      const moraleLoss = 3 + Math.floor(Math.random() * 3); // 3~5
+      const mods = getTechModifiers(state.unlockedTechIds);
+      const severance = calculateSeveranceCost(
+        target,
+        state.turn,
+        state.unlockedTechIds,
+      );
+      const rawMoraleLoss = 3 + Math.floor(Math.random() * 3); // 3~5
+      const moraleLoss = mods.freeSeveranceAndHalfMorale
+        ? Math.ceil(rawMoraleLoss * 0.5)
+        : rawMoraleLoss;
       return {
         ...state,
         metrics: {
@@ -792,7 +911,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'START_FDE_TRAINING': {
       if (state.phase !== 'HR') return state;
-      if (state.metrics.cash < FDE_TRAINING_COST) return state;
+      const mods = getTechModifiers(state.unlockedTechIds);
+      const trainCost = mods.fdeTrainingCost;
+      if (state.metrics.cash < trainCost) return state;
 
       const target = state.staff.find((s) => s.id === action.staffId);
       if (
@@ -816,22 +937,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ...state,
         metrics: {
           ...state.metrics,
-          cash: roundMoney(state.metrics.cash - FDE_TRAINING_COST),
+          cash: roundMoney(state.metrics.cash - trainCost),
         },
         staff: state.staff.map((s) =>
           s.id === action.staffId
             ? {
                 ...s,
                 status: 'TRAINING_FDE',
-                fdeTrainingRemaining: 3,
+                fdeTrainingRemaining: mods.fdeTrainingMonths,
               }
             : s,
         ),
         stats: {
           ...state.stats,
-          totalExpense: roundMoney(
-            state.stats.totalExpense + FDE_TRAINING_COST,
-          ),
+          totalExpense: roundMoney(state.stats.totalExpense + trainCost),
         },
       };
     }
@@ -843,6 +962,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.activeProjects.map((p) => p.templateId),
         state.completedTemplateIds,
         state.turn,
+        state.unlockedTechIds,
       );
       const quota = COMPANY_SCALE_TIERS[state.companyScaleTier].projectFlipQuota;
       return {
@@ -880,8 +1000,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!opp || !opp.revealed || opp.decision !== 'PENDING') return state;
       if (state.activeProjects.length >= state.maxActiveProjects) return state;
       if (state.metrics.cash < opp.upfrontCost) return state;
-      // 政府单硬性合规门槛：合规值必须在 50 以上
-      if (opp.clientType === 'GOVERNMENT' && state.metrics.compliance < 50) {
+      // 政府单硬性合规门槛：合规值必须在 50 以上（黑暗 L5A 可借壳无视！）
+      const mods = getTechModifiers(state.unlockedTechIds);
+      if (
+        opp.clientType === 'GOVERNMENT' &&
+        state.metrics.compliance < 50 &&
+        !mods.bypassGovComplianceGate
+      ) {
         return state;
       }
 
@@ -890,6 +1015,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           opp,
           state.metrics,
           state.staff,
+          state.unlockedTechIds,
         );
         const won = Math.random() * 100 < bid.finalRate;
         if (!won) {
@@ -932,7 +1058,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
 
       const winNote = opp.hasCompetitor
-        ? `综合中标率 ${calculateEffectiveBidWinRate(opp, state.metrics, state.staff).finalRate}%，力压「${opp.competitorName ?? '竞对'}」成功中标！`
+        ? `综合中标率 ${calculateEffectiveBidWinRate(opp, state.metrics, state.staff, state.unlockedTechIds).finalRate}%，力压「${opp.competitorName ?? '竞对'}」成功中标！`
         : undefined;
 
       return {
@@ -1048,14 +1174,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'BUY_BUFF_TO_INVENTORY': {
       if (state.phase !== 'PROJECTS') return state;
       const cfg = BUFF_ITEMS[action.buffId];
-      if (!cfg.purchasable || state.metrics.cash < cfg.price) return state;
+      const effectivePrice = getEffectiveBuffPrice(
+        cfg.price,
+        state.unlockedTechIds,
+      );
+      if (!cfg.purchasable || state.metrics.cash < effectivePrice) return state;
       if (state.buffInventory[action.buffId] >= MAX_BUFF_STACK) return state;
 
       return {
         ...state,
         metrics: {
           ...state.metrics,
-          cash: roundMoney(state.metrics.cash - cfg.price),
+          cash: roundMoney(state.metrics.cash - effectivePrice),
         },
         buffInventory: {
           ...state.buffInventory,
@@ -1063,7 +1193,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         stats: {
           ...state.stats,
-          totalExpense: roundMoney(state.stats.totalExpense + cfg.price),
+          totalExpense: roundMoney(state.stats.totalExpense + effectivePrice),
         },
       };
     }
@@ -1084,6 +1214,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const owned = state.buffInventory[action.buffId];
       const cfg = BUFF_ITEMS[action.buffId];
+      const effectivePrice = getEffectiveBuffPrice(
+        cfg.price,
+        state.unlockedTechIds,
+      );
 
       let nextCash = state.metrics.cash;
       const nextInventory = { ...state.buffInventory };
@@ -1097,10 +1231,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         action.buyIfMissing &&
         cfg.purchasable &&
         !proj.purchasedBuffThisTurn &&
-        state.metrics.cash >= cfg.price
+        state.metrics.cash >= effectivePrice
       ) {
-        nextCash = roundMoney(nextCash - cfg.price);
-        addedExpense = cfg.price;
+        nextCash = roundMoney(nextCash - effectivePrice);
+        addedExpense = effectivePrice;
         usedPurchaseSlot = true;
         purchasedId = action.buffId;
       } else {
@@ -1137,14 +1271,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!proj || !proj.activeBuffs.includes(action.buffId)) return state;
 
       const cfg = BUFF_ITEMS[action.buffId];
+      const effectivePrice = getEffectiveBuffPrice(
+        cfg.price,
+        state.unlockedTechIds,
+      );
       const wasPurchasedDirect = proj.purchasedBuffIdThisTurn === action.buffId;
       let nextCash = state.metrics.cash;
       let refundedExpense = 0;
       const nextInventory = { ...state.buffInventory };
 
       if (wasPurchasedDirect) {
-        nextCash = roundMoney(nextCash + cfg.price);
-        refundedExpense = cfg.price;
+        nextCash = roundMoney(nextCash + effectivePrice);
+        refundedExpense = effectivePrice;
       } else {
         nextInventory[action.buffId] = Math.min(
           MAX_BUFF_STACK,
@@ -1192,12 +1330,34 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         draftEventOptionId: null,
         selectedEventOptionId: null,
         lastEventResult: null,
+        eventRerolledThisTurn: false,
         // 记录本局全部已出现过的突发事件，确保 24 回合绝不重复！
         recentEventIds: [...state.recentEventIds, event.id],
       };
     }
 
-    // ================= Phase 4: 突发事件（支持确认前反复重新选择！） =================
+    // ================= Phase 4: 突发事件（支持确认前反复重新选择；英雄 L5B 支持免费重掷 1 次） =================
+    case 'REROLL_EVENT': {
+      if (
+        state.phase !== 'EVENT' ||
+        !state.currentEvent ||
+        state.selectedEventOptionId ||
+        state.eventRerolledThisTurn
+      ) {
+        return state;
+      }
+      const mods = getTechModifiers(state.unlockedTechIds);
+      if (!mods.canRerollEvent) return state;
+      const newEvent = drawContextualEvent(state);
+      return {
+        ...state,
+        currentEvent: newEvent,
+        draftEventOptionId: null,
+        eventRerolledThisTurn: true,
+        recentEventIds: [...state.recentEventIds, newEvent.id],
+      };
+    }
+
     case 'SELECT_EVENT_OPTION': {
       if (state.phase !== 'EVENT' || !state.currentEvent || state.selectedEventOptionId) {
         return state;
@@ -1226,37 +1386,57 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       );
       if (!option) return state;
 
-      const nextMetrics = applyMetricDelta(state.metrics, option.effects);
+      const mods = getTechModifiers(state.unlockedTechIds);
+      const scaleEffectVal = (val?: number): number | undefined => {
+        if (val === undefined || val === 0) return val;
+        if (val > 0 && mods.eventPositiveMultiplier !== 1) {
+          return Math.max(1, Math.round(val * mods.eventPositiveMultiplier));
+        }
+        if (val < 0 && mods.eventNegativeMultiplier !== 1) {
+          return Math.min(-1, Math.round(val * mods.eventNegativeMultiplier));
+        }
+        return val;
+      };
+      const effectiveEffects: MetricDelta = {
+        cash: scaleEffectVal(option.effects.cash),
+        kpi: scaleEffectVal(option.effects.kpi),
+        compliance: scaleEffectVal(option.effects.compliance),
+        morale: scaleEffectVal(option.effects.morale),
+        reputation: scaleEffectVal(option.effects.reputation),
+        bossHp: scaleEffectVal(option.effects.bossHp),
+      };
+
+      const nextMetrics = applyMetricDelta(state.metrics, effectiveEffects);
       const summaryLines: string[] = [];
 
-      if (option.effects.cash) {
+      if (effectiveEffects.cash) {
         summaryLines.push(
-          `账面现金 ${option.effects.cash > 0 ? '+' : ''}${option.effects.cash}万`,
+          `账面现金 ${effectiveEffects.cash > 0 ? '+' : ''}${effectiveEffects.cash}万`,
         );
       }
-      if (option.effects.kpi) {
+      if (effectiveEffects.kpi) {
         summaryLines.push(
-          `内部考核 ${option.effects.kpi > 0 ? '+' : ''}${option.effects.kpi}`,
+          `内部考核 ${effectiveEffects.kpi > 0 ? '+' : ''}${effectiveEffects.kpi}`,
         );
       }
-      if (option.effects.compliance) {
+      if (effectiveEffects.compliance) {
         summaryLines.push(
-          `审计合规 ${option.effects.compliance > 0 ? '+' : ''}${option.effects.compliance}`,
+          `审计合规 ${effectiveEffects.compliance > 0 ? '+' : ''}${effectiveEffects.compliance}`,
         );
       }
-      if (option.effects.morale) {
+      if (effectiveEffects.morale) {
         summaryLines.push(
-          `团队士气 ${option.effects.morale > 0 ? '+' : ''}${option.effects.morale}`,
+          `团队士气 ${effectiveEffects.morale > 0 ? '+' : ''}${effectiveEffects.morale}`,
         );
       }
-      if (option.effects.reputation) {
+      if (effectiveEffects.reputation) {
         summaryLines.push(
-          `市场口碑 ${option.effects.reputation > 0 ? '+' : ''}${option.effects.reputation}`,
+          `市场口碑 ${effectiveEffects.reputation > 0 ? '+' : ''}${effectiveEffects.reputation}`,
         );
       }
-      if (option.effects.bossHp) {
+      if (effectiveEffects.bossHp) {
         summaryLines.push(
-          `领导精力 ${option.effects.bossHp > 0 ? '+' : ''}${option.effects.bossHp} HP`,
+          `领导精力 ${effectiveEffects.bossHp > 0 ? '+' : ''}${effectiveEffects.bossHp} HP`,
         );
       }
 
@@ -1296,10 +1476,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const nextRisks = [...state.auditRisks];
       let plantedRisk = false;
+      const effectiveRiskChance =
+        (option.auditRiskChance ?? 0) * mods.eventRiskChanceMultiplier;
       if (
         option.auditRiskDraft &&
-        option.auditRiskChance &&
-        Math.random() < option.auditRiskChance
+        effectiveRiskChance > 0 &&
+        Math.random() < effectiveRiskChance
       ) {
         plantedRisk = true;
         nextRisks.push(
@@ -1316,9 +1498,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         summaryLines.push('⚠️ 后台台账似乎多了一条未闭环隐患…');
       }
 
-      const rawEventBossHp = state.metrics.bossHp + (option.effects.bossHp ?? 0);
+      const rawEventBossHp = state.metrics.bossHp + (effectiveEffects.bossHp ?? 0);
       let nextHospitalizedThisTurn = state.bossHospitalizedThisTurn;
-      if (rawEventBossHp < 0 && !state.bossHospitalizedThisTurn) {
+      if (
+        rawEventBossHp < 0 &&
+        !state.bossHospitalizedThisTurn &&
+        !mods.immuneBossHospitalize
+      ) {
         nextHospitalizedThisTurn = true;
         nextMetrics.bossHp = 0;
         nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
@@ -1328,13 +1514,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       const nextStats = { ...state.stats };
-      if (option.effects.cash && option.effects.cash > 0) {
+      if (effectiveEffects.cash && effectiveEffects.cash > 0) {
         nextStats.totalRevenue = roundMoney(
-          nextStats.totalRevenue + option.effects.cash,
+          nextStats.totalRevenue + effectiveEffects.cash,
         );
-      } else if (option.effects.cash && option.effects.cash < 0) {
+      } else if (effectiveEffects.cash && effectiveEffects.cash < 0) {
         nextStats.totalExpense = roundMoney(
-          nextStats.totalExpense + Math.abs(option.effects.cash),
+          nextStats.totalExpense + Math.abs(effectiveEffects.cash),
         );
       }
 
@@ -1364,20 +1550,48 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         phase: 'EXEC_ACTION',
         execActionsUsed: [],
         execActionLogs: [],
+        firefightUsesThisTurn: 0,
+        lotteryUsesThisTurn: 0,
       };
     }
 
-    // ================= Phase 5: 领导行动（9 项行动，锻炼身体可下月 3 次） =================
+    // ================= Phase 5: 领导行动（9 项行动，受运营天赋全方位强化） =================
     case 'RUN_EXEC_ACTION': {
       if (state.phase !== 'EXEC_ACTION') return state;
       if (state.bossHospitalizedThisTurn) return state;
-      if (state.execActionsUsed.length >= state.execActionsLimitThisTurn) {
-        return state;
+      const mods = getTechModifiers(state.unlockedTechIds);
+      const isUnlimitedLottery =
+        action.actionId === 'EMBEZZLE_LOTTERY' && mods.unlimitedLotteryMode;
+
+      if (isUnlimitedLottery) {
+        // 暗黑商人 L6【空手套白狼】：无视体力与行动次数限制连续重复博彩，上限 10 次或账面变为负资产为止
+        if (state.lotteryUsesThisTurn >= 10 || state.metrics.cash < 0) {
+          return state;
+        }
+      } else {
+        if (state.execActionsUsed.length >= state.execActionsLimitThisTurn) {
+          return state;
+        }
+        const isSecondFirefightAllowed =
+          action.actionId === 'FIREFIGHT' &&
+          state.firefightUsesThisTurn < mods.firefightMaxPerTurn;
+        if (
+          state.execActionsUsed.includes(action.actionId) &&
+          !isSecondFirefightAllowed
+        ) {
+          return state;
+        }
+        if (
+          state.metrics.bossHp <= 0 &&
+          action.actionId !== 'REST_RECOVER' &&
+          !mods.immuneBossHospitalize
+        ) {
+          return state;
+        }
       }
-      if (state.execActionsUsed.includes(action.actionId)) return state;
-      if (state.metrics.bossHp <= 0 && action.actionId !== 'REST_RECOVER') {
-        return state;
-      }
+
+      const hpCost = (base: number) =>
+        getEffectiveExecHpCost(base, state.unlockedTechIds);
 
       const nextMetrics = { ...state.metrics };
       let rawHpAfterAction = nextMetrics.bossHp;
@@ -1387,6 +1601,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       let nextVendorPerfectShield = state.vendorPerfectShieldNextTurn;
       let nextOutsourceBonus = state.outsourceCostBonusDiscountNextTurn;
       let nextExecLimitNext = state.execActionsLimitNextTurn;
+      let nextFirefightUses = state.firefightUsesThisTurn;
+      let nextLotteryUses = state.lotteryUsesThisTurn;
       const nextInventory = { ...state.buffInventory };
       const nextRisks = [...state.auditRisks];
       const nextStats = { ...state.stats };
@@ -1402,30 +1618,34 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             (p) => p.id === action.targetProjectId && p.category !== 'OUTSOURCING',
           );
           if (!target) return state;
-          rawHpAfterAction = nextMetrics.bossHp - 30;
+          const cost = hpCost(30);
+          const gain = mods.firefightProgressBonus;
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
+          nextFirefightUses += 1;
           nextProjects = state.activeProjects.map((p) =>
             p.id === target.id
               ? {
                   ...p,
-                  progress: Math.min(100, p.progress + 10),
+                  progress: Math.min(100, p.progress + gain),
                   bossRescuedThisTurn: true,
                 }
               : p,
           );
           logTitle = '亲自下场救火';
-          logSummary = `通宵改代码盯现场（-30 HP），《${target.name}》进度强行 +10%（本月无视硬门槛卡壳）！`;
+          logSummary = `通宵改代码盯现场（-${cost} HP），《${target.name}》进度强行 +${gain}%（本月无视硬门槛卡壳）！`;
           stampText = '亲自救火';
           stampTone = 'amber';
           break;
         }
 
         case 'HEADHUNT': {
-          rawHpAfterAction = nextMetrics.bossHp - 15;
+          const cost = hpCost(15);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
@@ -1433,8 +1653,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           );
           nextHeadhuntNext = true;
           logTitle = '市场寻才挖角';
-          logSummary =
-            '约圈内高手喝手冲咖啡画愿景（-15 HP）：下回合招聘抽卡增至 3 张，并提升 FDE 金卡出现概率（不保证必出）！';
+          logSummary = `约圈内高手喝手冲咖啡画愿景（-${cost} HP）：下回合招聘抽卡增至 3 张，并提升 FDE 金卡出现概率（不保证必出）！`;
           stampText = '慧眼寻才';
           stampTone = 'green';
           break;
@@ -1442,7 +1661,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'BIZ_RECEPTION': {
           if (state.metrics.cash < 5) return state;
-          rawHpAfterAction = nextMetrics.bossHp - 25;
+          const cost = hpCost(25);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
@@ -1455,13 +1675,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const totalCost = 10;
             nextMetrics.cash = roundMoney(nextMetrics.cash - totalCost);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + totalCost);
-            const repLoss = 1 + Math.floor(Math.random() * 5); // 1..5
-            const compLoss = 1 + Math.floor(Math.random() * 5); // 1..5
+            const repLoss = mods.vendorUpgradeNoPenalty
+              ? 0
+              : 1 + Math.floor(Math.random() * 5);
+            const compLoss = mods.vendorUpgradeNoPenalty
+              ? 0
+              : 1 + Math.floor(Math.random() * 5);
             nextMetrics.reputation = clampMetric(nextMetrics.reputation - repLoss);
             nextMetrics.compliance = clampMetric(nextMetrics.compliance - compLoss);
             nextVendorShield = 1;
             nextVendorPerfectShield = true;
-            nextOutsourceBonus = 0.05;
+            nextOutsourceBonus = mods.vendorUpgradeOutsourceDiscount;
+            const outPct = Math.round(nextOutsourceBonus * 100);
             if (nextInventory.VENDOR_COUPON < MAX_BUFF_STACK) {
               nextInventory.VENDOR_COUPON += 1;
             }
@@ -1471,18 +1696,24 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               : '商务接待失控 · 维港 KTV 花天酒地！';
             logSummary = `原本只是普通商务晚宴，结果被供应商拉去${
               isHorse ? '跑马地包厢看赛马下注' : '高端 KTV 连唱带喝通宵'
-            }！花费 10万，口碑 -${repLoss}、合规 -${compLoss}；但伙伴感动坏了：下月 100% 免疫“伙伴梦游”且外包项目成本额外 -5%！`;
+            }！花费 10万${
+              mods.vendorUpgradeNoPenalty
+                ? '（维港赌神护体：免扣口碑与合规！）'
+                : `，口碑 -${repLoss}、合规 -${compLoss}`
+            }；下月 100% 免疫“伙伴梦游”且外包项目成本额外 -${outPct}%！`;
             stampText = isHorse ? '马场豪宴' : 'KTV狂欢';
             stampTone = 'amber';
             specialModal = {
               title: logTitle,
               description: isHorse
-                ? '饭局喝到兴起，核心供应商老板非拉着你转战跑马地马场 VIP 包厢！虽然账单飙升到 10 万且略有风评与合规瑕疵，但合作方拍胸脯保证下个月全力兜底、绝不梦游，并给外包单再让利 5%！'
-                : '酒过三巡，生态伙伴硬拉着你转场高端 KTV 包房嗨歌到凌晨！账单飙至 10 万且引来少许风评与合规扣分，但酒桌上兄弟情拉满：下月完全杜绝伙伴梦游，外包成本再降 5%！',
+                ? `饭局喝到兴起，核心供应商老板非拉着你转战跑马地马场 VIP 包厢！账单飙升到 10 万，合作方拍胸脯保证下个月全力兜底、绝不梦游，并给外包单再让利 ${outPct}%！`
+                : `酒过三巡，生态伙伴硬拉着你转场高端 KTV 包房嗨歌到凌晨！账单飙至 10 万，酒桌上兄弟情拉满：下月完全杜绝伙伴梦游，外包成本再降 ${outPct}%！`,
               image: isHorse
                 ? '/images/actions/horse_racing.jpg'
                 : '/images/actions/ktv_party.jpg',
-              effectsLine: `现金 -10万 ｜ 口碑 -${repLoss} ｜ 合规 -${compLoss} ｜ 下月 100% 免疫伙伴梦游 & 外包成本 -5%`,
+              effectsLine: mods.vendorUpgradeNoPenalty
+                ? `现金 -10万 ｜ 维港赌神免扣口碑与合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`
+                : `现金 -10万 ｜ 口碑 -${repLoss} ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
             };
           } else {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 5);
@@ -1491,7 +1722,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const gainedCoupon = nextInventory.VENDOR_COUPON < MAX_BUFF_STACK;
             if (gainedCoupon) nextInventory.VENDOR_COUPON += 1;
             let invoiceWarn = '';
-            if (Math.random() < 0.16) {
+            if (Math.random() < 0.16 * mods.eventRiskChanceMultiplier) {
               nextRisks.push(
                 createAuditRisk(
                   '商务接待餐饮发票缺少参会人员清单',
@@ -1506,7 +1737,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               invoiceWarn = '（⚠️ 餐费发票清单略显潦草，埋入 1 条低危隐患）';
             }
             logTitle = '商务接待';
-            logSummary = `消费 5万 & 25 HP：${
+            logSummary = `消费 5万 & ${cost} HP：${
               gainedCoupon
                 ? '获得【供应商友情折扣券】×1，'
                 : '（折扣券库存已满 3 张）'
@@ -1518,18 +1749,21 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'BEG_FUNDS': {
-          rawHpAfterAction = nextMetrics.bossHp - 15;
+          const cost = hpCost(15);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
-          // 化缘金额随口碑值增加而增加，最多不超过 50 万
           const minGain = Math.min(35, Math.round(8 + state.metrics.reputation * 0.28));
           const maxGain = Math.min(50, Math.round(16 + state.metrics.reputation * 0.42));
+          const rawGain = Math.floor(
+            minGain + Math.random() * Math.max(1, maxGain - minGain + 1),
+          );
           const gain = Math.min(
-            50,
-            Math.floor(minGain + Math.random() * Math.max(1, maxGain - minGain + 1)),
+            mods.beggingCap,
+            Math.round(rawGain * mods.beggingMultiplier),
           );
           nextMetrics.cash = roundMoney(nextMetrics.cash + gain);
           nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + gain);
@@ -1545,29 +1779,30 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               Math.floor(Math.random() * BEGGING_FLAVOR_POOL.length)
             ];
           logTitle = '出去化缘';
-          logSummary = `${flavor} 凭借 ${state.metrics.reputation} 市场口碑化缘入账 +${gain}万（上限 50 万，${
+          logSummary = `${flavor} 凭借 ${state.metrics.reputation} 市场口碑化缘入账 +${gain}万（上限 ${mods.beggingCap} 万，${
             hitRep ? '口碑 -2' : '考核 -3'
-          }，-15 HP）`;
+          }，-${cost} HP）`;
           stampText = '化缘成功';
           stampTone = 'green';
           break;
         }
 
         case 'PR_PROMOTION': {
-          rawHpAfterAction = nextMetrics.bossHp - 20;
+          const cost = hpCost(20);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
-          const repGain = 2 + Math.floor(Math.random() * 4); // 2..5
+          const repGain = 2 + Math.floor(Math.random() * 4) + mods.prExtraReputation;
           nextMetrics.reputation = clampMetric(nextMetrics.reputation + repGain);
           const flavor =
             PR_PROMOTION_FLAVOR_POOL[
               Math.floor(Math.random() * PR_PROMOTION_FLAVOR_POOL.length)
             ];
           logTitle = '投身活动 · 企业宣传';
-          logSummary = `${flavor} 市场口碑 +${repGain}（消耗 20 HP）`;
+          logSummary = `${flavor} 市场口碑 +${repGain}（消耗 ${cost} HP）`;
           stampText = '宣传出圈';
           stampTone = 'green';
           break;
@@ -1575,14 +1810,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'REST_RECOVER': {
           const beforeHp = nextMetrics.bossHp;
-          rawHpAfterAction = nextMetrics.bossHp + 50;
+          rawHpAfterAction = nextMetrics.bossHp + mods.restRecoverHp;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
           const recovered = nextMetrics.bossHp - beforeHp;
-          // 15% 概率转为请员工吃饭团建事件：士气 +10，花费 2 万；普通休息回复 +50 HP 且不再增加士气
           if (Math.random() < 0.15) {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 2);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + 2);
@@ -1601,44 +1835,63 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'HQ_MEETING': {
-          rawHpAfterAction = nextMetrics.bossHp - 30;
+          const cost = hpCost(30);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
           nextMetrics.compliance = clampMetric(nextMetrics.compliance + 10);
+          if (mods.parentMeetingExtraKpi > 0) {
+            nextMetrics.kpi = clampMetric(
+              nextMetrics.kpi + mods.parentMeetingExtraKpi,
+            );
+          }
           let injectNote = '';
-          if (Math.random() < 0.1) {
-            const inject = Math.floor(20 + Math.random() * 31); // 20..50万
+          if (Math.random() < mods.parentInjectChance) {
+            const minInj = mods.parentInjectCap > 50 ? 30 : 20;
+            const inject = Math.floor(
+              minInj + Math.random() * (mods.parentInjectCap - minInj + 1),
+            );
             nextMetrics.cash = roundMoney(nextMetrics.cash + inject);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + inject);
             injectNote = ` 🎉 惊喜！集团领导心情大好，特批母公司专项注资 +${inject}万！`;
           }
           logTitle = '和母公司开会疏通关系';
-          logSummary = `赴集团总部逐项汇报内控整改，审计合规 +10（消耗 30 HP）。${injectNote}`;
+          logSummary = `赴集团总部逐项汇报内控整改，审计合规 +10${
+            mods.parentMeetingExtraKpi > 0
+              ? `、内部考核 +${mods.parentMeetingExtraKpi}`
+              : ''
+          }（消耗 ${cost} HP）。${injectNote}`;
           stampText = injectNote ? '喜获注资' : '合规疏通';
           stampTone = 'green';
           break;
         }
 
         case 'EMBEZZLE_LOTTERY': {
-          if (state.metrics.cash <= 50) return state;
-          rawHpAfterAction = nextMetrics.bossHp - 10;
+          if (!isUnlimitedLottery && state.metrics.cash <= 50) return state;
+          const cost = isUnlimitedLottery ? 0 : hpCost(10);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
           nextMetrics.compliance = clampMetric(nextMetrics.compliance - 5);
+          nextLotteryUses += 1;
+          const hpCostTag = isUnlimitedLottery
+            ? `空手套白狼第 ${nextLotteryUses}/10 抽 · 免体力免行动点`
+            : `-${cost} HP`;
           const roll = Math.random();
-          if (roll < 0.01) {
-            // 1% 100倍回报 (+5000万)
+          const p100 = mods.lotteryLuckyMode ? 0.05 : 0.01;
+          const p2 = mods.lotteryLuckyMode ? 0.45 : 0.2;
+          const pEven = mods.lotteryLuckyMode ? 0.8 : 0.5;
+          if (roll < p100) {
             nextMetrics.cash = roundMoney(nextMetrics.cash + 5000);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 5000);
             logTitle = '挪用公款买六合彩 · 世纪头奖！';
-            logSummary =
-              '1% 逆天改命！50 万本金狂中 100 倍超级头奖 +5000万！！财务连夜买断整栋写字楼（-10 HP，合规 -5）！';
+            logSummary = `逆天改命！50 万本金狂中 100 倍超级头奖 +5000万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
             stampText = '百倍神话';
             stampTone = 'green';
             specialModal = {
@@ -1646,31 +1899,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               description:
                 '六个正码加特别号全中！你颤抖着把 5,000 万奖金悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！',
               image: '/images/actions/lottery_win.jpg',
-              effectsLine: '账面现金 +5000万 ｜ 领导精力 -10 HP ｜ 审计合规 -5',
+              effectsLine: `账面现金 +5000万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
             };
-          } else if (roll < 0.2) {
-            // 19% 两倍回报 (净赚 +50万)
+          } else if (roll < p2) {
             nextMetrics.cash = roundMoney(nextMetrics.cash + 50);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 50);
             logTitle = '挪用公款买六合彩 · 翻倍回本！';
-            logSummary =
-              '手气爆棚中了二等奖！收回 100 万（净赚 +50万），悄悄归还公款毫发无伤（-10 HP，合规 -5）！';
+            logSummary = `手气爆棚中了二等奖！收回 100 万（净赚 +50万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
             stampText = '翻倍落袋';
             stampTone = 'green';
-          } else if (roll < 0.5) {
-            // 30% 无事发生（净盈亏 0）
+          } else if (roll < pEven) {
             logTitle = '挪用公款买六合彩 · 虚惊一场';
-            logSummary =
-              '小奖连连刚好保本退回 50 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（-10 HP，合规 -5）。';
+            logSummary = `小奖连连刚好保本退回 50 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
             stampText = '保本退场';
             stampTone = 'amber';
           } else {
-            // 50% 血本无归 (-50万)
             nextMetrics.cash = roundMoney(nextMetrics.cash - 50);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + 50);
             logTitle = '挪用公款买六合彩 · 血本无归！';
-            logSummary =
-              '开奖号码一个没中！50 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-50万，-10 HP，合规 -5）！';
+            logSummary = `开奖号码一个没中！50 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-50万，${hpCostTag}，合规 -5）！`;
             stampText = '血本无归';
             stampTone = 'red';
           }
@@ -1678,25 +1925,36 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
 
         case 'WORKOUT': {
-          rawHpAfterAction = nextMetrics.bossHp - 30;
+          const cost = hpCost(30);
+          rawHpAfterAction = nextMetrics.bossHp - cost;
           nextMetrics.bossHp = clampMetric(
             rawHpAfterAction,
             0,
             nextMetrics.maxBossHp,
           );
-          nextMetrics.maxBossHp = Math.min(160, nextMetrics.maxBossHp + 5);
-          nextExecLimitNext = 3;
+          nextMetrics.maxBossHp = Math.min(
+            220,
+            nextMetrics.maxBossHp + mods.workoutMaxHpBonus,
+          );
+          if (mods.workoutMoraleBonus > 0) {
+            nextMetrics.morale = clampMetric(
+              nextMetrics.morale + mods.workoutMoraleBonus,
+            );
+          }
+          nextExecLimitNext = 3 + mods.extraExecActionsPerTurn;
           logTitle = '锻炼身体 · 体能升级';
-          logSummary = `去维多利亚公园跑完十公里加核心力量训练（-30 HP）：永久提升精力上限至 ${nextMetrics.maxBossHp} HP（+5），且下个月可执行 3 次领导行动！`;
+          logSummary = `去维多利亚公园跑完十公里加核心力量训练（-${cost} HP）：永久提升精力上限至 ${nextMetrics.maxBossHp} HP（+${mods.workoutMaxHpBonus}）${
+            mods.workoutMoraleBonus > 0 ? `、士气 +${mods.workoutMoraleBonus}` : ''
+          }，且下个月可执行 ${nextExecLimitNext} 次领导行动！`;
           stampText = '体能突破';
           stampTone = 'green';
           break;
         }
       }
 
-      // 领导精力 < 0 时立刻送院：即使本回合仍有剩余行动点也不能继续使用，且立即扣考核值 -10！
+      // 领导精力 < 0 时立刻送院（英雄终极科技 HERO_L6 永久免疫过劳送医！）
       let hospitalizedNow: boolean = false;
-      if (rawHpAfterAction < 0) {
+      if (rawHpAfterAction < 0 && !mods.immuneBossHospitalize) {
         hospitalizedNow = true;
         nextMetrics.bossHp = 0;
         nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
@@ -1715,10 +1973,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         vendorPerfectShieldNextTurn: nextVendorPerfectShield,
         outsourceCostBonusDiscountNextTurn: nextOutsourceBonus,
         execActionsLimitNextTurn: nextExecLimitNext,
+        firefightUsesThisTurn: nextFirefightUses,
+        lotteryUsesThisTurn: nextLotteryUses,
         buffInventory: nextInventory,
         auditRisks: nextRisks,
         bossHospitalizedThisTurn: hospitalizedNow,
-        execActionsUsed: [...state.execActionsUsed, action.actionId],
+        execActionsUsed: isUnlimitedLottery
+          ? state.execActionsUsed
+          : [...state.execActionsUsed, action.actionId],
         execActionLogs: [
           ...state.execActionLogs,
           {
@@ -1762,9 +2024,24 @@ export function loadGameState(): GameState | null {
       return null;
     }
     // 平滑兼容 v6 早期存档字段
+    const inferredMode: GameMode =
+      parsed.gameMode ??
+      (parsed.selectedTechBranch || (parsed.unlockedTechIds?.length ?? 0) > 0
+        ? 'TALENT'
+        : 'NORMAL');
     return {
       ...parsed,
       companyName: normalizeCompanyName(parsed.companyName),
+      gameMode: inferredMode,
+      selectedTechBranch:
+        inferredMode === 'TALENT' ? (parsed.selectedTechBranch ?? null) : null,
+      unlockedTechIds:
+        inferredMode === 'TALENT' ? (parsed.unlockedTechIds ?? []) : [],
+      activeTechResearch:
+        inferredMode === 'TALENT' ? (parsed.activeTechResearch ?? null) : null,
+      eventRerolledThisTurn: parsed.eventRerolledThisTurn ?? false,
+      firefightUsesThisTurn: parsed.firefightUsesThisTurn ?? 0,
+      lotteryUsesThisTurn: parsed.lotteryUsesThisTurn ?? 0,
       pendingReceivables: parsed.pendingReceivables ?? [],
       activeProjects: (parsed.activeProjects ?? []).map((p) => ({
         ...p,

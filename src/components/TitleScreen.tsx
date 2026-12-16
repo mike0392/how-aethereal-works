@@ -1,24 +1,38 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   Building2,
+  CheckCircle2,
   Compass,
+  Crown,
   Pencil,
   Play,
   RotateCcw,
+  Shield,
   Sparkles,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type { AudioPrefs } from '../engine/audioEngine';
 import { DEFAULT_COMPANY_NAME } from '../engine/gameReducer';
-import type { GameState } from '../types/game';
+import {
+  getBranchNodes,
+  TECH_BRANCH_META,
+  TECH_BRANCH_ORDER,
+} from '../data/techTree';
+import type { GameMode, GameState, TechBranchId } from '../types/game';
 
 interface TitleScreenProps {
   savedState: GameState;
   hasProgress: boolean;
   onContinue: (companyName: string) => void;
-  onStartNew: (companyName: string) => void;
+  onStartNew: (
+    companyName: string,
+    gameMode: GameMode,
+    selectedTechBranch: TechBranchId | null,
+  ) => void;
   onOpenGuide: () => void;
   audioPrefs: AudioPrefs;
   onToggleBgm: () => void;
@@ -80,21 +94,34 @@ export function TitleScreen({
   const [companyNameInput, setCompanyNameInput] = useState<string>(
     () => savedState.companyName || DEFAULT_COMPANY_NAME,
   );
+  const [startModalStep, setStartModalStep] = useState<
+    'CLOSED' | 'MODE_SELECT' | 'TALENT_SELECT'
+  >('CLOSED');
+  const [chosenBranch, setChosenBranch] = useState<TechBranchId>(
+    () => savedState.selectedTechBranch ?? 'ROYAL',
+  );
   const displayTurn = Math.min(savedState.turn, savedState.maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
 
   const normalizedName =
     companyNameInput.trim().slice(0, 24) || DEFAULT_COMPANY_NAME;
 
-  const handleNewGameClick = () => {
+  const handleOpenModeModal = () => {
     if (
       hasProgress &&
       !window.confirm('当前已有进行中的存档，确定开启全新征程并覆盖旧进度吗？')
     ) {
       return;
     }
-    onStartNew(normalizedName);
+    setStartModalStep('MODE_SELECT');
   };
+
+  const savedModeLabel =
+    savedState.gameMode === 'TALENT' && savedState.selectedTechBranch
+      ? `天赋·${TECH_BRANCH_META[savedState.selectedTechBranch].name}`
+      : savedState.gameMode === 'TALENT'
+        ? '天赋模式'
+        : '正常模式';
 
   return (
     <div className="relative flex min-h-screen w-full flex-col justify-between overflow-hidden bg-[#160f0b] text-amber-50 select-none">
@@ -394,14 +421,14 @@ export function TitleScreen({
                   继续游戏
                 </span>
                 <span className="mt-0.5 text-[11px] font-bold text-amber-200/75">
-                  {normalizedName} · FY{fiscalYear} 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
+                  {normalizedName} · {savedModeLabel} · FY{fiscalYear} 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
                   {savedState.metrics.cash}万
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={handleNewGameClick}
+                onClick={handleOpenModeModal}
                 className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-6 py-3 text-amber-100/95"
               >
                 <RotateCcw className="h-4 w-4 text-amber-300" />
@@ -413,7 +440,7 @@ export function TitleScreen({
           ) : (
             <button
               type="button"
-              onClick={() => onStartNew(normalizedName)}
+              onClick={handleOpenModeModal}
               className="victorian-primary-btn flex-1 px-8 py-3.5 text-base tracking-[0.2em]"
             >
               <Sparkles className="h-5 w-5" />
@@ -438,8 +465,258 @@ export function TitleScreen({
       <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-amber-200/15 bg-[#120b07]/85 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-amber-100/65">
         <span>项目管理 · 客户关系 · 财务招采 · 方案研发 · 弱电工程 · 网络安全 · FDE</span>
         <span className="hidden sm:inline">❖</span>
-        <span>50 突发事件 · 38 系列项目 · 9 种手绘结局 · 6 首动态配乐</span>
+        <span>49 突发事件 · 50 月中插曲 · 38 系列项目 · 10 种结局 · 三大运营天赋</span>
       </footer>
+
+      {/* Modal 1: 选择游戏模式（正常模式 vs 天赋模式） */}
+      {startModalStep === 'MODE_SELECT' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140C07]/82 p-4 backdrop-blur-xs">
+          <div className="storybook-panel animate-pop-in w-full max-w-2xl overflow-hidden text-[#322318]">
+            <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+              <div className="flex items-center gap-2.5">
+                <span className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]">
+                  <Compass className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="font-storybook text-lg font-black tracking-wide">
+                    选择游戏模式 · {normalizedName}
+                  </h2>
+                  <p className="text-[11px] text-[#E6CFA3]">
+                    决定本局 24 个月经营是否启用「运营天赋」系统
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStartModalStep('CLOSED')}
+                className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
+                aria-label="关闭弹窗"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 bg-[#FAF3E0] p-5 sm:grid-cols-2">
+              {/* 正常模式 */}
+              <button
+                type="button"
+                onClick={() => {
+                  setStartModalStep('CLOSED');
+                  onStartNew(normalizedName, 'NORMAL', null);
+                }}
+                className="group flex flex-col justify-between rounded-2xl border-2 border-[#322318] bg-white/95 p-5 text-left shadow-[4px_4px_0px_#322318] transition hover:-translate-y-0.5 hover:bg-[#FFFBF0]"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#322318] bg-[#EAE0CC] text-[#322318]">
+                      <Shield className="h-5 w-5" />
+                    </span>
+                    <span className="rounded-full border border-[#322318] bg-[#F5EAD2] px-2.5 py-0.5 text-[10px] font-black text-[#5C4532]">
+                      经典硬核
+                    </span>
+                  </div>
+                  <h3 className="font-storybook mt-3 text-xl font-black text-[#322318]">
+                    正常模式
+                  </h3>
+                  <p className="mt-1.5 text-xs font-bold leading-relaxed text-[#5C4532]">
+                    普通经营玩法，<strong>不包含运营天赋环节</strong>。全凭真实的招人配置、标书博弈、现金流调度与风险应对，在 24 个月内硬核求生！
+                  </p>
+                  <ul className="mt-3 space-y-1 text-[11px] font-bold text-[#6E5641]">
+                    <li>• 纯粹原版数值与规则</li>
+                    <li>• 无运营天赋加成与额外入口</li>
+                    <li>• 考验最扎实的经营基本功</li>
+                  </ul>
+                </div>
+
+                <div className="mt-5 flex items-center justify-center gap-1.5 rounded-full border-2 border-[#322318] bg-[#322318] py-2 text-xs font-black text-[#FAF3E0] transition group-hover:bg-[#4A3423]">
+                  <Play className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                  进入正常模式
+                </div>
+              </button>
+
+              {/* 天赋模式 */}
+              <button
+                type="button"
+                onClick={() => setStartModalStep('TALENT_SELECT')}
+                className="group flex flex-col justify-between rounded-2xl border-2 border-[#8A5410] bg-gradient-to-b from-[#FFF8E6] to-[#F7E7C4] p-5 text-left shadow-[4px_4px_0px_#322318] transition hover:-translate-y-0.5 hover:brightness-[1.02]"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#322318] bg-[#F2C96B] text-[#322318]">
+                      <Crown className="h-5 w-5 text-[#7A4409]" />
+                    </span>
+                    <span className="rounded-full border border-[#8A5410] bg-[#D97724] px-2.5 py-0.5 text-[10px] font-black text-white">
+                      三大流派 · 30 项天赋
+                    </span>
+                  </div>
+                  <h3 className="font-storybook mt-3 text-xl font-black text-[#322318]">
+                    天赋模式
+                  </h3>
+                  <p className="mt-1.5 text-xs font-bold leading-relaxed text-[#4B3626]">
+                    开启<strong>「运营天赋」</strong>系统！开局从<strong>暗黑商人 / 运营大师 / 超人领袖</strong>三大专精路线中择一修炼，解锁颠覆规则的终极奥义！
+                  </p>
+                  <ul className="mt-3 space-y-1 text-[11px] font-bold text-[#7A4B16]">
+                    <li>• 🕶️ 暗黑商人：免审计熔断 · 无限连抽博彩</li>
+                    <li>• ⚙️ 运营大师：效率登峰 · 零延期自动推进</li>
+                    <li>• ⚡ 超人领袖：命运重掷 · 多动免送医</li>
+                  </ul>
+                </div>
+
+                <div className="victorian-primary-btn mt-5 w-full py-2 text-xs">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  下一步：选择运营天赋路线 →
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: 天赋模式专属 · 三大运营天赋路线选择面板 */}
+      {startModalStep === 'TALENT_SELECT' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140C07]/86 p-3 backdrop-blur-xs sm:p-5">
+          <div className="storybook-panel animate-pop-in flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden text-[#322318]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] bg-[#322318] px-5 py-3.5 text-[#FAF3E0]">
+              <div className="flex items-center gap-2.5">
+                <span className="brass-icon-btn flex h-9 w-9 items-center justify-center text-[#322318]">
+                  <Crown className="h-5 w-5 text-[#8A5410]" />
+                </span>
+                <div>
+                  <h2 className="font-storybook text-lg font-black tracking-wide sm:text-xl">
+                    选择本局运营天赋路线（三选一 · 专精修炼）
+                  </h2>
+                  <p className="text-[11px] text-[#E6CFA3]">
+                    单轨约 9 月成型 · 双轨约 18 月齐备 · L6 终极奥义约第 20–21 月大成
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStartModalStep('CLOSED')}
+                className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
+                aria-label="关闭弹窗"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-4 sm:p-5">
+              <div className="grid gap-4 lg:grid-cols-3">
+                {TECH_BRANCH_ORDER.map((bId) => {
+                  const meta = TECH_BRANCH_META[bId];
+                  const bNodes = getBranchNodes(bId);
+                  const l1 = bNodes.find((n) => n.tier === 1)!;
+                  const l6 = bNodes.find((n) => n.tier === 6)!;
+                  const isSelected = chosenBranch === bId;
+                  return (
+                    <div
+                      key={bId}
+                      onClick={() => setChosenBranch(bId)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setChosenBranch(bId);
+                        }
+                      }}
+                      className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 bg-white/95 text-left transition ${
+                        isSelected
+                          ? 'border-[#D97724] shadow-[5px_5px_0px_#322318] ring-4 ring-[#F2C96B]/65 -translate-y-1'
+                          : 'border-[#322318] shadow-[3px_3px_0px_#322318] opacity-90 hover:opacity-100'
+                      }`}
+                    >
+                      {/* Bespoke Illustrated Portrait Banner */}
+                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b-2 border-[#322318] bg-[#1C120B]">
+                        <img
+                          src={meta.artwork}
+                          alt={meta.name}
+                          className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#1A1008]/95 via-[#1A1008]/55 to-transparent" />
+                        <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between gap-2">
+                          <div>
+                            <div className="font-storybook flex items-center gap-1.5 text-lg font-black text-amber-100 drop-shadow">
+                              <span>{meta.icon}</span>
+                              <span>{meta.name}</span>
+                            </div>
+                            <div className="text-[11px] font-bold text-amber-200/90">
+                              {meta.subtitle}
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-[#D97724] px-2.5 py-0.5 text-[10px] font-black text-white shadow">
+                              <CheckCircle2 className="h-3 w-3" />
+                              已选定
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Details */}
+                      <div className="flex flex-1 flex-col justify-between p-3.5">
+                        <div>
+                          <p className="text-xs font-bold leading-relaxed text-[#4B3626]">
+                            {meta.tagline}
+                          </p>
+                          <div className="mt-2.5 space-y-2 text-[11px]">
+                            <div className="rounded-lg border border-[#322318]/25 bg-[#FAF3E0] p-2">
+                              <div className="font-black text-[#8B4A1B]">
+                                L1 启蒙（{l1.durationMonths}月 · {l1.cost}万）：{l1.name}
+                              </div>
+                              <div className="mt-0.5 text-[#4B3626]">
+                                {l1.effectSummary}
+                              </div>
+                            </div>
+                            <div className="rounded-lg border border-[#322318]/25 bg-[#F5EAD2] p-2">
+                              <div className="font-black text-[#322318]">
+                                双轨演进：{meta.leftLaneName} × {meta.rightLaneName}
+                              </div>
+                              <div className="mt-0.5 text-[#5C4532]">
+                                左右双轨共 8 项进阶天赋（每项 2 个月）
+                              </div>
+                            </div>
+                            <div className="rounded-lg border-2 border-[#C59449] bg-[#FFF8E6] p-2">
+                              <div className="font-black text-[#8A5410]">
+                                👑 L6 终极奥义（{l6.durationMonths}月 · {l6.cost}万）：{l6.name}
+                              </div>
+                              <div className="mt-0.5 text-[#4B3626]">
+                                {l6.effectSummary}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#322318] bg-[#EADBC0] px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setStartModalStep('MODE_SELECT')}
+                className="comic-btn inline-flex items-center gap-1.5 rounded-full bg-[#FAF3E0] px-4 py-2 text-xs font-black text-[#322318] hover:bg-[#F2E5C8]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回模式选择
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStartModalStep('CLOSED');
+                  onStartNew(normalizedName, 'TALENT', chosenBranch);
+                }}
+                className="victorian-primary-btn px-7 py-2.5 text-sm"
+              >
+                <Sparkles className="h-4 w-4" />
+                选定【{TECH_BRANCH_META[chosenBranch].name}】· 正式启航！
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -36,6 +36,47 @@ export interface FdePassiveSkill {
 
 export type CompanyScaleTier = 1 | 2 | 3;
 
+export type TechBranchId = 'DARK' | 'ROYAL' | 'HERO';
+
+export type TechId =
+  | 'DARK_L1'
+  | 'DARK_L2A'
+  | 'DARK_L2B'
+  | 'DARK_L3A'
+  | 'DARK_L3B'
+  | 'DARK_L4A'
+  | 'DARK_L4B'
+  | 'DARK_L5A'
+  | 'DARK_L5B'
+  | 'DARK_L6'
+  | 'ROYAL_L1'
+  | 'ROYAL_L2A'
+  | 'ROYAL_L2B'
+  | 'ROYAL_L3A'
+  | 'ROYAL_L3B'
+  | 'ROYAL_L4A'
+  | 'ROYAL_L4B'
+  | 'ROYAL_L5A'
+  | 'ROYAL_L5B'
+  | 'ROYAL_L6'
+  | 'HERO_L1'
+  | 'HERO_L2A'
+  | 'HERO_L2B'
+  | 'HERO_L3A'
+  | 'HERO_L3B'
+  | 'HERO_L4A'
+  | 'HERO_L4B'
+  | 'HERO_L5A'
+  | 'HERO_L5B'
+  | 'HERO_L6';
+
+export interface ActiveTechResearch {
+  techId: TechId;
+  totalMonths: number;
+  remainingMonths: number;
+  startedTurn: number;
+}
+
 export type StaffNegativeEventType =
   | 'GOSSIP' // 传闲话：1-3月每月降 2 士气
   | 'SLACKING' // 怠工摸鱼：1-6月自身效率 -30%
@@ -115,6 +156,8 @@ export interface DeferredPayment {
   originalTurn: number;
   dueTurn: number;
   delayMonths: number;
+  paymentKind?: 'GOV_RETENTION' | 'ENTERPRISE_DELAY';
+  revenueBucket?: 'IN_HOUSE' | 'OUTSOURCED_MGMT' | 'OUTSOURCING';
 }
 
 export type BuffItemId =
@@ -501,6 +544,13 @@ export interface MonthlyReport {
     prizeText: string;
     dismissed: boolean;
   };
+  completedTech?: {
+    techId: TechId;
+    name: string;
+    branch: TechBranchId;
+    effectSummary: string;
+  };
+  techProgressNote?: string;
 }
 
 export type EvaluationGrade = 'S' | 'A' | 'B' | 'C' | 'D';
@@ -548,6 +598,17 @@ export interface HistoryPoint {
 export interface CareerStats {
   totalRevenue: number;
   totalExpense: number;
+  // 24 个月全周期损益科目明细（供终局整体财务报表使用）
+  inHouseRevenueTotal?: number;
+  outsourcedMgmtRevenueTotal?: number;
+  staffOutsourcingRevenueTotal?: number;
+  otherRevenueTotal?: number;
+  subcontractCostTotal?: number;
+  projectDirectCostTotal?: number;
+  payrollExpenseTotal?: number;
+  overheadExpenseTotal?: number;
+  moraleWelfareExpenseTotal?: number;
+  fineAndAuditExpenseTotal?: number;
   completedProjects: number;
   internalProjectsCompleted: number;
   outsourcedMgmtCompleted: number;
@@ -557,6 +618,8 @@ export interface CareerStats {
   hiredCount: number;
   firedCount: number;
   fdeCultivatedCount: number;
+  traineesPromotedCount?: number;
+  attritionCount?: number;
   auditsSurvived: number;
   risksExploded: number;
   beggingCount: number;
@@ -564,9 +627,12 @@ export interface CareerStats {
   lotteryWinnersCount: number;
 }
 
+export type GameMode = 'NORMAL' | 'TALENT';
+
 export interface GameState {
   version: number;
   companyName: string; // 公司名称（默认 Aethereal，可在开局页面自定义）
+  gameMode: GameMode; // NORMAL = 正常模式（无运营天赋）；TALENT = 天赋模式（含运营天赋）
   turn: number;
   maxTurns: number;
   phase: TurnPhase;
@@ -583,6 +649,14 @@ export interface GameState {
   auditRisks: AuditRisk[];
   internalCompletedThisQuarter: number;
   inHouseProductCounter: number;
+
+  // 运营天赋系统（天赋模式下初始三选一锁线，单轨 9 月 / 双轨 18 月 / 终极 20-21 月）
+  selectedTechBranch: TechBranchId | null;
+  unlockedTechIds: TechId[];
+  activeTechResearch: ActiveTechResearch | null;
+  eventRerolledThisTurn: boolean;
+  firefightUsesThisTurn: number;
+  lotteryUsesThisTurn: number; // 暗黑商人 L6 空手套白狼：本回合已连续博彩次数（上限 10 次或负资产为止）
 
   // Phase 1 月结数据
   pendingReport: MonthlyReport | null;

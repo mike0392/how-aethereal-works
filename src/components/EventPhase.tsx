@@ -1,5 +1,12 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Dices,
+  Sparkles,
+} from 'lucide-react';
 import { getCompanyScaleConfig } from '../data/buffItems';
+import { getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import type { EventCategory, EventOption, GameState } from '../types/game';
@@ -91,6 +98,9 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
   const catInfo = CATEGORY_STAMP[currentEvent.category];
   const scaleMult = getCompanyScaleConfig(companyScaleTier).eventMoneyMultiplier;
   const isConfirmed = Boolean(selectedEventOptionId);
+  const techMods = getTechModifiers(state.unlockedTechIds);
+  const canReroll =
+    !isConfirmed && techMods.canRerollEvent && !state.eventRerolledThisTurn;
 
   return (
     <section className="mx-auto max-w-5xl space-y-5">
@@ -261,9 +271,29 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
           {/* Pre-Confirm Action Bar */}
           {!isConfirmed && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <span className="text-xs font-bold text-[#7A614A]">
-                💡 提示：点击确认前可随时改选其他方案，绝不误触锁死。
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[#7A614A]">
+                  💡 提示：点击确认前可随时改选其他方案，绝不误触锁死。
+                </span>
+                {techMods.canRerollEvent && (
+                  <button
+                    type="button"
+                    disabled={!canReroll}
+                    onClick={() => {
+                      audioEngine.playSfx('flip');
+                      dispatch({ type: 'REROLL_EVENT' });
+                    }}
+                    className={`comic-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black ${
+                      canReroll
+                        ? 'bg-[#7A3E10] text-amber-100 hover:bg-[#994F14]'
+                        : 'bg-[#E3D5BA] text-[#7A614A]'
+                    }`}
+                  >
+                    <Dices className="h-3.5 w-3.5" />
+                    {canReroll ? '重掷命运（免费换事件）' : '本月已重掷命运'}
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 disabled={!draftEventOptionId}

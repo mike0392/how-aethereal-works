@@ -8,7 +8,9 @@ import type {
   ProjectTemplate,
   Staff,
   StaffRole,
+  TechId,
 } from '../types/game';
+import { getTechModifiers } from './techTree';
 
 /**
  * 38 个项目完整牌库（原 18 个 + 新增 20 个，覆盖科技创新、航天、网络安全、基础建设、弱电装修、系统开发）
@@ -847,12 +849,14 @@ export function calculateEffectiveBidWinRate(
   opp: Pick<ProjectOpportunity, 'hasCompetitor' | 'baseBidWinRate'>,
   metrics: GameMetrics,
   staff: Staff[],
+  unlockedTechIds?: TechId[],
 ): {
   base: number;
   complianceBonus: number;
   staffBonus: number;
   cashBonus: number;
   finBonus: number;
+  techBonus: number;
   finalRate: number;
 } {
   if (!opp.hasCompetitor) {
@@ -862,9 +866,11 @@ export function calculateEffectiveBidWinRate(
       staffBonus: 0,
       cashBonus: 0,
       finBonus: 0,
+      techBonus: 0,
       finalRate: 100,
     };
   }
+  const mods = getTechModifiers(unlockedTechIds);
   const base = Math.max(30, Math.min(100, opp.baseBidWinRate));
   const complianceBonus = Math.max(
     0,
@@ -877,12 +883,24 @@ export function calculateEffectiveBidWinRate(
   const cashBonus = metrics.cash >= 260 ? 6 : metrics.cash >= 130 ? 3 : 0;
   const finCount = staff.filter((s) => s.role === 'FIN').length;
   const finBonus = finCount >= 2 ? 6 : finCount === 1 ? 4 : 0;
+  const techBonus = mods.extraBidWinRate;
 
   const finalRate = Math.max(
     30,
-    Math.min(100, base + complianceBonus + staffBonus + cashBonus + finBonus),
+    Math.min(
+      100,
+      base + complianceBonus + staffBonus + cashBonus + finBonus + techBonus,
+    ),
   );
-  return { base, complianceBonus, staffBonus, cashBonus, finBonus, finalRate };
+  return {
+    base,
+    complianceBonus,
+    staffBonus,
+    cashBonus,
+    finBonus,
+    techBonus,
+    finalRate,
+  };
 }
 
 /**
@@ -896,6 +914,7 @@ export function drawProjectOpportunities(
   activeTemplateIds: string[],
   completedTemplateIds: string[],
   turn: number,
+  unlockedTechIds?: TechId[],
 ): ProjectOpportunity[] {
   const activeSet = new Set(activeTemplateIds);
   const completedSet = new Set(completedTemplateIds);
@@ -962,7 +981,7 @@ export function drawProjectOpportunities(
   return shuffledDeck.map((tpl) => {
     const mode: ProjectDeliveryMode =
       Math.random() < outProb ? 'OUTSOURCED_MGMT' : 'IN_HOUSE';
-    return instantiateOpportunity(tpl, reputation, mode);
+    return instantiateOpportunity(tpl, reputation, mode, unlockedTechIds);
   });
 }
 
@@ -970,6 +989,7 @@ function instantiateOpportunity(
   tpl: ProjectTemplate,
   reputation: number,
   deliveryMode: ProjectDeliveryMode,
+  unlockedTechIds?: TechId[],
 ): ProjectOpportunity {
   const isInternal = Math.random() < tpl.internalChance;
   // 外部市场单细分为【政府单】与【企业单】，两者均不增加考核值
@@ -983,13 +1003,16 @@ function instantiateOpportunity(
   const repMultiplier = 0.94 + Math.min(100, Math.max(0, reputation)) * 0.002;
   const rawBudget = randInt(tpl.minBudget, tpl.maxBudget) * repMultiplier;
   // 政府单金额显著高于同等级企业单（+28%），内部单偏低（0.78x）
+  // 自研项目利润降至原先 70%–80%
   const budgetScale =
     clientType === 'INTERNAL'
       ? 0.78
       : clientType === 'GOVERNMENT'
         ? 1.28
         : 1.0;
-  const totalBudget = Math.round(rawBudget * budgetScale);
+  const inHouseProfitFactor =
+    deliveryMode === 'IN_HOUSE' ? 0.7 + Math.random() * 0.1 : 1.0;
+  const totalBudget = Math.round(rawBudget * budgetScale * inHouseProfitFactor);
 
   let requiredRoles: StaffRole[] = [...tpl.requiredRoles];
   let hardGateRoles: StaffRole[] = [...(tpl.hardGateRoles ?? [])];
@@ -1028,19 +1051,25 @@ function instantiateOpportunity(
               ? 0.85
               : clientType === 'GOVERNMENT'
                 ? 1.25
-                : 1.0),
+                : 1.0) *
+            inHouseProfitFactor,
         )
       : 0;
 
   const finalTotalBudget =
     tpl.category === 'OUTSOURCING' ? monthlyPayout * durationMonths : totalBudget;
 
+  // 完成项目对口碑和考核的增幅下调
   const reputationReward = isInternal
-    ? Math.max(2, Math.round(tpl.reputationReward * 0.65))
-    : Math.max(3, tpl.reputationReward);
+    ? Math.max(1, Math.round(tpl.reputationReward * 0.45))
+    : Math.max(2, Math.round(tpl.reputationReward * 0.65));
 
-  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分，且单项目上限 15！
-  const kpiReward = clientType === 'INTERNAL' ? Math.min(15, tpl.kpiReward + 6) : 0;
+  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分（增幅下调，且受单项目上限限制）！
+  const mods = getTechModifiers(unlockedTechIds);
+  const kpiReward =
+    clientType === 'INTERNAL'
+      ? Math.min(mods.projectKpiCap, Math.max(3, Math.round(tpl.kpiReward * 0.6) + 2))
+      : 0;
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
 
@@ -1128,7 +1157,7 @@ export function createStarterProject(): Project {
     clientType: 'INTERNAL',
     description: '上任前遗留的小型自研内控项目，已推进 25%，由 Rona 与 CoCo 联手跟进。',
     isInternal: true,
-    totalBudget: 62,
+    totalBudget: 47,
     upfrontCost: 0,
     monthlyPayout: 0,
     durationMonths: 3,
@@ -1139,8 +1168,8 @@ export function createStarterProject(): Project {
     fixedComboRequired: false,
     complianceRequirement: 65,
     complianceShield: 0,
-    kpiReward: 11,
-    reputationReward: 3,
+    kpiReward: 7,
+    reputationReward: 2,
     assignedStaffIds: ['starter_rona', 'starter_coco'],
     lockedStaffIds: [],
     budgetTier: 'STANDARD',

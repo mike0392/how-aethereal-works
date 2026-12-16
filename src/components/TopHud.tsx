@@ -6,6 +6,7 @@ import {
   Bug,
   ChevronDown,
   ChevronUp,
+  Cpu,
   Heart,
   Home,
   Music,
@@ -22,6 +23,11 @@ import {
   type AudioPrefs,
   type BgmMood,
 } from '../engine/audioEngine';
+import {
+  getBranchNodes,
+  TECH_BRANCH_META,
+  TECH_NODE_MAP,
+} from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
 import type { GameState, TurnPhase } from '../types/game';
 
@@ -30,6 +36,7 @@ interface TopHudProps {
   dispatch: React.Dispatch<GameAction>;
   onBackToTitle: () => void;
   onOpenGuide: () => void;
+  onOpenTechTree: () => void;
   audioPrefs: AudioPrefs;
   currentMood: BgmMood;
   onToggleBgm: () => void;
@@ -49,6 +56,7 @@ export function TopHud({
   dispatch,
   onBackToTitle,
   onOpenGuide,
+  onOpenTechTree,
   audioPrefs,
   currentMood,
   onToggleBgm,
@@ -134,6 +142,46 @@ export function TopHud({
 
           {/* Right Circular Brass-Rimmed Vector Controls */}
           <div className="flex items-center gap-1.5">
+            {state.gameMode === 'TALENT' &&
+              (() => {
+                const branch = state.selectedTechBranch;
+                const unlockedCnt = branch
+                  ? getBranchNodes(branch).filter((n) =>
+                      state.unlockedTechIds.includes(n.id),
+                    ).length
+                  : 0;
+                const activeNode = state.activeTechResearch
+                  ? TECH_NODE_MAP[state.activeTechResearch.techId]
+                  : null;
+                return (
+                  <button
+                    type="button"
+                    onClick={onOpenTechTree}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black transition ${
+                      activeNode
+                        ? 'border-amber-300 bg-[#4A2E14] text-amber-100 hover:bg-[#5E3A19]'
+                        : 'border-[#F2C96B] bg-[#D97724] text-white shadow-[0_0_10px_rgba(217,119,36,0.45)] hover:bg-[#C26519]'
+                    }`}
+                    title={
+                      activeNode
+                        ? `修炼中：${activeNode.name}（剩 ${state.activeTechResearch?.remainingMonths} 月）`
+                        : branch
+                          ? `点击打开「${TECH_BRANCH_META[branch].name}」运营天赋面板`
+                          : '点击选择本局运营天赋路线'
+                    }
+                  >
+                    <Cpu className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {activeNode
+                        ? `修炼中 ${state.activeTechResearch?.remainingMonths}月`
+                        : branch
+                          ? `运营天赋 ${unlockedCnt}/10`
+                          : '选运营天赋！'}
+                    </span>
+                  </button>
+                );
+              })()}
+
             <button
               type="button"
               onClick={onToggleBgm}

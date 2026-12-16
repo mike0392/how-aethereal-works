@@ -160,13 +160,13 @@ export const PROJECT_CLIENT_META: Record<
     label: '外部·政府单',
     shortLabel: '政府单',
     badgeClass: 'bg-[#3A5A78] text-[#FAF3E0] border-[#1F3549]',
-    ruleHint: '金额更高 · 全规模必竞标 · 需合规≥50 · 次月锁死人员 · 不增考核分',
+    ruleHint: '金额更高 · 全规模必竞标 · 需合规≥50 · 次月锁人 · 完工回款90%（余10%三月后付） · 不增考核',
   },
   ENTERPRISE: {
     label: '外部·企业单',
     shortLabel: '企业单',
     badgeClass: 'bg-[#5A6E4E] text-[#FAF3E0] border-[#2E3D26]',
-    ruleHint: '门槛宽松 · 不锁死人员 · 20% 概率延期 1–3 月回款 · 不增考核分',
+    ruleHint: '门槛宽松 · 不锁死人员 · 35% 概率延期 1–3 月回款 · 不增考核分',
   },
 };
 

@@ -28,6 +28,7 @@ import {
   calculateEffectiveBidWinRate,
   getUnlockedMaxScaleTier,
 } from '../data/projects';
+import { getEffectiveBuffPrice, getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import {
@@ -87,6 +88,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
   const staffMap = new Map(staff.map((s) => [s.id, s]));
   const totalOwnedBuffs = Object.values(buffInventory).reduce((a, b) => a + b, 0);
   const unlockedTier = getUnlockedMaxScaleTier(metrics.reputation);
+  const techMods = getTechModifiers(state.unlockedTechIds);
 
   const getProjectRoleTab = (projectId: string) => roleTabs[projectId] ?? 'ALL';
 
@@ -194,27 +196,33 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
                     <div className="mt-2">
-                      {item.purchasable ? (
-                        <button
-                          type="button"
-                          disabled={atCap || metrics.cash < item.price}
-                          onClick={() => {
-                            audioEngine.playSfx('coin');
-                            dispatch({
-                              type: 'BUY_BUFF_TO_INVENTORY',
-                              buffId: item.id,
-                            });
-                          }}
-                          className="comic-btn w-full rounded-full bg-[#F2C96B] py-1 text-[11px] font-black text-[#322318] hover:bg-[#E5B852]"
-                        >
-                          {atCap
-                            ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
-                            : `购入囤货 (-${item.price}万)`}
-                        </button>
-                      ) : (
+                      {item.purchasable ? (() => {
+                        const effPrice = getEffectiveBuffPrice(
+                          item.price,
+                          state.unlockedTechIds,
+                        );
+                        return (
+                          <button
+                            type="button"
+                            disabled={atCap || metrics.cash < effPrice}
+                            onClick={() => {
+                              audioEngine.playSfx('coin');
+                              dispatch({
+                                type: 'BUY_BUFF_TO_INVENTORY',
+                                buffId: item.id,
+                              });
+                            }}
+                            className="comic-btn w-full rounded-full bg-[#F2C96B] py-1 text-[11px] font-black text-[#322318] hover:bg-[#E5B852]"
+                          >
+                            {atCap
+                              ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
+                              : `购入囤货 (-${effPrice}万)`}
+                          </button>
+                        );
+                      })() : (
                         <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] py-1 text-center text-[10px] font-bold text-[#664F3B]">
                           {item.id === 'PRODUCTIZATION_KIT'
-                            ? '每完成 3 单自研自动沉淀 1-2 次'
+                            ? `每完成 ${techMods.productizationThreshold} 单自研自动沉淀 1-2 次`
                             : '仅通过【商务接待】获取'}
                         </div>
                       )}
@@ -332,9 +340,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const estNetProfit = isOutsourcedMgmt
                 ? roundMoney(opp.totalBudget * opp.profitMarginRate)
                 : opp.totalBudget;
-              const bidInfo = calculateEffectiveBidWinRate(opp, metrics, staff);
+              const bidInfo = calculateEffectiveBidWinRate(
+                opp,
+                metrics,
+                staff,
+                state.unlockedTechIds,
+              );
               const blockedByGovCompliance =
-                opp.clientType === 'GOVERNMENT' && metrics.compliance < 50;
+                opp.clientType === 'GOVERNMENT' &&
+                metrics.compliance < 50 &&
+                !techMods.bypassGovComplianceGate;
 
               const canAccept =
                 opp.decision === 'PENDING' &&
@@ -630,8 +645,12 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                 proj,
                 assignedStaff,
                 metrics.morale,
+                state.unlockedTechIds,
               );
-              const tierMonthlyCost = getBudgetTierMonthlyCost(proj);
+              const tierMonthlyCost = getBudgetTierMonthlyCost(
+                proj,
+                state.unlockedTechIds,
+              );
               const estProfit = getProjectEstimatedProfit(proj);
               const tenPctProfit = Math.max(2, Math.round(estProfit * 0.1));
               const fivePctProfit = Math.max(1, Math.round(estProfit * 0.05));
@@ -785,7 +804,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                           {proj.requiredRoles
                             .map((r) => STAFF_ROLE_META[r].label)
                             .join(' + ')}
-                          ）
+                          ；<span className="text-[#C2410C]">*</span> 为所需职业）
                         </span>
                         {locksStaff && (
                           <span className="flex items-center gap-0.5 text-[10px] text-[#22425D]">
@@ -809,6 +828,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                               proj.lockedStaffIds.includes(m.id) ||
                               m.status === 'LOCKED_OUTSOURCING';
                             const isSick = m.activeDebuff?.type === 'SICK_LEAVE';
+                            const isRequiredRole = proj.requiredRoles.includes(m.role);
                             return (
                               <span
                                 key={m.id}
@@ -820,7 +840,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       : STAFF_ROLE_META[m.role].badgeClass
                                 }`}
                               >
-                                {m.name} ({STAFF_ROLE_META[m.role].label}·效{m.efficiency}
+                                {m.name}
+                                {isRequiredRole && (
+                                  <span
+                                    className="font-black text-[#C2410C]"
+                                    title="该员工所属职业为本项目所需职业"
+                                  >
+                                    *
+                                  </span>
+                                )}{' '}
+                                ({STAFF_ROLE_META[m.role].label}·效{m.efficiency}
                                 {isSick ? ' 病假' : ''}
                                 {m.activeDebuff?.type === 'SLACKING' ? ' 摸鱼' : ''}
                                 {m.status === 'TRAINING_FDE' ? ' 培养50%' : ''})
@@ -897,6 +926,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                               const blockedTrainingLock =
                                 locksStaff && m.status === 'TRAINING_FDE';
                               const isSick = m.activeDebuff?.type === 'SICK_LEAVE';
+                              const isRequiredRole = proj.requiredRoles.includes(m.role);
                               return (
                                 <button
                                   key={m.id}
@@ -910,19 +940,31 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       staffId: m.id,
                                     });
                                   }}
-                                  className="comic-btn inline-flex items-center gap-1 rounded-full bg-[#FAF3E0] px-2.5 py-1 text-[11px] font-black text-[#322318] hover:bg-[#F2D59B]"
+                                  className={`comic-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black text-[#322318] hover:bg-[#F2D59B] ${
+                                    isRequiredRole
+                                      ? 'bg-[#FEF3DC] ring-1 ring-[#C2410C]/45'
+                                      : 'bg-[#FAF3E0]'
+                                  }`}
                                   title={
                                     blockedTrainingLock
                                       ? 'FDE 培养期间不可进入会锁人的政府单'
                                       : isSick
                                         ? '该员工本月请病假，指派后本月无法出力'
-                                        : `效率 ${m.efficiency}${
+                                        : `${isRequiredRole ? '★ 本项目所需职业 · ' : ''}效率 ${m.efficiency}${
                                             m.tier === 'TRAINEE' ? ' · 管培生' : ''
                                           }`
                                   }
                                 >
                                   <UserPlus className="h-3 w-3" />
-                                  {m.name}·{STAFF_ROLE_META[m.role].label}(效
+                                  <span>
+                                    {m.name}
+                                    {isRequiredRole && (
+                                      <span className="ml-0.5 font-black text-[#C2410C]">
+                                        *
+                                      </span>
+                                    )}
+                                  </span>
+                                  ·{STAFF_ROLE_META[m.role].label}(效
                                   {m.efficiency}
                                   {m.tier === 'TRAINEE' ? '·管' : ''}
                                   {isSick ? '·病假' : ''})
@@ -1038,7 +1080,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
                                       title={
                                         wasBought
-                                          ? `撤回并原价退款 +${BUFF_ITEMS[bId].price}万`
+                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds)}万`
                                           : '撤回并退回公司道具箱库存 +1'
                                       }
                                     >
@@ -1063,12 +1105,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                               const wasBought =
                                 proj.purchasedBuffIdThisTurn === item.id;
                               const owned = buffInventory[item.id];
+                              const effPrice = getEffectiveBuffPrice(
+                                item.price,
+                                state.unlockedTechIds,
+                              );
                               const canUseFromBag = owned > 0;
                               const canBuyNow =
                                 !canUseFromBag &&
                                 item.purchasable &&
                                 !proj.purchasedBuffThisTurn &&
-                                metrics.cash >= item.price;
+                                metrics.cash >= effPrice;
 
                               return (
                                 <button
@@ -1132,15 +1178,15 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                     >
                                       {active
                                         ? wasBought
-                                          ? `已现购 -${item.price}万（撤回退款）`
+                                          ? `已现购 -${effPrice}万（撤回退款）`
                                           : '已用库存（撤回退箱）'
                                         : canUseFromBag
                                           ? '免费用库存'
                                           : !item.purchasable
                                             ? '非卖品'
                                             : proj.purchasedBuffThisTurn
-                                              ? `需 ${item.price}万(本月已购1款)`
-                                              : `现买 -${item.price}万`}
+                                              ? `需 ${effPrice}万(本月已购1款)`
+                                              : `现买 -${effPrice}万`}
                                     </span>
                                   </div>
 

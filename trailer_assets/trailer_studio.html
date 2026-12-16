@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>《何以美好》HOW AETHEREAL WORKS · 官方大场面宣传片</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0604;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      color: #f8ecd2;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+      display: block;
+      background: #0a0604;
+    }
+    #hud {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      z-index: 20;
+      background: rgba(24, 15, 9, 0.85);
+      border: 1px solid rgba(212, 165, 86, 0.6);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    #hud button {
+      background: linear-gradient(180deg, #e79c3a, #b86016);
+      color: #fff;
+      border: 1px solid #f7d996;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    body.recording #hud { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <div id="hud">
+    <span id="status">加载素材中…</span>
+    <button id="playBtn" onclick="startInteractivePlay()">▶ 播放宣传片（含交响配乐）</button>
+  </div>
+
+  <script>
+    const W = 1920;
+    const H = 1080;
+    const DURATION = 45.0;
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    const ASSETS = {
+      titleBg: '/public/images/title-bg.jpg',
+      logo: '/public/images/aethereal-logo-gold.png',
+      darkMerchant: '/public/images/talents/talent_dark_merchant.jpg',
+      opsMaster: '/public/images/talents/talent_ops_master.jpg',
+      superLeader: '/public/images/talents/talent_super_leader.jpg',
+      ipoBell: '/public/images/endings/end_ipo_bell.jpg',
+      sweatshop: '/public/images/endings/end_sweatshop.jpg',
+      ssTitle: '/trailer_assets/screenshots/01_title.png',
+      ssMode: '/trailer_assets/screenshots/02_mode_select.png',
+      ssTalentSelect: '/trailer_assets/screenshots/03_talent_select.png',
+      ssBriefing: '/trailer_assets/screenshots/04_briefing.png',
+      ssTalentTree: '/trailer_assets/screenshots/05_talent_tree.png',
+      ssHr: '/trailer_assets/screenshots/06_hr_cards.png',
+      ssProjectsDeck: '/trailer_assets/screenshots/07_projects_deck.png',
+      ssProjectsAlloc: '/trailer_assets/screenshots/08_projects_alloc.png',
+      ssEvent: '/trailer_assets/screenshots/09_event_card.png',
+      ssExec: '/trailer_assets/screenshots/10_exec_action.png',
+      ssSettlement: '/trailer_assets/screenshots/11_settlement.png',
+    };
+
+    const imgs = {};
+    let audioBuffer = null;
+    let assetsReady = false;
+
+    // Deterministic seeded embers
+    const EMBERS = Array.from({ length: 85 }, (_, i) => {
+      const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+      const r1 = s - Math.floor(s);
+      const s2 = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+      const r2 = s2 - Math.floor(s2);
+      const s3 = Math.sin(i * 419.2 + 77.1) * 43758.5453;
+      const r3 = s3 - Math.floor(s3);
+      return {
+        x: r1 * W,
+        y: r2 * H,
+        speed: 35 + r3 * 95,
+        size: 2.0 + r1 * 5.2,
+        drift: (r2 - 0.5) * 45,
+        phase: r3 * Math.PI * 2,
+      };
+    });
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('Failed to load ' + src));
+        im.src = src;
+      });
+    }
+
+    async function loadAllAssets() {
+      const entries = Object.entries(ASSETS);
+      await Promise.all(
+        entries.map(async ([k, url]) => {
+          imgs[k] = await loadImage(url);
+        })
+      );
+      const resp = await fetch('/trailer_assets/trailer_bgm.wav');
+      const arr = await resp.arrayBuffer();
+      const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+      audioBuffer = await tmpCtx.decodeAudioData(arr);
+      await tmpCtx.close();
+      assetsReady = true;
+      document.getElementById('status').textContent = '1920×1080 实机宣传片已就绪（45秒）';
+      renderFrame(0);
+    }
+
+    // Easing helpers
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
+    const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(x)));
+    const easeInOutSine = (x) => -(Math.cos(Math.PI * clamp(x)) - 1) / 2;
+    const easeOutBack = (x) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const t = clamp(x);
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    function drawCover(img, zoom = 1.0, panX = 0, panY = 0, alpha = 1.0) {
+      if (!img) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const ir = img.width / img.height;
+      const cr = W / H;
+      let dw, dh;
+      if (ir > cr) {
+        dh = H * zoom;
+        dw = dh * ir;
+      } else {
+        dw = W * zoom;
+        dh = dw / ir;
+      }
+      const dx = (W - dw) / 2 + panX;
+      const dy = (H - dh) / 2 + panY;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    function drawFramedPanel(img, opts = {}) {
+      const {
+        x = W / 2,
+        y = H / 2 + 12,
+        scale = 0.78,
+        angle = 0,
+        alpha = 1.0,
+        cropY = 0,
+        cropH = 1,
+        borderColor = '#d4a353',
+        glowColor = 'rgba(245, 185, 86, 0.35)',
+        badge = '',
+      } = opts;
+      if (!img || alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      const pw = W * scale;
+      const ph = H * scale * cropH;
+
+      // Dramatic drop shadow + brass glow
+      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+      ctx.shadowBlur = 45;
+      ctx.shadowOffsetY = 22;
+
+      // Outer dark frame
+      const r = 18;
+      ctx.fillStyle = '#1d120a';
+      roundRectPath(ctx, -pw / 2 - 10, -ph / 2 - 10, pw + 20, ph + 20, r + 4);
+      ctx.fill();
+
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = borderColor;
+      roundRectPath(ctx, -pw / 2 - 6, -ph / 2 - 6, pw + 12, ph + 12, r + 2);
+      ctx.stroke();
+
+      // Clipped screenshot
+      ctx.save();
+      roundRectPath(ctx, -pw / 2, -ph / 2, pw, ph, r);
+      ctx.clip();
+      ctx.drawImage(
+        img,
+        0,
+        img.height * cropY,
+        img.width,
+        img.height * cropH,
+        -pw / 2,
+        -ph / 2,
+        pw,
+        ph
+      );
+      // Subtle glossy top sheen
+      const sheen = ctx.createLinearGradient(0, -ph / 2, 0, -ph / 2 + ph * 0.25);
+      sheen.addColorStop(0, 'rgba(255,244,218,0.14)');
+      sheen.addColorStop(1, 'rgba(255,244,218,0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-pw / 2, -ph / 2, pw, ph * 0.25);
+      ctx.restore();
+
+      if (badge) {
+        ctx.save();
+        ctx.font = '900 22px "Microsoft YaHei", sans-serif';
+        const tw = ctx.measureText(badge).width + 36;
+        ctx.shadowColor = 'rgba(0,0,0,0.75)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = 'rgba(28, 16, 8, 0.92)';
+        ctx.strokeStyle = '#e5b865';
+        ctx.lineWidth = 2.5;
+        roundRectPath(ctx, -pw / 2 + 18, -ph / 2 + 14, tw, 38, 19);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = '#fde6b0';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badge, -pw / 2 + 36, -ph / 2 + 34);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function roundRectPath(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function drawVignette(strength = 0.78, tint = '14, 8, 5') {
+      const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.68);
+      g.addColorStop(0, `rgba(${tint}, 0)`);
+      g.addColorStop(0.68, `rgba(${tint}, ${strength * 0.45})`);
+      g.addColorStop(1, `rgba(${tint}, ${strength})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawEmbers(t, color = 'rgba(255, 200, 96, ', intensity = 1.0) {
+      ctx.save();
+      for (const e of EMBERS) {
+        const yy = (e.y - t * e.speed) % (H + 60);
+        const y = yy < -30 ? yy + H + 60 : yy;
+        const x = (e.x + Math.sin(t * 1.4 + e.phase) * e.drift + W) % W;
+        const a = (0.35 + 0.55 * Math.sin(t * 3.2 + e.phase)) * intensity;
+        if (a <= 0.02) continue;
+        const rad = e.size * (0.85 + 0.3 * Math.sin(t * 2 + e.phase));
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad * 3);
+        g.addColorStop(0, color + Math.min(1, a).toFixed(2) + ')');
+        g.addColorStop(1, color + '0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, rad * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawRays(t, cx, cy, color = 'rgba(255, 212, 118, 0.14)', count = 14) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.12);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, W * 0.9, a, a + 0.12);
+        ctx.closePath();
+        const g = ctx.createRadialGradient(0, 0, 20, 0, 0, W * 0.75);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(255, 212, 118, 0)');
+        ctx.fillStyle = g;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawStamp(text, x, y, localT, color = '#b91c1c', angle = -0.18) {
+      if (localT < 0) return;
+      const p = clamp(localT / 0.22);
+      const scale = 2.6 - 1.6 * easeOutBack(p);
+      const alpha = clamp(localT / 0.09);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha * 0.94;
+      ctx.font = '900 44px "Microsoft YaHei", sans-serif';
+      const tw = ctx.measureText(text).width + 54;
+      const th = 72;
+      ctx.fillStyle = 'rgba(250, 240, 224, 0.92)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      roundRectPath(ctx, -tw / 2, -th / 2, tw, th, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, -tw / 2 + 8, -th / 2 + 8, tw - 16, th - 16, 7);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 0, 2);
+      ctx.restore();
+    }
+
+    function drawGoldTitle(text, x, y, size, alpha = 1.0, letterSpacing = 0) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `900 ${size}px "Microsoft YaHei", "SimHei", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.95)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 6;
+      const g = ctx.createLinearGradient(0, y - size * 0.6, 0, y + size * 0.6);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.45, '#fef0c0');
+      g.addColorStop(1, '#cf8f30');
+      ctx.fillStyle = g;
+      if (letterSpacing > 0) {
+        const chars = [...text];
+        const widths = chars.map((ch) => ctx.measureText(ch).width);
+        const totalW = widths.reduce((a, b) => a + b, 0) + letterSpacing * (chars.length - 1);
+        let cx = x - totalW / 2;
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, cx + widths[idx] / 2, y);
+          cx += widths[idx] + letterSpacing;
+        });
+      } else {
+        ctx.fillText(text, x, y);
+      }
+      ctx.restore();
+    }
+
+    function drawCaptionBar(title, sub, localT, dur, accent = '#e5a93c') {
+      const fadeIn = easeOutCubic(localT / 0.35);
+      const fadeOut = clamp((dur - localT) / 0.3);
+      const alpha = fadeIn * fadeOut;
+      if (alpha <= 0.01) return;
+      const slideY = (1 - fadeIn) * 32;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const barY = H - 154 + slideY;
+      const bg = ctx.createLinearGradient(0, barY - 40, 0, H);
+      bg.addColorStop(0, 'rgba(14, 8, 5, 0)');
+      bg.addColorStop(0.32, 'rgba(14, 8, 5, 0.88)');
+      bg.addColorStop(1, 'rgba(14, 8, 5, 0.96)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, barY - 40, W, 240);
+
+      // Gold hairline
+      const lineG = ctx.createLinearGradient(W * 0.2, 0, W * 0.8, 0);
+      lineG.addColorStop(0, 'rgba(229,169,60,0)');
+      lineG.addColorStop(0.5, accent);
+      lineG.addColorStop(1, 'rgba(229,169,60,0)');
+      ctx.fillStyle = lineG;
+      ctx.fillRect(W * 0.2, barY - 6, W * 0.6, 2.5);
+
+      drawGoldTitle(title, W / 2, barY + 34, 48, alpha, 4);
+      ctx.font = '700 24px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#f2dec0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(sub, W / 2, barY + 86);
+      ctx.restore();
+    }
+
+    function drawLetterbox(barH = 62) {
+      ctx.fillStyle = '#080503';
+      ctx.fillRect(0, 0, W, barH);
+      ctx.fillRect(0, H - barH, W, barH);
+      ctx.fillStyle = 'rgba(212, 163, 83, 0.35)';
+      ctx.fillRect(0, barH, W, 1.5);
+      ctx.fillRect(0, H - barH - 1.5, W, 1.5);
+    }
+
+    function drawFlash(t, hitTime, dur = 0.26, color = '255, 242, 205') {
+      const dt = t - hitTime;
+      if (dt >= 0 && dt < dur) {
+        const a = Math.pow(1 - dt / dur, 2) * 0.85;
+        ctx.fillStyle = `rgba(${color}, ${a.toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    function applyShake(t, hitTimes, amp = 14) {
+      for (const ht of hitTimes) {
+        const dt = t - ht;
+        if (dt >= 0 && dt < 0.24) {
+          const decay = 1 - dt / 0.24;
+          const sx = Math.sin(dt * 95) * amp * decay;
+          const sy = Math.cos(dt * 115) * amp * decay * 0.7;
+          ctx.translate(sx, sy);
+          return;
+        }
+      }
+    }
+
+    // ==================== MAIN TIMELINE RENDERER (0.0s .. 45.0s) ====================
+    function renderFrame(t) {
+      ctx.save();
+      ctx.fillStyle = '#0a0604';
+      ctx.fillRect(0, 0, W, H);
+
+      const SHAKE_HITS = [6.5, 11.0, 13.8, 16.5, 19.0, 22.8, 25.8, 28.8, 32.5, 35.0, 39.5];
+      applyShake(t, SHAKE_HITS, 15);
+
+      // === ACT I (0.0 - 6.5s): 序幕 · 维港暗流 ===
+      if (t < 6.5) {
+        const u = t / 6.5;
+        drawCover(imgs.titleBg, 1.06 + u * 0.14, 0, -20 + u * 25, clamp(t / 1.2));
+        drawVignette(0.84);
+        drawEmbers(t, 'rgba(255, 196, 92, ', 0.9);
+
+        // Top-right Aethereal Logo fade in
+        const logoA = easeOutCubic((t - 0.5) / 1.0);
+        if (imgs.logo && logoA > 0) {
+          ctx.save();
+          ctx.globalAlpha = logoA * 0.95;
+          const lw = 280;
+          const lh = lw * (imgs.logo.height / imgs.logo.width);
+          ctx.drawImage(imgs.logo, W - lw - 70, 92, lw, lh);
+          ctx.restore();
+        }
+
+        // Dramatic opening hook titles
+        if (t < 3.4) {
+          const a = easeOutCubic((t - 0.6) / 0.7) * clamp((3.4 - t) / 0.45);
+          drawGoldTitle('一间在夹缝中求生的 IT 子公司', W / 2, H * 0.44, 62, a, 6);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.font = '700 28px "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = '#f2d9b1';
+          ctx.textAlign = 'center';
+          ctx.fillText('内部考核 · 审计红线 · 现金流危机 · 港陆商政风云', W / 2, H * 0.54);
+          ctx.restore();
+        } else {
+          const lt = t - 3.4;
+          const a = easeOutCubic(lt / 0.55) * clamp((6.5 - t) / 0.25);
+          drawGoldTitle('24 个月，你能带领公司活下来吗？', W / 2, H * 0.44, 66, a, 6);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.font = '800 30px "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = '#fbbf24';
+          ctx.textAlign = 'center';
+          ctx.fillText('《何以美好》 · HOW AETHEREAL WORKS', W / 2, H * 0.55);
+          ctx.restore();
+        }
+      }
+
+      // === ACT II-A (6.5 - 11.0s): 履新启程 · 初始五老与双模式 ===
+      else if (t < 11.0) {
+        const lt = t - 6.5;
+        const u = lt / 4.5;
+        drawCover(imgs.titleBg, 1.15, 0, 0, 0.28);
+        drawVignette(0.88);
+        drawEmbers(t, 'rgba(255, 200, 100, ', 0.65);
+
+        // Main Briefing screenshot sweeping in
+        const enter1 = easeOutExpo(lt / 0.8);
+        drawFramedPanel(imgs.ssBriefing, {
+          x: W * 0.44 - (1 - enter1) * 180,
+          y: H * 0.46,
+          scale: 0.67 + u * 0.04,
+          angle: -0.025 + u * 0.015,
+          alpha: enter1,
+          badge: '实机画面 · 履新简报与初始五老',
+        });
+
+        // Picture-in-picture Mode Select modal
+        const enter2 = easeOutExpo((lt - 1.3) / 0.7);
+        if (enter2 > 0) {
+          drawFramedPanel(imgs.ssMode, {
+            x: W * 0.74 + (1 - enter2) * 220,
+            y: H * 0.54,
+            scale: 0.42,
+            angle: 0.035,
+            alpha: enter2,
+            borderColor: '#f2c96b',
+            badge: '正常模式 vs 天赋模式',
+          });
+        }
+
+        drawStamp('正式履新', W * 0.19, H * 0.24, lt - 0.55, '#b45309', -0.22);
+        drawCaptionBar('五老齐聚 · 双模式自由启航', '初始 5 位全能骨干 · 正常硬核模式 / 三大运营天赋模式任选', lt, 4.5);
+      }
+
+      // === ACT II-B (11.0 - 13.8s): 招聘翻牌 · HR ===
+      else if (t < 13.8) {
+        const lt = t - 11.0;
+        const u = lt / 2.8;
+        drawCover(imgs.ssHr, 1.18, 0, 0, 0.22);
+        drawVignette(0.88);
+        drawEmbers(t, 'rgba(255, 200, 100, ', 0.55);
+
+        const enter = easeOutExpo(lt / 0.55);
+        drawFramedPanel(imgs.ssHr, {
+          x: W * 0.5 + (1 - enter) * 160,
+          y: H * 0.48,
+          scale: 0.73 + u * 0.04,
+          angle: 0.015 - u * 0.02,
+          alpha: enter,
+          badge: '实机画面 · 阶段 2 招聘翻牌与 FDE 培养',
+        });
+        drawStamp('慧眼识珠', W * 0.82, H * 0.23, lt - 0.35, '#2e6b5e', 0.16);
+        drawCaptionBar('翻牌招贤 · 管培养成 · 锻造金卡 FDE', '七大职场岗位 · 管培生转正提效 · 严防王牌被挖角', lt, 2.8);
+      }
+
+      // === ACT II-C (13.8 - 16.5s): 商机 10 牌盲抽 & 星号精准配人 ===
+      else if (t < 16.5) {
+        const lt = t - 13.8;
+        const u = lt / 2.7;
+        drawCover(imgs.ssProjectsAlloc, 1.15, 0, 0, 0.2);
+        drawVignette(0.88);
+        drawEmbers(t, 'rgba(255, 200, 100, ', 0.55);
+
+        if (lt < 1.3) {
+          const enter = easeOutExpo(lt / 0.45);
+          drawFramedPanel(imgs.ssProjectsDeck, {
+            x: W * 0.5,
+            y: H * 0.48,
+            scale: 0.73 + (lt / 1.3) * 0.04,
+            angle: -0.012,
+            alpha: enter,
+            badge: '实机画面 · 阶段 3A 商机 10 牌盲抽竞标',
+          });
+        } else {
+          const lt2 = lt - 1.3;
+          const enter2 = easeOutExpo(lt2 / 0.4);
+          drawFramedPanel(imgs.ssProjectsAlloc, {
+            x: W * 0.5,
+            y: H * 0.48,
+            scale: 0.73 + (lt2 / 1.4) * 0.04,
+            angle: 0.01,
+            alpha: enter2,
+            borderColor: '#f2c96b',
+            badge: '实机画面 · 阶段 3B 职业*星号配人 + 道具箱',
+          });
+          drawStamp('精准配人', W * 0.81, H * 0.23, lt2 - 0.15, '#c2410c', 0.14);
+        }
+        drawCaptionBar('10 牌盲抽标书 · 三合一资源调配台', '政府单九成首付 · 企业单账期博弈 · 自研项目核心战力攻坚', lt, 2.7);
+      }
+
+      // === ACT II-D (16.5 - 19.0s): 49 场突发事件 ===
+      else if (t < 19.0) {
+        const lt = t - 16.5;
+        const u = lt / 2.5;
+        drawCover(imgs.ssEvent, 1.2, 0, 0, 0.22);
+        drawVignette(0.9, '36, 10, 10');
+        drawEmbers(t, 'rgba(255, 110, 80, ', 0.75);
+
+        const enter = easeOutExpo(lt / 0.45);
+        drawFramedPanel(imgs.ssEvent, {
+          x: W * 0.5 - (1 - enter) * 140,
+          y: H * 0.48,
+          scale: 0.73 + u * 0.04,
+          angle: -0.015 + u * 0.018,
+          alpha: enter,
+          borderColor: '#dc2626',
+          glowColor: 'rgba(220, 38, 38, 0.45)',
+          badge: '实机画面 · 阶段 4 突发事件三选一',
+        });
+        drawStamp('突发风云', W * 0.18, H * 0.24, lt - 0.25, '#b91c1c', -0.2);
+        drawCaptionBar('49 场港陆职场风云 · 单局绝不重复', '廉政公署 · 八号风球 · 甲方作妖 · 三选项极致博弈', lt, 2.5, '#ef4444');
+      }
+
+      // === ACT II-E (19.0 - 21.5s): 领导行动 & 30 天月结财报 ===
+      else if (t < 21.5) {
+        const lt = t - 19.0;
+        drawCover(imgs.ssExec, 1.15, 0, 0, 0.2);
+        drawVignette(0.88);
+        drawEmbers(t, 'rgba(255, 200, 100, ', 0.6);
+
+        const e1 = easeOutExpo(lt / 0.45);
+        drawFramedPanel(imgs.ssExec, {
+          x: W * 0.36,
+          y: H * 0.46,
+          scale: 0.58 + (lt / 2.5) * 0.03,
+          angle: -0.02,
+          alpha: e1,
+          badge: '阶段 5 · 9 大领导行动台',
+        });
+        const e2 = easeOutExpo((lt - 0.65) / 0.45);
+        if (e2 > 0) {
+          drawFramedPanel(imgs.ssSettlement, {
+            x: W * 0.67 + (1 - e2) * 180,
+            y: H * 0.50,
+            scale: 0.56 + (lt / 2.5) * 0.03,
+            angle: 0.022,
+            alpha: e2,
+            borderColor: '#34d399',
+            badge: '30天滚动月结 · 四大模块财报',
+          });
+        }
+        drawCaptionBar('领导亲自救火 · 30 天动态财报结算', '商务接待 · 化缘筹款 · 挪用公款买六合彩 · 50 个月中插曲', lt, 2.5);
+      }
+
+      // === ACT III-0 (21.5 - 22.8s): 天赋模式蓄力引爆 ===
+      else if (t < 22.8) {
+        const lt = t - 21.5;
+        const u = lt / 1.3;
+        drawCover(imgs.ssTalentSelect, 1.05 + u * 0.16, 0, 0, 0.55 + u * 0.35);
+        drawRays(t, W / 2, H / 2, 'rgba(255, 210, 110, 0.22)', 16);
+        drawVignette(0.82);
+        const s = 0.82 + easeOutExpo(u) * 0.24;
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(s, s);
+        drawGoldTitle('三大运营天赋 · 彻底改写规则', 0, -18, 72, 1.0, 8);
+        ctx.font = '800 30px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#fde68a';
+        ctx.textAlign = 'center';
+        ctx.fillText('暗黑商人  ×  运营大师  ×  超人领袖', 0, 56);
+        ctx.restore();
+      }
+
+      // === ACT III-1 (22.8 - 25.8s): 🕶️ 暗黑商人 ===
+      else if (t < 25.8) {
+        const lt = t - 22.8;
+        const u = lt / 3.0;
+        drawCover(imgs.darkMerchant, 1.04 + u * 0.14, -u * 35, -u * 15, 1.0);
+        // Sinister crimson glow
+        const cg = ctx.createRadialGradient(W * 0.42, H * 0.26, 10, W * 0.42, H * 0.26, 380);
+        const pulse = 0.25 + 0.18 * Math.sin(t * 9);
+        cg.addColorStop(0, `rgba(255, 30, 60, ${pulse})`);
+        cg.addColorStop(1, 'rgba(255, 30, 60, 0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(0, 0, W, H);
+        drawVignette(0.75, '26, 6, 8');
+        drawEmbers(t, 'rgba(255, 70, 90, ', 0.95);
+        drawStamp('暗黑商人', W * 0.82, H * 0.24, lt - 0.2, '#991b1b', 0.15);
+        drawCaptionBar('🕶️ 暗黑商人 · 无视合规 · 纯利至上', '免疫审计熔断出局 · 终极「空手套白狼」无视体力十连抽六合彩！', lt, 3.0, '#ef4444');
+      }
+
+      // === ACT III-2 (25.8 - 28.8s): ⚙️ 运营大师 ===
+      else if (t < 28.8) {
+        const lt = t - 25.8;
+        const u = lt / 3.0;
+        drawCover(imgs.opsMaster, 1.04 + u * 0.14, u * 30, -u * 10, 1.0);
+        drawRays(t, W * 0.5, H * 0.42, 'rgba(80, 220, 180, 0.14)', 12);
+        drawVignette(0.72, '8, 22, 18');
+        drawEmbers(t, 'rgba(130, 245, 200, ', 0.85);
+        drawStamp('运营大师', W * 0.18, H * 0.24, lt - 0.2, '#1f5447', -0.16);
+        drawCaptionBar('⚙️ 运营大师 · 羽扇轻摇 · 组织进化', '破除并发上限 2.05x · 企业单零延期回款 · 全项目自动推进 +8%！', lt, 3.0, '#34d399');
+      }
+
+      // === ACT III-3 (28.8 - 32.5s): ⚡ 超人领袖 + 6层天赋蓝图 ===
+      else if (t < 32.5) {
+        const lt = t - 28.8;
+        if (lt < 2.35) {
+          const u = lt / 2.35;
+          drawCover(imgs.superLeader, 1.04 + u * 0.16, 0, -u * 20, 1.0);
+          drawRays(t * 1.8, W * 0.5, H * 0.35, 'rgba(255, 220, 90, 0.24)', 18);
+          drawVignette(0.68, '28, 18, 4');
+          drawEmbers(t, 'rgba(255, 230, 110, ', 1.1);
+          drawStamp('超人领袖', W * 0.82, H * 0.24, lt - 0.18, '#b45309', 0.15);
+          drawCaptionBar('⚡ 超人领袖 · 天命逆转 · 强运翻盘', '突发事件免费重掷 · 维港赌神玄学翻倍 · 每回合多动且永久免送医！', lt, 2.35, '#fbbf24');
+        } else {
+          const lt2 = lt - 2.35;
+          drawCover(imgs.titleBg, 1.15, 0, 0, 0.22);
+          drawVignette(0.88);
+          drawFramedPanel(imgs.ssTalentTree, {
+            x: W * 0.5,
+            y: H * 0.47,
+            scale: 0.78 + (lt2 / 1.35) * 0.06,
+            alpha: easeOutExpo(lt2 / 0.3),
+            borderColor: '#f2c96b',
+            badge: '实机画面 · 6 层双轨 30 项运营天赋蓝图',
+          });
+          drawCaptionBar('30 项专属天赋 · 打造你的独门商战流派', '单轨 9 月成型 · 双轨 18 月齐备 · 第 20 月终极奥义觉醒', lt2, 1.35);
+        }
+      }
+
+      // === ACT IV-1 (32.5 - 35.0s): 主板上市荣耀敲钟 ===
+      else if (t < 35.0) {
+        const lt = t - 32.5;
+        const u = lt / 2.5;
+        drawCover(imgs.ipoBell, 1.04 + u * 0.15, 0, -u * 15, 1.0);
+        drawRays(t, W * 0.5, H * 0.45, 'rgba(255, 215, 100, 0.2)', 16);
+        drawVignette(0.7);
+        drawEmbers(t, 'rgba(255, 215, 110, ', 1.1);
+        drawStamp('上市敲钟', W * 0.82, H * 0.24, lt - 0.25, '#b45309', 0.14);
+        drawCaptionBar('终局之战 · 是港交所主板荣耀敲钟……', '期末现金突破 3000 万 · 四维管理全 90+ · 登顶时代传奇！', lt, 2.5, '#fbbf24');
+      }
+
+      // === ACT IV-2 (35.0 - 37.2s): 隐藏结局反转 · 血汗工厂 ===
+      else if (t < 37.2) {
+        const lt = t - 35.0;
+        const u = lt / 2.2;
+        drawCover(imgs.sweatshop, 1.05 + u * 0.14, 0, 0, 1.0);
+        drawVignette(0.75, '28, 8, 8');
+        drawEmbers(t, 'rgba(255, 120, 90, ', 0.7);
+        drawStamp('血汗工厂', W * 0.2, H * 0.25, lt - 0.18, '#b91c1c', -0.2);
+        drawCaptionBar('还是……满屋管培生的隐藏【血汗工厂】？！', '9 种常规手绘结局 + 神秘隐藏结局 · 完整全局财务报表与人事报表', lt, 2.2, '#ef4444');
+      }
+
+      // === ACT IV-3 (37.2 - 39.5s): 疾速高能蒙太奇 ===
+      else if (t < 39.5) {
+        const lt = t - 37.2;
+        const shots = [
+          imgs.ssTalentSelect,
+          imgs.darkMerchant,
+          imgs.ssProjectsAlloc,
+          imgs.opsMaster,
+          imgs.ssEvent,
+          imgs.superLeader,
+          imgs.ipoBell,
+        ];
+        const idx = Math.min(shots.length - 1, Math.floor((lt / 2.3) * shots.length));
+        const subU = ((lt / 2.3) * shots.length) % 1;
+        drawCover(shots[idx], 1.06 + subU * 0.12, 0, 0, 1.0);
+        drawVignette(0.7);
+        drawEmbers(t, 'rgba(255, 220, 120, ', 1.2);
+        // Rising golden flash into title card
+        if (lt > 1.7) {
+          const fa = Math.pow((lt - 1.7) / 0.6, 2);
+          ctx.fillStyle = `rgba(255, 244, 210, ${clamp(fa).toFixed(3)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      // === ACT V (39.5 - 45.0s): 片名定格 · 荣耀收官 ===
+      else {
+        const lt = t - 39.5;
+        const u = lt / 5.5;
+        drawCover(imgs.titleBg, 1.03 + u * 0.06, 0, 0, 1.0);
+        drawRays(t * 0.7, W / 2, H * 0.56, 'rgba(255, 212, 120, 0.18)', 14);
+        drawVignette(0.72);
+        drawEmbers(t, 'rgba(255, 212, 110, ', 1.0);
+
+        // Dark bottom band behind lockup
+        const bg = ctx.createLinearGradient(0, H * 0.48, 0, H);
+        bg.addColorStop(0, 'rgba(14, 9, 5, 0)');
+        bg.addColorStop(0.45, 'rgba(14, 9, 5, 0.78)');
+        bg.addColorStop(1, 'rgba(12, 7, 4, 0.96)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+        // Top-right gold logo
+        if (imgs.logo) {
+          ctx.save();
+          const lw = 300;
+          const lh = lw * (imgs.logo.height / imgs.logo.width);
+          ctx.drawImage(imgs.logo, W - lw - 70, 90, lw, lh);
+          ctx.restore();
+        }
+
+        const scaleIn = 0.88 + 0.12 * easeOutExpo(lt / 0.85);
+        ctx.save();
+        ctx.translate(W / 2, H * 0.69);
+        ctx.scale(scaleIn, scaleIn);
+        drawGoldTitle('何以美好', 0, -48, 126, 1.0, 26);
+
+        // Horizontal antique gold rule
+        const lg = ctx.createLinearGradient(-380, 0, 380, 0);
+        lg.addColorStop(0, 'rgba(245, 200, 110, 0)');
+        lg.addColorStop(0.5, 'rgba(252, 224, 150, 0.95)');
+        lg.addColorStop(1, 'rgba(245, 200, 110, 0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(-380, 26, 760, 2.5);
+
+        ctx.font = '800 38px "Georgia", "Times New Roman", serif';
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.95)';
+        ctx.shadowBlur = 18;
+        ctx.fillText('H O W   A E T H E R E A L   W O R K S', 0, 62);
+
+        ctx.fillStyle = lg;
+        ctx.fillRect(-380, 96, 760, 2.5);
+
+        // Feature summary pill
+        ctx.font = '800 24px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText('24 个月 · 49 场职场风云 · 50 月中插曲 · 3 大运营天赋 · 10 种结局', 0, 140);
+        ctx.font = '700 21px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#e7d2b0';
+        ctx.fillText('即刻打开网页 · 执掌你的 IT 商业帝国', 0, 180);
+        ctx.restore();
+
+        // Fade to black on final 0.7s
+        if (lt > 4.8) {
+          const fo = clamp((lt - 4.8) / 0.7);
+          ctx.fillStyle = `rgba(6, 4, 2, ${fo.toFixed(3)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      // Global cut flashes
+      for (const ht of [6.5, 11.0, 13.8, 16.5, 19.0, 22.8, 25.8, 28.8, 32.5, 35.0, 39.5]) {
+        drawFlash(t, ht, ht === 39.5 ? 0.55 : 0.24);
+      }
+
+      // Cinemascope letterbox bars
+      drawLetterbox(60);
+      ctx.restore();
+    }
+
+    // Interactive browser preview
+    async function startInteractivePlay() {
+      if (!assetsReady) return;
+      document.getElementById('hud').style.display = 'none';
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ac.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(ac.destination);
+      src.start(0);
+      const startTime = performance.now();
+      function loop(now) {
+        const elapsed = (now - startTime) / 1000;
+        if (elapsed >= DURATION) {
+          renderFrame(DURATION);
+          document.getElementById('hud').style.display = 'flex';
+          return;
+        }
+        renderFrame(elapsed);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // Automated 1080p MP4/WebM recording invoked by Playwright
+    window.recordTrailerVideo = async function () {
+      if (!assetsReady) throw new Error('Assets not ready');
+      document.body.classList.add('recording');
+
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = ac.createMediaStreamDestination();
+      const src = ac.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(dest);
+
+      const canvasStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+
+      const candidates = [
+        'video/mp4;codecs=avc1.640028,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+      ];
+      const mimeType = candidates.find((c) => MediaRecorder.isTypeSupported(c)) || 'video/webm';
+
+      const chunks = [];
+      const recorder = new MediaRecorder(combined, {
+        mimeType,
+        videoBitsPerSecond: 10_000_000,
+        audioBitsPerSecond: 192_000,
+      });
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      const donePromise = new Promise((resolve) => {
+        recorder.onstop = async () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const buf = await blob.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          // Upload to local Python HTTP receiver so large binary transfers instantly
+          await fetch('/upload-trailer?mime=' + encodeURIComponent(mimeType), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: bytes,
+          });
+          resolve({ mimeType, size: bytes.length });
+        };
+      });
+
+      recorder.start(500);
+      src.start(0);
+      const startPerf = performance.now();
+
+      await new Promise((resolve) => {
+        function tick(now) {
+          const elapsed = (now - startPerf) / 1000;
+          if (elapsed >= DURATION + 0.15) {
+            renderFrame(DURATION);
+            resolve();
+            return;
+          }
+          renderFrame(Math.min(DURATION, elapsed));
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      });
+
+      recorder.stop();
+      src.stop();
+      await ac.close();
+      return await donePromise;
+    };
+
+    window.renderAtTime = renderFrame;
+    window.assetsReadyPromise = loadAllAssets();
+  </script>
+</body>
+</html>
