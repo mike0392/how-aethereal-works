@@ -9,3 +9,7 @@ dist/
 !.dev.vars.example
 !.env.example
 .cloudflare/
+
+# 宣传片成片与制作素材（体积较大，不推送到 GitHub / Cloudflare）
+How_Aethereal_Works_Trailer.mp4
+trailer_assets/
