@@ -116,12 +116,12 @@ const ACTION_CARDS: ActionCardMeta[] = [
   },
   {
     id: 'EMBEZZLE_LOTTERY',
-    title: '挪用公款 50 万买六合彩',
+    title: '挪用公款进入公海赌博',
     costBadge: '-10 HP · 合规-5 · 需现金>50万',
     effectText:
       '极度危险的高风险博弈：0.5% 狂赚 100 倍（+5000万）、12% 翻倍（+50万）、28% 保本无事、59.5% 血本无归（-50万）！',
     sketchSrc: '/images/actions/embezzle_lottery.jpg',
-    sketchSubtitle: '心跳加速 · 六合彩终极博弈',
+    sketchSubtitle: '公海豪华赌船 · 孤注一掷',
     icon: Dices,
     accentBg: 'bg-[#FDF0EE]',
   },

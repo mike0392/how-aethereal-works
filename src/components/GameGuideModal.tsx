@@ -247,8 +247,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <h3 className="font-storybook text-base font-black">
                   🎓 管培生、FDE 调薪与职场动态
                 </h3>
-                <p>• <strong>能力上限与管培生</strong>：非 FDE 员工初始能力上限 <strong>130</strong>，FDE 能力上限 <strong>150</strong>。<strong>管培生</strong>月薪极低但可顶硬门槛，参加完 <strong>3 个验收项目</strong> 自动转正为正式员工（能力 <strong>+35</strong>，月薪 <strong>+15%</strong>）。</p>
-                <p>• <strong>猎头与 FDE 培养</strong>：猎头重抽 <strong>{HR_REROLL_COST} 万</strong>；FDE 培养 <strong>{FDE_TRAINING_COST} 万</strong>（3 回合毕业，士气 +2）。FDE 满 <strong>6 个月</strong> 会在月报提出至少 +20% 加薪：同意后 6 个月稳定且士气 <strong>+2</strong>；拒绝有 30–40% 离职（连续两次拒绝必离职）。</p>
+                <p>• <strong>能力上限与管培生</strong>：非 FDE 员工初始能力上限 <strong>130</strong>，FDE 能力上限 <strong>150</strong>。<strong>管培生</strong>月薪极低但可顶硬门槛，参加完 <strong>3 个验收项目</strong> 后可在月报人力模块手动确认是否转正（批准则能力 <strong>+35</strong>、月薪 <strong>+15%</strong>，也可选择不转正维持现状）。</p>
+                <p>• <strong>高阶猎头专场与 FDE 培养</strong>：高阶猎头专场 <strong>{HR_REROLL_COST} 万</strong>（直发 3 张精锐牌，100% 过滤管培生与摸鱼新人，必出正式/骨干/王牌并提升 FDE 率）；FDE 培养 <strong>{FDE_TRAINING_COST} 万</strong>（3 回合毕业，士气 +2）。FDE 满 <strong>6 个月</strong> 会在月报提出至少 +20% 加薪：同意后 6 个月稳定且士气 <strong>+2</strong>；拒绝有 30–40% 离职（连续两次拒绝必离职）。</p>
                 <p>• <strong>员工动态与年终奖</strong>：入职满 3 个月有小概率触发传闲话（每人每月士气 <strong>-2</strong>）、怠工摸鱼、病假及 0.1% 中六合彩裸辞；12 月末若不发年终奖将导致士气 <strong>-25</strong>。<strong>全员士气 ≥ 90 时免疫一切挖角与离职（仅中六合彩除外）！</strong></p>
               </section>
             </>
@@ -286,10 +286,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <p>• <strong>市场寻才挖角</strong>：-15 HP，下月招聘增至 3 张并提高 FDE 出现率（不保证必出）。</p>
                 <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、降 1–5 口碑合规，但下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
                 <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
-                <p>• <strong>企业宣传</strong>：-20 HP，提升 2–5 点市场口碑。</p>
+                <p>• <strong>企业宣传</strong>：-20 HP，提升 3–6 点市场口碑。</p>
                 <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong>（不增加士气；15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
                 <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10，10% 概率获得母公司注资（最高 50 万）。</p>
-                <p>• <strong>挪用公款买六合彩</strong>：需现金 &gt;50万，-10 HP、合规 -5（1% 百倍 / 19% 翻倍 / 30% 保本 / 50% 血本无归）。</p>
+                <p>• <strong>挪用公款进入公海赌博</strong>：需现金 &gt;50万，-10 HP、合规 -5（常规 0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 血本无归；超人领袖 L5B 升级 21 点对决，暗黑商人 L6 解锁 50/100/200 万十连抽）。</p>
                 <p>• <strong>锻炼身体</strong>：-30 HP，永久提升精力上限 +5 且下月领导行动增至 3 次！</p>
               </section>
             </>

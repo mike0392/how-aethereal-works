@@ -111,7 +111,7 @@ export function EndingGalleryModal({
                 </span>
               </h2>
               <p className="text-[11px] font-bold text-[#E6CFA3]">
-                收录 9 种通关传奇、1 种神秘隐藏结局与 3 种中途淘汰画卷 · 点击已解锁画卷可全幅赏析
+                收录 9 种通关传奇、2 种神秘隐藏结局与 3 种中途淘汰画卷 · 点击已解锁画卷可全幅赏析
               </p>
             </div>
           </div>

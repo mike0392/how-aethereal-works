@@ -86,6 +86,7 @@ export type GameAction =
   | { type: 'START_TECH_RESEARCH'; techId: TechId }
   | { type: 'RESOLVE_MID_MONTH_EVENT'; eventId: string; accept: boolean }
   | { type: 'RESOLVE_FDE_RAISE'; requestId: string; accept: boolean }
+  | { type: 'RESOLVE_TRAINEE_PROMOTION'; requestId: string; promote: boolean }
   | { type: 'RESOLVE_ANNUAL_BONUS'; optionId: 'NONE' | 'NORMAL' | 'GENEROUS' }
   | { type: 'DISMISS_LOTTERY_POPUP' }
   | { type: 'CONFIRM_SETTLEMENT' }
@@ -282,6 +283,7 @@ export function createInitialGameState(
       beggingCount: 0,
       poachedCount: 0,
       lotteryWinnersCount: 0,
+      gamblingCount: 0,
     },
     ending: null,
     endingReason: null,
@@ -542,6 +544,76 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       pendingReport: {
         ...report,
         fdeRaiseRequests: report.fdeRaiseRequests.map((r) =>
+          r.id === req.id ? { ...r, status: newStatus, outcomeNote } : r,
+        ),
+      },
+    };
+  }
+
+  // ================= 月结交互：管培生转正手动确认 =================
+  if (action.type === 'RESOLVE_TRAINEE_PROMOTION') {
+    if (state.phase !== 'SETTLEMENT' || !state.pendingReport) return state;
+    const report = state.pendingReport;
+    const list = report.traineePromotionRequests ?? [];
+    const req = list.find((r) => r.id === action.requestId);
+    if (!req || req.status !== 'PENDING') return state;
+
+    let nextStaff = [...state.staff];
+    let nextMetrics = { ...state.metrics };
+    const nextStats = { ...state.stats };
+    const nextHrEvents = [...report.hrEvents];
+    let newStatus: 'PROMOTED' | 'KEPT_TRAINEE';
+    let outcomeNote = '';
+
+    if (action.promote) {
+      newStatus = 'PROMOTED';
+      nextStaff = nextStaff.map((s) =>
+        s.id === req.staffId
+          ? {
+              ...s,
+              tier: 'STANDARD',
+              efficiency: req.proposedEfficiency,
+              monthlySalary: req.proposedSalary,
+              loyalty: Math.min(100, s.loyalty + 6),
+              traineePromotionDeclined: false,
+            }
+          : s,
+      );
+      nextMetrics.morale = clampMetric(nextMetrics.morale + 1);
+      nextStats.traineesPromotedCount =
+        (nextStats.traineesPromotedCount ?? 0) + 1;
+      outcomeNote = `已批准转正！${req.staffName} 晋升正式员工，能力跃升至 ${req.proposedEfficiency}（+35），月薪调整至 ${req.proposedSalary}万/月（团队士气 +1）。`;
+      nextHrEvents.push({
+        id: `hr_trainee_promo_${req.staffId}_${report.settledTurn}`,
+        staffName: req.staffName,
+        role: req.role,
+        kind: 'TRAINEE_PROMOTED',
+        title: `🎓 管培生转正：${req.staffName} 晋升正式员工！`,
+        detail: `老板亲自批准转正！能力提升至 ${req.proposedEfficiency}，月薪调整至 ${req.proposedSalary}万/月。`,
+        tone: 'positive',
+      });
+    } else {
+      newStatus = 'KEPT_TRAINEE';
+      nextStaff = nextStaff.map((s) =>
+        s.id === req.staffId
+          ? {
+              ...s,
+              traineePromotionDeclined: true,
+            }
+          : s,
+      );
+      outcomeNote = `已决定暂不转正，${req.staffName} 继续维持管培生身份与原薪资（${req.currentSalary}万/月）现状。`;
+    }
+
+    return {
+      ...state,
+      metrics: nextMetrics,
+      staff: nextStaff,
+      stats: nextStats,
+      pendingReport: {
+        ...report,
+        hrEvents: nextHrEvents,
+        traineePromotionRequests: list.map((r) =>
           r.id === req.id ? { ...r, status: newStatus, outcomeNote } : r,
         ),
       },
@@ -855,9 +927,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const hasPendingFde = state.pendingReport.fdeRaiseRequests.some(
           (r) => r.status === 'PENDING',
         );
+        const hasPendingTraineePromo = (
+          state.pendingReport.traineePromotionRequests ?? []
+        ).some((r) => r.status === 'PENDING');
         const hasPendingBonus =
           state.pendingReport.annualBonusDecision?.chosenOptionId === 'PENDING';
-        if (hasPendingFde || hasPendingBonus) return state;
+        if (hasPendingFde || hasPendingTraineePromo || hasPendingBonus) {
+          return state;
+        }
       }
       // 天赋模式下：每月人事招聘前先进入「运营天赋确认」阶段，由玩家手动确认正在研发的天赋或点击开启新天赋研发
       if (state.gameMode === 'TALENT') {
@@ -1802,7 +1879,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       let nextLotteryUses = state.lotteryUsesThisTurn;
       const nextInventory = { ...state.buffInventory };
       const nextRisks = [...state.auditRisks];
-      const nextStats = { ...state.stats };
+      const nextStats = {
+        ...state.stats,
+        gamblingCount: (state.stats.gamblingCount ?? 0) + 1,
+      };
       let logTitle = '';
       let logSummary = '';
       let stampText = '';
@@ -2082,8 +2162,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           );
           nextMetrics.compliance = clampMetric(nextMetrics.compliance - 5);
           nextLotteryUses += 1;
+          nextStats.gamblingCount = (nextStats.gamblingCount ?? 0) + 1;
           const hpCostTag = isUnlimitedLottery
-            ? `公海赌王第 ${nextLotteryUses}/10 抽 · 押注 ${stake}万 · 免体力免行动点`
+            ? `公海赌王第 ${nextLotteryUses}/10 局 · 押注 ${stake}万 · 免体力免行动点`
             : `-${cost} HP`;
           const roll = Math.random();
           // 经典/常规模式回归高风险赌博（0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 亏光）；公海赌王保留原高爽感概率
@@ -2094,13 +2175,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const jackpot = stake * 100;
             nextMetrics.cash = roundMoney(nextMetrics.cash + jackpot);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + jackpot);
-            logTitle = `挪用公款买六合彩（${stake}万注）· 世纪头奖！`;
-            logSummary = `逆天改命！${stake} 万本金狂中 100 倍超级头奖 +${jackpot}万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
+            logTitle = `挪用公款进入公海赌博（${stake}万注）· 世纪头奖！`;
+            logSummary = `逆天改命！${stake} 万本金在公海赌船狂赢 100 倍超级大满贯 +${jackpot}万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
             stampText = '百倍神话';
             stampTone = 'green';
             specialModal = {
-              title: '🎰 世纪神迹！六合彩 100 倍超级头奖！',
-              description: `六个正码加特别号全中！你颤抖着把 ${jackpot.toLocaleString()} 万奖金悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
+              title: '🎰 世纪神迹！公海赌船 100 倍超级大满贯！',
+              description: `整艘公海豪华赌船今晚为你沸腾！你颤抖着把 ${jackpot.toLocaleString()} 万赢利悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
               image: '/images/actions/lottery_win.jpg',
               effectsLine: `账面现金 +${jackpot}万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
             };
@@ -2108,20 +2189,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const profit = stake;
             nextMetrics.cash = roundMoney(nextMetrics.cash + profit);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + profit);
-            logTitle = `挪用公款买六合彩（${stake}万注）· 翻倍回本！`;
-            logSummary = `手气爆棚中了二等奖！收回 ${stake * 2} 万（净赚 +${profit}万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
+            logTitle = `挪用公款进入公海赌博（${stake}万注）· 翻倍落袋！`;
+            logSummary = `公海牌桌手气爆棚！赢回 ${stake * 2} 万（净赚 +${profit}万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
             stampText = '翻倍落袋';
             stampTone = 'green';
           } else if (roll < pEven) {
-            logTitle = `挪用公款买六合彩（${stake}万注）· 虚惊一场`;
-            logSummary = `小奖连连刚好保本退回 ${stake} 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
+            logTitle = `挪用公款进入公海赌博（${stake}万注）· 虚惊一场`;
+            logSummary = `有赢有输刚好保本带回 ${stake} 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
             stampText = '保本退场';
             stampTone = 'amber';
           } else {
             nextMetrics.cash = roundMoney(nextMetrics.cash - stake);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + stake);
-            logTitle = `挪用公款买六合彩（${stake}万注）· 血本无归！`;
-            logSummary = `开奖号码一个没中！${stake} 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-${stake}万，${hpCostTag}，合规 -5）！`;
+            logTitle = `挪用公款进入公海赌博（${stake}万注）· 血本无归！`;
+            logSummary = `公海赌船满盘皆输！${stake} 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-${stake}万，${hpCostTag}，合规 -5）！`;
             stampText = '血本无归';
             stampTone = 'red';
           }
@@ -2221,7 +2302,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       );
       nextMetrics.compliance = clampMetric(nextMetrics.compliance - 5);
 
-      const nextStats = { ...state.stats };
+      const nextStats = {
+        ...state.stats,
+        gamblingCount: (state.stats.gamblingCount ?? 0) + 1,
+      };
       let logTitle = '';
       let logSummary = '';
       let stampText = '';

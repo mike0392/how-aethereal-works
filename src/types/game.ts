@@ -118,8 +118,9 @@ export interface Staff {
   avatarIndex: number; // 1..36 对应 public/images/portraits/char_XX.jpg
   isStarter?: boolean;
 
-  // 管培生转正进度（参加完 3 个验收项目后转正，+35 能力且月薪上调 15%）
+  // 管培生转正进度（参加完 3 个验收项目后在月报人力模块手动确认是否转正）
   traineeCompletedProjects: number;
+  traineePromotionDeclined?: boolean;
 
   // FDE 加薪周期追踪（入职/晋升满 6 个月后要求加薪 >= 20%）
   fdeActivatedTurn?: number;
@@ -477,6 +478,21 @@ export interface StaffHrReportEvent {
   tone: 'positive' | 'warning' | 'danger' | 'celebration';
 }
 
+export interface TraineePromotionRequest {
+  id: string;
+  staffId: string;
+  staffName: string;
+  role: StaffRole;
+  avatarIndex: number;
+  currentEfficiency: number;
+  proposedEfficiency: number;
+  currentSalary: number;
+  proposedSalary: number;
+  completedProjects: number;
+  status: 'PENDING' | 'PROMOTED' | 'KEPT_TRAINEE';
+  outcomeNote?: string;
+}
+
 export interface MonthlyFinancialStatement {
   inHouseProjectRevenue: number;
   outsourcedMgmtRevenue: number;
@@ -538,6 +554,7 @@ export interface MonthlyReport {
   // 月报人力模块新增事件
   hrEvents: StaffHrReportEvent[];
   fdeRaiseRequests: FdeRaiseRequest[];
+  traineePromotionRequests?: TraineePromotionRequest[];
   deferredPaymentsAdded?: DeferredPayment[];
   deferredPaymentsCollected?: DeferredPayment[];
   annualBonusDecision?: {
@@ -578,7 +595,8 @@ export type EndingType =
   | 'END_PAPER_TIGER' // 中管 × 低营：面子工程大师
   | 'END_QUIET_RESET' // 低管 × 低营：体面转身再出发
   // 隐藏结局
-  | 'END_SWEATSHOP'; // 隐藏结局：结束时公司超过一半员工为管培生 → 血汗工厂
+  | 'END_SWEATSHOP' // 隐藏结局：结束时公司超过一半员工为管培生 → 血汗工厂
+  | 'END_DARK_ENTERPRISE'; // 隐藏结局：存活满 24 月且领导行动赌博超过 12 次 → 黑暗企业
 
 export interface GameMetrics {
   cash: number;
@@ -633,6 +651,7 @@ export interface CareerStats {
   beggingCount: number;
   poachedCount: number;
   lotteryWinnersCount: number;
+  gamblingCount?: number; // 领导行动累计赌博次数（含公海赌博与 21 点对决）
 }
 
 export type GameMode = 'NORMAL' | 'TALENT';

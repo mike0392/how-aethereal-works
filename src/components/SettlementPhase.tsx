@@ -237,10 +237,14 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
   const pendingFdeCount = report.fdeRaiseRequests.filter(
     (r) => r.status === 'PENDING',
   ).length;
+  const pendingTraineePromoCount = (
+    report.traineePromotionRequests ?? []
+  ).filter((r) => r.status === 'PENDING').length;
   const pendingBonus =
     report.annualBonusDecision?.chosenOptionId === 'PENDING';
   const hrNeedsAttention =
-    !hasFinalEnding && (pendingFdeCount > 0 || pendingBonus);
+    !hasFinalEnding &&
+    (pendingFdeCount > 0 || pendingTraineePromoCount > 0 || pendingBonus);
   const canConfirmSettlement =
     !isAnimating && pendingMidEvents.length === 0 && !hrNeedsAttention;
 
@@ -790,6 +794,91 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 </div>
               )}
 
+              {/* Interactive Trainee Promotion Confirmations (3 Completed Projects) */}
+              {(report.traineePromotionRequests?.length ?? 0) > 0 && (
+                <div className="space-y-3">
+                  <div className="text-xs font-black text-[#1F5447]">
+                    🎓 管培生转正审批（已圆满参与 3 个验收项目，请手动决定是否转正）
+                  </div>
+                  {(report.traineePromotionRequests ?? []).map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-2xl border-2 border-[#322318] bg-[#EDF7F2] p-4 shadow-[3px_3px_0px_#322318]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <StaffComicAvatar
+                            role={req.role}
+                            avatarIndex={req.avatarIndex}
+                            size={52}
+                          />
+                          <div>
+                            <div className="text-sm font-black text-[#322318]">
+                              {req.staffName}（管培生 · {STAFF_ROLE_META[req.role].label}）申请转正
+                            </div>
+                            <div className="mt-0.5 text-xs font-bold text-[#3D5A4C]">
+                              已参与 {req.completedProjects} 个验收项目 · 转正后能力{' '}
+                              <strong className="text-[#1F5447]">
+                                {req.currentEfficiency} → {req.proposedEfficiency}（+35）
+                              </strong>
+                              ，月薪{' '}
+                              <strong className="text-[#8B4A1B]">
+                                {req.currentSalary}万 → {req.proposedSalary}万/月（+15%）
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
+
+                        {req.status === 'PENDING' ? (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                audioEngine.playSfx('stamp');
+                                dispatch({
+                                  type: 'RESOLVE_TRAINEE_PROMOTION',
+                                  requestId: req.id,
+                                  promote: true,
+                                });
+                              }}
+                              className="comic-btn rounded-full bg-[#2E6B5E] px-4 py-1.5 text-xs font-black text-white hover:bg-[#235449]"
+                            >
+                              批准转正（能力+35 · 士气+1）
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                audioEngine.playSfx('click');
+                                dispatch({
+                                  type: 'RESOLVE_TRAINEE_PROMOTION',
+                                  requestId: req.id,
+                                  promote: false,
+                                });
+                              }}
+                              className="comic-btn rounded-full bg-[#FAF3E0] px-4 py-1.5 text-xs font-black text-[#5C4532] hover:bg-[#EFE2C6]"
+                            >
+                              暂不转正（维持管培生现状）
+                            </button>
+                          </div>
+                        ) : (
+                          <ComicStamp
+                            text={req.status === 'PROMOTED' ? '批准转正' : '维持现状'}
+                            tone={req.status === 'PROMOTED' ? 'green' : 'amber'}
+                            size="sm"
+                            animate
+                          />
+                        )}
+                      </div>
+                      {req.outcomeNote && (
+                        <div className="mt-2.5 rounded-xl border border-[#322318]/25 bg-white/85 px-3 py-1.5 text-xs font-bold text-[#322318]">
+                          {req.outcomeNote}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Interactive FDE 6-Month Raise Requests */}
               {report.fdeRaiseRequests.length > 0 && (
                 <div className="space-y-3">
@@ -840,7 +929,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                               }}
                               className="comic-btn rounded-full bg-[#4F7768] px-4 py-1.5 text-xs font-black text-white hover:bg-[#3F6456]"
                             >
-                              同意加薪（6个月稳定 · 士气+5）
+                              同意加薪（6个月稳定 · 士气+2）
                             </button>
                             <button
                               type="button"
@@ -1083,7 +1172,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
               {hrNeedsAttention ? (
                 <span className="flex items-center gap-1.5 font-black text-[#9B2C2C]">
                   <AlertTriangle className="h-4 w-4" />
-                  请先切换至【人力模块】完成待拍板的 FDE 加薪或年终奖决策！
+                  请先切换至【人力模块】完成待拍板的管培生转正、FDE 加薪或年终奖决策！
                 </span>
               ) : isAnimating ? (
                 <span>⏳ 正在播放本月 30 天运营流水…</span>

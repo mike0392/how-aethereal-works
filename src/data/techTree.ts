@@ -223,7 +223,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     durationMonths: 2,
     cost: 35,
     prerequisites: ['DARK_L5A', 'DARK_L5B'],
-    effectSummary: '每验收 1 个项目额外套利合同额 +12% 资本溢价；【挪用公款买六合彩】可选单次押注 50 / 100 / 200 万，且无视体力与行动次数连续重复行动（上限 10 次或变为负资产为止）！',
+    effectSummary: '每验收 1 个项目额外套利合同额 +12% 资本溢价；【挪用公款进入公海赌博】可选单次押注 50 / 100 / 200 万，且无视体力与行动次数连续重复行动（上限 10 次或变为负资产为止）！',
     flavorText: '“营收包装、财技腾挪、两百万一注连抽梭哈——你已成为资本市场最令人胆寒的暗黑巨鳄！”',
   },
 
@@ -474,7 +474,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     durationMonths: 2,
     cost: 25,
     prerequisites: ['HERO_L4B'],
-    effectSummary: '【买六合彩】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
+    effectSummary: '【挪用公款进入公海赌博】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
     flavorText: '“牌桌之上见真章——一张黑桃 A 配一张人头牌，就是维港最响亮的钞票声。”',
   },
   {

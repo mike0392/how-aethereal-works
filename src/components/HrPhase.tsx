@@ -84,7 +84,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正、月薪 +15%）与海内外英才 · 高阶猎头专场 {HR_REROLL_COST} 万（直发 3 张精锐牌，100% 过滤管培生与摸鱼新人） · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
+              候选池涵盖管培生（低薪可顶硬门槛，满 3 单后可在月报手动确认是否转正）与海内外英才 · 高阶猎头专场 {HR_REROLL_COST} 万（直发 3 张精锐牌，100% 过滤管培生与摸鱼新人） · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
             </p>
           </div>
 

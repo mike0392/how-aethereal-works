@@ -47,6 +47,7 @@ const VICTORY_UNLOCK_HINTS: Record<
   END_PAPER_TIGER: '存活 24 个月 · 管理评价中（B）× 盈利评价低（C/D，≤ 1100万）',
   END_QUIET_RESET: '存活 24 个月 · 管理评价低（C/D）× 盈利评价低（C/D，≤ 1100万）',
   END_SWEATSHOP: '神秘隐藏条件：传闻某家公司通关时，工位里一大半坐的都是廉价新人……',
+  END_DARK_ENTERPRISE: '神秘隐藏条件：传闻某家公司老板两年间沉迷公海赌船十余次，竟还活着撑到了终点……',
 };
 
 const VICTORY_ORDER: Exclude<
@@ -63,6 +64,7 @@ const VICTORY_ORDER: Exclude<
   'END_PAPER_TIGER',
   'END_QUIET_RESET',
   'END_SWEATSHOP',
+  'END_DARK_ENTERPRISE',
 ];
 
 const FAILURE_ENTRIES: EndingGalleryEntry[] = [

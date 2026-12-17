@@ -27,6 +27,7 @@ import type {
   StaffHrReportEvent,
   StaffRole,
   TechId,
+  TraineePromotionRequest,
 } from '../types/game';
 
 let riskUid = 900;
@@ -440,6 +441,7 @@ export function simulateMonth(state: GameState): {
   const projectSummaries: MonthlyProjectSummary[] = [];
   const hrEvents: StaffHrReportEvent[] = [];
   const fdeRaiseRequests: FdeRaiseRequest[] = [];
+  const traineePromotionRequests: TraineePromotionRequest[] = [];
 
   let cash = state.metrics.cash;
   let kpi = state.metrics.kpi;
@@ -864,35 +866,39 @@ export function simulateMonth(state: GameState): {
     proj.elapsedMonths += 1;
     proj.progress = Math.min(100, proj.progress + actualGain);
 
-    // 管培生项目完工晋升助手（参加完 3 个验收项目自动转正：+35 能力且月薪上调 15%！）
+    // 管培生项目完工晋升检查：参与满 3 个验收项目后不再自动转正，改为在月报人力模块由玩家手动拍板是否转正！
     const rewardTraineesOnCompletion = () => {
       for (const sid of proj.assignedStaffIds) {
         const member = staffMap.get(sid);
         if (member && member.tier === 'TRAINEE') {
           member.traineeCompletedProjects += 1;
-          if (member.traineeCompletedProjects >= 3) {
-            member.tier = 'STANDARD';
-            member.efficiency = Math.min(mods.nonFdeEffCap, member.efficiency + 35);
-            const raiseFactor = mods.traineeNoRaiseOnPromote ? 1.0 : 1.15;
-            member.monthlySalary = roundMoney(member.monthlySalary * raiseFactor);
-            stats.traineesPromotedCount = (stats.traineesPromotedCount ?? 0) + 1;
-            hrEvents.push({
-              id: `hr_trainee_${member.id}_${settledTurn}`,
+          const alreadyRequested = traineePromotionRequests.some(
+            (r) => r.staffId === member.id,
+          );
+          if (
+            member.traineeCompletedProjects >= 3 &&
+            !member.traineePromotionDeclined &&
+            !alreadyRequested
+          ) {
+            const proposedEff = Math.min(mods.nonFdeEffCap, member.efficiency + 35);
+            const proposedSal = roundMoney(member.monthlySalary * 1.15);
+            traineePromotionRequests.push({
+              id: `trainee_promo_${member.id}_${settledTurn}`,
+              staffId: member.id,
               staffName: member.name,
               role: member.role,
-              kind: 'TRAINEE_PROMOTED',
-              title: `🎓 管培生转正：${member.name} 晋升正式员工！`,
-              detail: mods.traineeNoRaiseOnPromote
-                ? `圆满参与 3 个验收项目顺利转正！效率跃升至 ${member.efficiency}（+35），受黑暗科技压制月薪维持 ${member.monthlySalary}万 不变！`
-                : `圆满参与 3 个验收项目顺利转正！效率跃升至 ${member.efficiency}（+35），月薪上调 15% 至 ${member.monthlySalary}万！`,
-              tone: 'positive',
+              avatarIndex: member.avatarIndex,
+              currentEfficiency: member.efficiency,
+              proposedEfficiency: proposedEff,
+              currentSalary: member.monthlySalary,
+              proposedSalary: proposedSal,
+              completedProjects: member.traineeCompletedProjects,
+              status: 'PENDING',
             });
             dailyLogs.push({
               day: 28,
-              title: `管培生 ${member.name} 圆满转正！`,
-              detail: mods.traineeNoRaiseOnPromote
-                ? `参与完 3 个项目晋升正式员工，能力 +35 且维持原低薪 ${member.monthlySalary}万！`
-                : `参与完 3 个项目晋升正式员工，能力 +35，月薪上调 15% 至 ${member.monthlySalary}万！`,
+              title: `🎓 管培生 ${member.name} 已满 3 单符合转正条件`,
+              detail: `请在月报【人力模块】手动决定是否批准转正（能力 ${member.efficiency}→${proposedEff}，月薪 ${member.monthlySalary}→${proposedSal}万）`,
               tone: 'milestone',
             });
           }
@@ -2416,6 +2422,7 @@ export function simulateMonth(state: GameState): {
     auditLiquidation,
     hrEvents,
     fdeRaiseRequests,
+    traineePromotionRequests,
     deferredPaymentsAdded:
       deferredPaymentsAdded.length > 0 ? deferredPaymentsAdded : undefined,
     deferredPaymentsCollected:

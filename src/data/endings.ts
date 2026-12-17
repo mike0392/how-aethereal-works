@@ -201,6 +201,18 @@ export const VICTORY_ENDINGS: Record<
     badgeColor: '#8B2635',
     isHidden: true,
   },
+  END_DARK_ENTERPRISE: {
+    type: 'END_DARK_ENTERPRISE',
+    title: '黑暗企业 · 公海赌王帝国',
+    subtitle: '隐藏结局 · 两年豪赌十余次仍屹立不倒',
+    stamp: '黑暗企业',
+    artwork: '/images/endings/end_dark_enterprise.jpg',
+    headline: '《维港传奇秘闻！白天写代码谈标书，深夜包船公海豪赌，“何以美好”竟成暗黑商界神话！》',
+    epilogue:
+      '整整 24 个月，你不仅没有被审计熔断、也没有资金断裂，反而带着公司公章出入公海赌船超过十二次，硬生生在波涛汹涌的资本暗流中全身而退！如今维港夜色下，霓虹与轮盘金光交相辉映，人人都说你们表面是一家 IT 科技公司，背地里却是深不可测的暗黑企业帝国！',
+    badgeColor: '#4A1822',
+    isHidden: true,
+  },
 };
 
 function managementGradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
@@ -298,7 +310,10 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     );
   }
 
-  // 3. 隐藏结局判定：结束时公司超过一半员工为管培生 → 【血汗工厂】
+  // 3. 隐藏结局判定：
+  //    - 优先：24 月顺利通关且领导行动赌博超过 12 次 → 【黑暗企业】
+  //    - 其次：结束时公司超过一半员工为管培生 → 【血汗工厂】
+  const isDarkEnterprise = (stats.gamblingCount ?? 0) > 12;
   const traineeCount = state.staff.filter((s) => s.tier === 'TRAINEE').length;
   const isSweatshop =
     state.staff.length > 0 && traineeCount > state.staff.length / 2;
@@ -312,7 +327,9 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'
   >;
 
-  if (isSweatshop) {
+  if (isDarkEnterprise) {
+    endingType = 'END_DARK_ENTERPRISE';
+  } else if (isSweatshop) {
     endingType = 'END_SWEATSHOP';
   } else if (oBand === 'HIGH') {
     if (mBand === 'HIGH') endingType = 'END_IPO_BELL';
