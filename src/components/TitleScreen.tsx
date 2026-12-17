@@ -462,7 +462,7 @@ export function TitleScreen({
           >
             <BookMarked className="h-4 w-4 text-amber-300" />
             <span className="font-storybook text-sm font-black tracking-[0.12em] group-hover:text-white">
-              结局图鉴
+              内容收藏
             </span>
             <span className="rounded-full border border-amber-300/60 bg-black/35 px-2 py-0.5 text-[10px] font-black text-amber-200">
               {unlockedEndingCount}/{totalEndingCount}

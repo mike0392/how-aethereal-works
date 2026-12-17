@@ -1241,12 +1241,12 @@ function instantiateOpportunity(
       : Math.max(2, Math.round(tpl.reputationReward * 0.65)) + 1) +
     talentInHouseExtraRep;
 
-  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分（在原基础上 +2，受单项目上限约束）
+  // 内部考核单完成后提升考核分 10-15；外部单据（政府单/企业单）完成后增加 2-3 考核分
   const mods = getTechModifiers(unlockedTechIds);
   const kpiReward =
     clientType === 'INTERNAL'
-      ? Math.min(mods.projectKpiCap, Math.max(3, Math.round(tpl.kpiReward * 0.6) + 2) + 2)
-      : 0;
+      ? Math.min(mods.projectKpiCap, randInt(10, 15))
+      : randInt(2, 3);
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
 
@@ -1345,7 +1345,7 @@ export function createStarterProject(): Project {
     fixedComboRequired: false,
     complianceRequirement: 65,
     complianceShield: 0,
-    kpiReward: 9,
+    kpiReward: 11,
     reputationReward: 3,
     assignedStaffIds: ['starter_rona', 'starter_coco'],
     lockedStaffIds: [],

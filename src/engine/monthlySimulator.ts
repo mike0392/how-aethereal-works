@@ -1310,8 +1310,14 @@ export function simulateMonth(state: GameState): {
         repDelta = proj.reputationReward + mods.completionExtraReputation;
         kpi = clampMetric(kpi + kpiDelta);
         reputation = clampMetric(reputation + repDelta);
-        // 完成项目对团队士气奖励提升为 +2
-        morale = clampMetric(morale + 2);
+        // 完成项目后士气按规模分档增加：小单 +1，中单 +2，大单及超大单 +3
+        const completionMoraleGain =
+          proj.scaleTier === 'SMALL'
+            ? 1
+            : proj.scaleTier === 'MEDIUM'
+              ? 2
+              : 3;
+        morale = clampMetric(morale + completionMoraleGain);
 
         const alreadyEarlyPaid = Boolean(proj.earlyPaidAmount && proj.earlyPaidAmount > 0);
         if (alreadyEarlyPaid) {

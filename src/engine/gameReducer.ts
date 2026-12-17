@@ -1714,27 +1714,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         );
       }
 
-      let nextProjects = state.activeProjects;
-      if (option.projectProgressDelta && state.activeProjects.length > 0) {
-        const matched = option.projectCategoryTarget
-          ? state.activeProjects.find(
-              (p) => p.category === option.projectCategoryTarget,
-            )
-          : state.activeProjects.find((p) => p.category !== 'OUTSOURCING') ??
-            state.activeProjects[0];
-
-        if (matched) {
-          const delta = option.projectProgressDelta;
-          nextProjects = state.activeProjects.map((p) =>
-            p.id === matched.id
-              ? { ...p, progress: clampMetric(p.progress + delta, 0, 99) }
-              : p,
-          );
-          summaryLines.push(
-            `《${matched.name}》进度 ${delta > 0 ? '+' : ''}${delta}%`,
-          );
-        }
-      }
+      // 突发事件选项已取消对在建项目进度的直接增减
+      const nextProjects = state.activeProjects;
 
       const nextInventory = { ...state.buffInventory };
       if (option.grantBuff) {
@@ -2120,11 +2101,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             nextMetrics.maxBossHp,
           );
           nextMetrics.compliance = clampMetric(nextMetrics.compliance + 10);
-          if (mods.parentMeetingExtraKpi > 0) {
-            nextMetrics.kpi = clampMetric(
-              nextMetrics.kpi + mods.parentMeetingExtraKpi,
-            );
-          }
+          const totalHqKpiGain = 5 + mods.parentMeetingExtraKpi;
+          nextMetrics.kpi = clampMetric(nextMetrics.kpi + totalHqKpiGain);
           let injectNote = '';
           if (Math.random() < mods.parentInjectChance) {
             const minInj = mods.parentInjectCap > 50 ? 30 : 20;
@@ -2136,11 +2114,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             injectNote = ` 🎉 惊喜！集团领导心情大好，特批母公司专项注资 +${inject}万！`;
           }
           logTitle = '和母公司开会疏通关系';
-          logSummary = `赴集团总部逐项汇报内控整改，审计合规 +10${
-            mods.parentMeetingExtraKpi > 0
-              ? `、内部考核 +${mods.parentMeetingExtraKpi}`
-              : ''
-          }（消耗 ${cost} HP）。${injectNote}`;
+          logSummary = `赴集团总部逐项汇报内控整改，审计合规 +10、内部考核 +${totalHqKpiGain}（消耗 ${cost} HP）。${injectNote}`;
           stampText = injectNote ? '喜获注资' : '合规疏通';
           stampTone = 'green';
           break;

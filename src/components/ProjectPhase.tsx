@@ -118,7 +118,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               </span>
             </div>
             <p className="mt-1 text-xs font-bold text-[#664F3B]">
-              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 大单口碑 ≥ 45 · 超级大单口碑 ≥ 65）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·完工先付9成·不加考核）与 <strong>企业单</strong>（35%概率延期1–3月回款·不加考核）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
+              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 大单口碑 ≥ 45 · 超级大单口碑 ≥ 65）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·完工先付9成·考核+2~3）与 <strong>企业单</strong>（35%概率延期1–3月回款·考核+2~3）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
             </p>
           </div>
 

@@ -80,12 +80,6 @@ function formatOptionBadges(
       positive: e.bossHp > 0,
     });
   }
-  if (opt.projectProgressDelta) {
-    badges.push({
-      text: `项目进度 ${opt.projectProgressDelta > 0 ? '+' : ''}${opt.projectProgressDelta}%`,
-      positive: opt.projectProgressDelta > 0,
-    });
-  }
   if (opt.grantBuff) {
     badges.push({ text: '🎁 获赠战略道具', positive: true });
   }

@@ -288,7 +288,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
                 <p>• <strong>企业宣传</strong>：-20 HP，提升 3–6 点市场口碑。</p>
                 <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong>（不增加士气；15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
-                <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10，10% 概率获得母公司注资（最高 50 万）。</p>
+                <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10、考核 +5，10% 概率获得母公司注资（最高 50 万）。</p>
                 <p>• <strong>挪用公款进入公海赌博</strong>：需现金 &gt;50万，-10 HP、合规 -5（常规 0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 血本无归；超人领袖 L5B 升级 21 点对决，暗黑商人 L6 解锁 50/100/200 万十连抽）。</p>
                 <p>• <strong>锻炼身体</strong>：-30 HP，永久提升精力上限 +5 且下月领导行动增至 3 次！</p>
               </section>

@@ -861,7 +861,7 @@
     }
 
     // Automated 1080p MP4/WebM recording invoked by Playwright
-    window.recordTrailerVideo = async function () {
+    window.recordTrailerVideo = async function (videoBps = 10_000_000, audioBps = 192_000) {
       if (!assetsReady) throw new Error('Assets not ready');
       document.body.classList.add('recording');
 
@@ -889,8 +889,8 @@
       const chunks = [];
       const recorder = new MediaRecorder(combined, {
         mimeType,
-        videoBitsPerSecond: 10_000_000,
-        audioBitsPerSecond: 192_000,
+        videoBitsPerSecond: videoBps,
+        audioBitsPerSecond: audioBps,
       });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);

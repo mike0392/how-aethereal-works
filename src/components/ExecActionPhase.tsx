@@ -108,7 +108,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '和母公司开会疏通关系',
     costBadge: '-30 HP',
     effectText:
-      '向集团总部主动汇报并疏通内控关系：审计合规 +10，且有 10% 概率获母公司注资（最高 50 万）！',
+      '向集团总部主动汇报并疏通内控关系：审计合规 +10、内部考核 +5，且有 10% 概率获母公司注资（最高 50 万）！',
     sketchSrc: '/images/actions/hq_meeting.jpg',
     sketchSubtitle: '集团总部会议室 · 汇报疏通',
     icon: Building2,
