@@ -333,9 +333,16 @@ function rollTier(
   role: StaffRole,
   headhuntBoost: boolean,
   traineeRateBoost = false,
+  isEliteReroll = false,
 ): StaffTier {
   if (role === 'FDE') return 'ACE';
   const r = Math.random();
+  // 高阶猎头专场：100% 过滤掉管培生（TRAINEE）与摸鱼新人（JUNIOR），仅出正式/骨干/王牌！
+  if (isEliteReroll) {
+    if (r < 0.34) return 'STANDARD';
+    if (r < 0.77) return 'ELITE';
+    return 'ACE';
+  }
   const traineeCut = traineeRateBoost
     ? headhuntBoost
       ? 0.24
@@ -371,10 +378,16 @@ export function generateCandidate(
   headhuntBoost: boolean,
   forcedRole?: StaffRole,
   unlockedTechIds?: TechId[],
+  isEliteReroll = false,
 ): StaffCandidate {
   const mods = getTechModifiers(unlockedTechIds);
-  const role = forcedRole ?? rollRole(headhuntBoost);
-  const tier = rollTier(role, headhuntBoost, mods.traineeRateBoost);
+  const role = forcedRole ?? rollRole(headhuntBoost || isEliteReroll);
+  const tier = rollTier(
+    role,
+    headhuntBoost,
+    mods.traineeRateBoost,
+    isEliteReroll,
+  );
   const spec = ROLE_SPECS[role];
 
   // 先确定性别与姓名风格，再严格筛选同性别词条与肖像，彻底杜绝“女词条配男头像”！
@@ -473,12 +486,21 @@ export function drawHrCandidates(
   currentStaff: Staff[],
   headhuntBoost: boolean,
   unlockedTechIds?: TechId[],
+  isEliteReroll = false,
 ): StaffCandidate[] {
   const existingNames = new Set(currentStaff.map((s) => s.name));
-  const count = headhuntBoost ? 3 : 2;
+  const count = headhuntBoost || isEliteReroll ? 3 : 2;
   const list: StaffCandidate[] = [];
   for (let i = 0; i < count; i += 1) {
-    list.push(generateCandidate(existingNames, headhuntBoost, undefined, unlockedTechIds));
+    list.push(
+      generateCandidate(
+        existingNames,
+        headhuntBoost,
+        undefined,
+        unlockedTechIds,
+        isEliteReroll,
+      ),
+    );
   }
   return list;
 }

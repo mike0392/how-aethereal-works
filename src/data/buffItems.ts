@@ -74,11 +74,11 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   VIP_GIFT_VOUCHER: {
     id: 'VIP_GIFT_VOUCHER',
     name: '大客户的礼品券',
-    price: 30,
+    price: 15,
     purchasable: true,
     badge: '资本运作',
-    description: '【运营大师 L5B 专属 · 每月限购 1 张】向企业大客户提前兑现回款对赌协议。',
-    effectSummary: '仅限企业单：当月立即提前收款（免除 35% 延期风险）',
+    description: '【运营大师 L5B 专属 · 每月限购 1 张】向企业大客户提前兑现回款对赌协议，并附带履约奖金与提速！',
+    effectSummary: '仅限企业单：当月立即提前收款 +10% 履约奖金，且本月项目进度 +10%',
     warningText: '⚠️ 若原交付周期过后仍未完工，甲方将全额扣回提前付款！',
   },
 };
@@ -141,13 +141,13 @@ export const PROJECT_SCALE_META: Record<
   LARGE: {
     label: '大单',
     badgeClass: 'bg-[#f2cc7e] text-[#3a250a]',
-    unlockReputation: 50,
+    unlockReputation: 45,
     overdueFineNote: '⚠️ 大单逾期即罚合同额 12%/月',
   },
   MEGA: {
     label: '超级大单',
     badgeClass: 'bg-[#8f2d2d] text-[#fdf4e3]',
-    unlockReputation: 80,
+    unlockReputation: 65,
     overdueFineNote: '🔥 超大单逾期即罚合同额 15%/月',
   },
 };
@@ -329,7 +329,7 @@ export const ALL_STAFF_ROLES: StaffRole[] = [
   'FDE',
 ];
 
-/** 三档公司规模：员工上限 10 / 15 / 20，同时在建项目上限 5 / 7 / 9，每月可翻项目牌 3 / 4 / 5 */
+/** 三档公司规模：员工上限 10 / 15 / 20，同时在建项目上限 5 / 7 / 9，每月可翻项目牌 3 / 4 / 5，月度房租 8 / 15 / 24 万 */
 export const COMPANY_SCALE_TIERS: Record<
   CompanyScaleTier,
   {
@@ -338,6 +338,7 @@ export const COMPANY_SCALE_TIERS: Record<
     maxHeadcount: number;
     maxActiveProjects: number;
     projectFlipQuota: number;
+    monthlyRent: number;
     eventMoneyMultiplier: number;
     requirementText: string;
     upgradeSketch: string;
@@ -349,8 +350,9 @@ export const COMPANY_SCALE_TIERS: Record<
     maxHeadcount: 10,
     maxActiveProjects: 5,
     projectFlipQuota: 3,
+    monthlyRent: 8,
     eventMoneyMultiplier: 1.0,
-    requirementText: '初始编制 10 人 · 同时在建 5 项目 · 每月抽翻 3 标书',
+    requirementText: '初始编制 10 人 · 同时在建 5 项目 · 每月抽翻 3 标书 · 月房租 8 万',
     upgradeSketch: '/images/actions/expansion_tier2.jpg',
   },
   2: {
@@ -359,9 +361,10 @@ export const COMPANY_SCALE_TIERS: Record<
     maxHeadcount: 15,
     maxActiveProjects: 7,
     projectFlipQuota: 4,
+    monthlyRent: 15,
     eventMoneyMultiplier: 1.4,
     requirementText:
-      '累计交付 ≥ 6 个项目，且（账面现金 > 300万 或 累计营收 > 600万）→ 15人 / 7项目 / 翻4牌',
+      '累计交付 ≥ 6 个项目，且（账面现金 > 300万 或 累计营收 > 600万）→ 15人 / 7项目 / 翻4牌（月房租 15万）',
     upgradeSketch: '/images/actions/expansion_tier2.jpg',
   },
   3: {
@@ -370,9 +373,10 @@ export const COMPANY_SCALE_TIERS: Record<
     maxHeadcount: 20,
     maxActiveProjects: 9,
     projectFlipQuota: 5,
+    monthlyRent: 24,
     eventMoneyMultiplier: 1.8,
     requirementText:
-      '累计交付 ≥ 10 个项目，且（账面现金 > 600万 或 累计营收 > 1500万）→ 20人 / 9项目 / 翻5牌',
+      '累计交付 ≥ 10 个项目，且（账面现金 > 600万 或 累计营收 > 1500万）→ 20人 / 9项目 / 翻5牌（月房租 24万）',
     upgradeSketch: '/images/actions/expansion_tier3.jpg',
   },
 };

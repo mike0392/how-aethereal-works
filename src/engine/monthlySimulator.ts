@@ -29,8 +29,6 @@ import type {
   TechId,
 } from '../types/game';
 
-const BASE_OFFICE_RENT = 8; // 房租与云服务器基础扣费（万元/月）
-
 let riskUid = 900;
 export function createAuditRisk(
   title: string,
@@ -335,6 +333,9 @@ export function estimateMonthlyProgress(
   ) {
     progressGain += mods.productizationProgressBonus;
   }
+  if (project.activeBuffs.includes('VIP_GIFT_VOUCHER')) {
+    progressGain += 10;
+  }
 
   // 王道终极科技【世界级工程卓越体系】：有可出勤人手时全非外包项目每月自动 +8% 体系推进
   if (mods.systemAutoProgressBonus > 0 && workingStaff.length > 0) {
@@ -538,15 +539,16 @@ export function simulateMonth(state: GameState): {
     });
   };
 
-  // === Day 1: 固定运营费用（房租 + 云服务器 + 工位维护） ===
+  // === Day 1: 固定运营费用（按公司规模分档房租 8/15/24 万 + 云服务器 + 工位维护） ===
+  const tierRent = COMPANY_SCALE_TIERS[state.companyScaleTier].monthlyRent;
   const seatOverhead = roundMoney(staffList.length * 0.6);
-  const fixedCost = roundMoney(BASE_OFFICE_RENT + seatOverhead);
+  const fixedCost = roundMoney(tierRent + seatOverhead);
   overheadExpense = roundMoney(overheadExpense + fixedCost);
   addExpense(
     fixedCost,
     1,
     '办公室房租与云服务器扣费',
-    `写字楼物业房租与云基础资源 -${BASE_OFFICE_RENT}万，人均工位软件许可 -${seatOverhead}万`,
+    `${state.companyScaleTier}档规模物业房租与云基础资源 -${tierRent}万，人均工位软件许可 -${seatOverhead}万`,
   );
 
   // === Day 2: 现有员工传闲话持续效果（每人每月士气 -2） ===
@@ -706,7 +708,7 @@ export function simulateMonth(state: GameState): {
         `《${proj.name}》抠门压缩成本`,
         `压减开销节省项目利润 ${Math.round(mods.frugalProfitSaveRate * 100)}%（+${Math.abs(tierCost)}万，进度 -${mods.frugalProgressPenalty}%）`,
       );
-      if (Math.random() < 0.3) {
+      if (Math.random() < 0.15) {
         risks.push(
           createAuditRisk(
             `《${proj.name}》低配缩水交付隐患`,
@@ -1302,8 +1304,8 @@ export function simulateMonth(state: GameState): {
         repDelta = proj.reputationReward + mods.completionExtraReputation;
         kpi = clampMetric(kpi + kpiDelta);
         reputation = clampMetric(reputation + repDelta);
-        // 完成项目对士气增加下调为 +1
-        morale = clampMetric(morale + 1);
+        // 完成项目对团队士气奖励提升为 +2
+        morale = clampMetric(morale + 2);
 
         const alreadyEarlyPaid = Boolean(proj.earlyPaidAmount && proj.earlyPaidAmount > 0);
         if (alreadyEarlyPaid) {
@@ -1534,7 +1536,7 @@ export function simulateMonth(state: GameState): {
         }
       }
     } else if (overdue) {
-      // 运营大师 L5B【大客户的礼品券】对赌违约检查：原本交付周期过后仍未完工 → 全额扣回提前付款！
+      // 运营大师 L5B【大客户的礼品券】对赌违约检查：原本交付周期过后仍未完工 → 全额扣回提前付款，并清除提前收款标记以便后续正常完工回款
       if (
         proj.earlyPaidAmount &&
         proj.earlyPaidAmount > 0 &&
@@ -1542,6 +1544,7 @@ export function simulateMonth(state: GameState): {
       ) {
         const clawback = proj.earlyPaidAmount;
         proj.earlyPayClawbackTriggered = true;
+        proj.earlyPaidAmount = 0;
         overdueFine = roundMoney(overdueFine + clawback);
         fineAndAuditExpense = roundMoney(fineAndAuditExpense + clawback);
         stats.totalOverdueFines = roundMoney(stats.totalOverdueFines + clawback);
@@ -1549,7 +1552,7 @@ export function simulateMonth(state: GameState): {
           clawback,
           26,
           `⚠️《${proj.name}》礼品券对赌违约 · 全额扣款！`,
-          `使用【大客户的礼品券】提前收款 ${clawback}万，但原交付周期（${proj.durationMonths}月）已过仍未完工，甲方按约全额扣回 -${clawback}万！`,
+          `使用【大客户的礼品券】提前收款 ${clawback}万，但原交付周期（${proj.durationMonths}月）已过仍未完工，甲方按约全额扣回 -${clawback}万！（后续完工将按原合同正常结算回款）`,
         );
       }
       const overdueMonths = proj.elapsedMonths - proj.durationMonths;
@@ -1678,7 +1681,7 @@ export function simulateMonth(state: GameState): {
         ? '发薪日！全员薪酬 + 腐蚀封口津贴'
         : '发薪日！支付全员薪酬',
       corruptExtraPayroll > 0
-        ? `本月在职 ${staffList.length} 人，基础薪酬 ${basePayroll}万 +【腐蚀员工】额外 20% 封口费 ${corruptExtraPayroll}万，合计 -${totalPayroll}万`
+        ? `本月在职 ${staffList.length} 人，基础薪酬 ${basePayroll}万 +【腐蚀员工】额外 ${Math.round(mods.corruptStaffPayrollSurcharge * 100)}% 封口费 ${corruptExtraPayroll}万，合计 -${totalPayroll}万`
         : `本月在职 ${staffList.length} 人，实发工资与福利合计 -${totalPayroll}万`,
     );
   }
@@ -2075,6 +2078,15 @@ export function simulateMonth(state: GameState): {
         totalExpense = roundMoney(totalExpense + cashPen);
         fineAndAuditExpense = roundMoney(fineAndAuditExpense + cashPen);
         kpi = clampMetric(kpi - kpiPen);
+        if (cashPen > 0) {
+          dailyLogs.push({
+            day: 30,
+            title: `💥 审计隐患爆雷：《${risk.title}》`,
+            detail: `罚款 -${cashPen}万，合规 -${risk.compliancePenalty}${kpiPen > 0 ? `，考核 -${kpiPen}` : ''}`,
+            tone: 'expense',
+            cashDelta: -cashPen,
+          });
+        }
 
         totalCompDelta -= risk.compliancePenalty;
         totalCashDelta = roundMoney(totalCashDelta - cashPen);
@@ -2166,6 +2178,20 @@ export function simulateMonth(state: GameState): {
           ? 'warning'
           : 'milestone',
     });
+  }
+
+  // 暗黑商人 L1【离岸壳公司防火墙】持续代价（必须在汇总 netCashFlow 与 stats 前执行！）：合规 < 20 时虽免疫熔断出局，但每月须缴 20 万顶雷封口费且口碑 -2
+  const endModsCheck = getTechModifiers(unlockedTechIds);
+  if (compliance < 20 && endModsCheck.immuneAuditMeltdown) {
+    const offshoreFee = 20;
+    fineAndAuditExpense = roundMoney(fineAndAuditExpense + offshoreFee);
+    reputation = clampMetric(reputation - 2);
+    addExpense(
+      offshoreFee,
+      29,
+      '🕶️ 离岸壳公司顶雷封口费（合规<20）',
+      '【离岸壳公司防火墙】免除了审计熔断出局，但合规长期跌破红线，本月被迫支付顶雷封口费 -20万，市场口碑 -2！',
+    );
   }
 
   dailyLogs.sort((a, b) => a.day - b.day);
@@ -2407,6 +2433,7 @@ export function simulateMonth(state: GameState): {
     pendingReport: report,
     ending,
     endingReason,
+    endingDeferredUntilReportAck: Boolean(ending),
   };
 
   return { nextState, report };

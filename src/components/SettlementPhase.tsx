@@ -229,12 +229,18 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
     return Math.round((report.cashStart + delta) * 10) / 10;
   }, [visibleLogs, report.cashStart]);
 
+  const hasFinalEnding = Boolean(state.ending);
+  const isFailureEnding =
+    state.ending === 'BANKRUPT' ||
+    state.ending === 'KPI_DISMISSED' ||
+    state.ending === 'AUDIT_MELTDOWN';
   const pendingFdeCount = report.fdeRaiseRequests.filter(
     (r) => r.status === 'PENDING',
   ).length;
   const pendingBonus =
     report.annualBonusDecision?.chosenOptionId === 'PENDING';
-  const hrNeedsAttention = pendingFdeCount > 0 || pendingBonus;
+  const hrNeedsAttention =
+    !hasFinalEnding && (pendingFdeCount > 0 || pendingBonus);
   const canConfirmSettlement =
     !isAnimating && pendingMidEvents.length === 0 && !hrNeedsAttention;
 
@@ -1081,8 +1087,14 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 </span>
               ) : isAnimating ? (
                 <span>⏳ 正在播放本月 30 天运营流水…</span>
+              ) : hasFinalEnding ? (
+                <span className="font-black text-[#8B4A1B]">
+                  {isFailureEnding
+                    ? '⚠️ 本月结算已触发经营终结红线，点击右侧按钮查看出局清算报告。'
+                    : '🎊 恭喜走完 24 个月完整征程！点击右侧按钮揭晓终局大结算画卷！'}
+                </span>
               ) : (
-                <span>✅ 月度四维报告已生成，确认后进入下月人事阶段。</span>
+                <span>✅ 月度四维报告已生成，确认后进入下月阶段。</span>
               )}
             </div>
 
@@ -1108,9 +1120,13 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 }}
                 className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
               >
-                {state.gameMode === 'TALENT'
-                  ? '确认月结，进入【阶段 2：运营天赋确认】'
-                  : '确认月结，进入【阶段 2：人事调配】'}
+                {hasFinalEnding
+                  ? isFailureEnding
+                    ? '查看出局终章清算报告'
+                    : '完成 24 月收官，揭晓终局大结算'
+                  : state.gameMode === 'TALENT'
+                    ? '确认月结，进入【阶段 2：运营天赋确认】'
+                    : '确认月结，进入【阶段 2：人事调配】'}
                 <ArrowRight className="h-5 w-5" />
               </button>
             </div>

@@ -24,6 +24,8 @@ export interface FinalEvaluationReport {
   operation: GradeReview;
   ending: VictoryEndingMeta;
   finalCash: number;
+  pendingReceivablesTotal: number;
+  finalLiquidAssets: number;
   finalNetProfit: number;
   minNonFinancialMetric: number;
 }
@@ -216,17 +218,17 @@ function operationGradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
 /**
  * 24 个月通关综合评级计算器（高难度标准）：
  * 1. 运营管理评价（非财务维度：考核 / 合规 / 士气 / 口碑）：
- *    - S 级：四项非财务指标全部 ≥ 90！
+ *    - S 级：四项最低 ≥ 85 且四项均分 ≥ 90！
  *    - A 级：四项最低 ≥ 75 且均分 ≥ 80
  *    - B 级：四项最低 ≥ 60 且均分 ≥ 68
  *    - C 级：均分 ≥ 55
  *    - D 级：均分 < 55
- * 2. 盈利财务评价（改为考核期末账面现金）：
- *    - S 级：期末现金 > 3000 万！（盈利高）
- *    - A 级：期末现金 > 2500 万（盈利中）
- *    - B 级：期末现金 > 1500 万（盈利中）
- *    - C 级：期末现金 > 1000 万（盈利低）
- *    - D 级：期末现金 ≤ 1000 万（盈利低）
+ * 2. 盈利财务评价（考核期末总流动资产 = 期末账面现金 + 待收应收账款）：
+ *    - S 级：> 2200 万！（盈利高）
+ *    - A 级：> 1600 万（盈利中）
+ *    - B 级：> 1100 万（盈利中）
+ *    - C 级：> 650 万（盈利低）
+ *    - D 级：≤ 650 万（盈利低）
  * 3. 隐藏结局优先判定：游戏结束时若公司超过一半员工是管培生，触发【血汗工厂】隐藏结局！
  * 4. 其余按 3×3 矩阵映射至 9 种常规手绘结局（HIGH × HIGH = 主板上市敲钟 END_IPO_BELL）
  */
@@ -247,7 +249,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
   const mgmtScore = Math.max(0, Math.min(100, avgNonFin));
 
   let mgmtGrade: EvaluationGrade;
-  if (minNonFin >= 90) {
+  if (minNonFin >= 85 && avgNonFin >= 90) {
     mgmtGrade = 'S';
   } else if (minNonFin >= 75 && avgNonFin >= 80) {
     mgmtGrade = 'A';
@@ -259,28 +261,41 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     mgmtGrade = 'D';
   }
 
-  // 2. 盈利财务评价（考核期末现金：>3000万 S / >2500万 A / >1500万 B / >1000万 C / <=1000万 D）
+  // 2. 盈利财务评价（考核期末总流动资产 = 期末现金 + 待收尾款/应收账款）
   const finalCash = Math.round(metrics.cash * 100) / 100;
+  const pendingReceivablesTotal =
+    Math.round(
+      (state.pendingReceivables ?? []).reduce((sum, r) => sum + r.amount, 0) *
+        100,
+    ) / 100;
+  const finalLiquidAssets =
+    Math.round((finalCash + pendingReceivablesTotal) * 100) / 100;
   const finalNetProfit =
     Math.round((stats.totalRevenue - stats.totalExpense) * 100) / 100;
 
   let opGrade: EvaluationGrade;
   let opScore: number;
-  if (finalCash > 3000) {
+  if (finalLiquidAssets > 2200) {
     opGrade = 'S';
-    opScore = Math.min(100, Math.round(92 + ((finalCash - 3000) / 1000) * 8));
-  } else if (finalCash > 2500) {
+    opScore = Math.min(
+      100,
+      Math.round(92 + ((finalLiquidAssets - 2200) / 800) * 8),
+    );
+  } else if (finalLiquidAssets > 1600) {
     opGrade = 'A';
-    opScore = Math.round(80 + ((finalCash - 2500) / 500) * 11);
-  } else if (finalCash > 1500) {
+    opScore = Math.round(80 + ((finalLiquidAssets - 1600) / 600) * 11);
+  } else if (finalLiquidAssets > 1100) {
     opGrade = 'B';
-    opScore = Math.round(66 + ((finalCash - 1500) / 1000) * 13);
-  } else if (finalCash > 1000) {
+    opScore = Math.round(66 + ((finalLiquidAssets - 1100) / 500) * 13);
+  } else if (finalLiquidAssets > 650) {
     opGrade = 'C';
-    opScore = Math.round(52 + ((finalCash - 1000) / 500) * 13);
+    opScore = Math.round(52 + ((finalLiquidAssets - 650) / 450) * 13);
   } else {
     opGrade = 'D';
-    opScore = Math.max(10, Math.min(51, Math.round(25 + (finalCash / 1000) * 25)));
+    opScore = Math.max(
+      10,
+      Math.min(51, Math.round(25 + (finalLiquidAssets / 650) * 25)),
+    );
   }
 
   // 3. 隐藏结局判定：结束时公司超过一半员工为管培生 → 【血汗工厂】
@@ -335,6 +350,8 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     },
     ending: personalizedEnding,
     finalCash,
+    pendingReceivablesTotal,
+    finalLiquidAssets,
     finalNetProfit,
     minNonFinancialMetric: minNonFin,
   };

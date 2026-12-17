@@ -174,6 +174,11 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               <Lock className="h-3 w-3" />
               预览模式（本局已锁定其他天赋路线）
             </span>
+          ) : state.phase !== 'TALENT' ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A614A]">
+              <Lock className="h-3 w-3" />
+              仅限每月【运营天赋确认】阶段开启新研发
+            </span>
           ) : check.ok ? (
             <button
               type="button"
@@ -244,7 +249,9 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                 {activeNode
                   ? `✨ 当前正在研发：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月完成）· 账面现金 ${state.metrics.cash} 万`
                   : selectedBranch
-                    ? `⚠️ 当前暂无正在研发的天赋（需手动点击下方节点启动研发，系统不会自动运行）· 账面现金 ${state.metrics.cash} 万`
+                    ? state.phase === 'TALENT'
+                      ? `⚠️ 当前暂无正在研发的天赋（需手动点击下方节点启动研发，系统不会自动运行）· 账面现金 ${state.metrics.cash} 万`
+                      : `👀 当前为只读查阅模式（开启新研发请于下月【运营天赋确认】阶段操作）· 账面现金 ${state.metrics.cash} 万`
                     : '请在下方三选一锁定本局专属运营天赋路线（每局 24 个月仅够点通一条完整路线）'}
               </p>
             </div>
@@ -306,9 +313,9 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
         {!selectedBranch ? (
           <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5">
             <div className="mb-4 rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-3.5 text-center text-xs font-bold text-[#4B3626]">
-              📌 开局需从以下三条战略路线中<strong>三选一永久锁定</strong>：单轨点到终极前约需{' '}
-              <strong>9 个月</strong>，双轨点满约需 <strong>18 个月</strong>，终极奥义需左右双轨全部完成（约第{' '}
-              <strong>20–21 个月</strong> 大成）！
+              📌 开局需从以下三条战略路线中<strong>三选一永久锁定</strong>：L2–L3 每项仅 1 月，单轨冲至 L5 约需{' '}
+              <strong>7 个月</strong>，双轨点满约需 <strong>13 个月</strong>，终极奥义需左右双轨全部完成（约第{' '}
+              <strong>15–16 个月</strong> 大成，留足 8 个月体验终极流派）！
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -445,7 +452,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                   </div>
                 </div>
                 <div className="rounded-full border border-amber-200/40 bg-black/25 px-3 py-1 text-[11px] font-black text-amber-200">
-                  单轨 9 月 · 双轨 18 月 · 终极 20–21 月
+                  单轨 7 月 · 双轨 13 月 · 终极 15–16 月
                 </div>
               </div>
 
@@ -467,7 +474,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       ◀ 左轨：{branchMeta.leftLaneName}
                     </span>
                     <span className="text-[10px] font-bold text-[#7A614A]">
-                      L2→L5 共 8 个月（含 L1 = 9 月）
+                      L2→L5 共 6 个月（含 L1 = 7 月）
                     </span>
                   </div>
                   {leftLaneNodes.map((node, idx) => (
@@ -489,7 +496,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       ▶ 右轨：{branchMeta.rightLaneName}
                     </span>
                     <span className="text-[10px] font-bold text-[#7A614A]">
-                      L2→L5 共 8 个月（双轨共 17–18 月）
+                      L2→L5 共 6 个月（双轨共 13 月）
                     </span>
                   </div>
                   {rightLaneNodes.map((node, idx) => (

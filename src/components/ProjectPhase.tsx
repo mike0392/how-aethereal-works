@@ -118,7 +118,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               </span>
             </div>
             <p className="mt-1 text-xs font-bold text-[#664F3B]">
-              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 超级大单需口碑 ≥ 80）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·不加考核）与 <strong>企业单</strong>（20%概率延期1–3月回款·不加考核）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
+              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 大单口碑 ≥ 45 · 超级大单口碑 ≥ 65）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·完工先付9成·不加考核）与 <strong>企业单</strong>（35%概率延期1–3月回款·不加考核）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
             </p>
           </div>
 
@@ -209,7 +209,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       )}
                     </div>
                     <div className="mt-2">
-                      {item.purchasable ? (() => {
+                      {isVipVoucher ? (() => {
                         const effPrice = getEffectiveBuffPrice(
                           item.price,
                           state.unlockedTechIds,
@@ -236,10 +236,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                               ? '本月限购 1 张已用完'
                               : atCap
                                 ? `库存已满 (${MAX_BUFF_STACK}/${MAX_BUFF_STACK})`
-                                : `购入囤货 (-${effPrice}万)`}
+                                : `购入备货 (-${effPrice}万 · 月限1张)`}
                           </button>
                         );
-                      })() : (
+                      })() : item.purchasable ? (
+                        <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] px-2 py-1 text-center text-[10px] font-bold text-[#664F3B]">
+                          {item.id === 'AI_BOOST' || item.id === 'OVERTIME_ORDER'
+                            ? '在下方项目卡按规模现购（小单5折/中单7.5折）'
+                            : '请在下方项目卡直接现购贴片'}
+                        </div>
+                      ) : (
                         <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] py-1 text-center text-[10px] font-bold text-[#664F3B]">
                           {item.id === 'PRODUCTIZATION_KIT'
                             ? `每完成 ${techMods.productizationThreshold} 单自研自动沉淀 1-2 次`
@@ -696,7 +702,13 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               );
               const estProfit = getProjectEstimatedProfit(proj);
               const tenPctProfit = Math.max(2, Math.round(estProfit * 0.1));
-              const fivePctProfit = Math.max(1, Math.round(estProfit * 0.05));
+              const frugalSaveAmt = Math.max(
+                1,
+                Math.round(estProfit * techMods.frugalProfitSaveRate),
+              );
+              const frugalSavePct = Math.round(
+                techMods.frugalProfitSaveRate * 100,
+              );
 
               const activeTab = getProjectRoleTab(proj.id);
               const filteredAvailable =
@@ -712,8 +724,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               }[] = [
                 {
                   id: 'FRUGAL',
-                  label: `抠门省钱 (+${fivePctProfit}万/月)`,
-                  desc: '省项目利润 5% · 进度 -20% · 30% 合规隐患',
+                  label: `抠门省钱 (+${frugalSaveAmt}万/月)`,
+                  desc: `省项目利润 ${frugalSavePct}% · 进度 -${techMods.frugalProgressPenalty}% · 15% 合规隐患`,
                   activeClass: 'bg-[#F2D59B] text-[#322318]',
                 },
                 {
@@ -725,7 +737,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                 {
                   id: 'ACCELERATE',
                   label: `砸钱加速 (-${tenPctProfit}万/月)`,
-                  desc: '花项目利润 10% · 本月进度 +10%',
+                  desc: `花项目利润 10% · 本月进度 +${techMods.accelerateProgressBonus}%`,
                   activeClass: 'bg-[#4F7768] text-white',
                 },
               ];
@@ -1123,7 +1135,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
                                       title={
                                         wasBought
-                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds, bId)}万`
+                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds, bId, proj.scaleTier)}万`
                                           : '撤回并退回公司道具箱库存 +1'
                                       }
                                     >
@@ -1170,6 +1182,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 item.price,
                                 state.unlockedTechIds,
                                 item.id,
+                                proj.scaleTier,
                               );
                               const alreadyEarlyPaid =
                                 item.id === 'VIP_GIFT_VOUCHER' &&

@@ -122,7 +122,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     category: 'OUTSOURCING',
     scaleTier: 'SMALL',
     clientName: '区行政审批局',
-    description: '零垫资按月结算，稳住现金流，次月锁死人手且不可使用道具。',
+    description: '零垫资按月稳定结算回款，稳住现金流（人力外包单不可使用道具）。',
     minBudget: 45,
     maxBudget: 72,
     upfrontRatio: 0,
@@ -497,7 +497,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 11,
     reputationReward: 6,
     internalChance: 0.25,
-    minReputation: 50,
+    minReputation: 45,
   },
   {
     templateId: 'lg_elv_hospital_room',
@@ -517,7 +517,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 9,
     reputationReward: 6,
     internalChance: 0.15,
-    minReputation: 50,
+    minReputation: 45,
     seriesTag: '智慧医疗系列 · I期',
   },
   {
@@ -539,7 +539,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 12,
     reputationReward: 7,
     internalChance: 0.2,
-    minReputation: 50,
+    minReputation: 45,
   },
   {
     templateId: 'lg_sw_supply_erp',
@@ -560,7 +560,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 10,
     reputationReward: 7,
     internalChance: 0.2,
-    minReputation: 50,
+    minReputation: 45,
   },
   // --- 新增系列二期大单 + 独立大单（5个） ---
   {
@@ -651,7 +651,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 11,
     reputationReward: 7,
     internalChance: 0.15,
-    minReputation: 50,
+    minReputation: 45,
   },
   {
     templateId: 'lg_sec_quantum_vpn',
@@ -672,7 +672,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 12,
     reputationReward: 8,
     internalChance: 0.15,
-    minReputation: 50,
+    minReputation: 45,
   },
 
   // ==================== MEGA 超级大单（4-5 人，强制固定职业搭配，口碑 >= 80） ====================
@@ -695,7 +695,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 16,
     reputationReward: 9,
     internalChance: 0.15,
-    minReputation: 80,
+    minReputation: 65,
   },
   {
     templateId: 'mg_sec_energy_grid',
@@ -716,7 +716,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 16,
     reputationReward: 10,
     internalChance: 0.15,
-    minReputation: 80,
+    minReputation: 65,
   },
   {
     templateId: 'mg_elv_smart_city',
@@ -737,7 +737,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 14,
     reputationReward: 9,
     internalChance: 0.1,
-    minReputation: 80,
+    minReputation: 65,
   },
   // --- 新增系列三期 / 二期超级大单（3个） ---
   {
@@ -759,7 +759,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 18,
     reputationReward: 10,
     internalChance: 0.1,
-    minReputation: 80,
+    minReputation: 65,
     prerequisiteTemplateId: 'lg_aero_constellation_s2',
     seriesTag: '低轨航天系列 · III期终章',
   },
@@ -782,7 +782,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 17,
     reputationReward: 10,
     internalChance: 0.1,
-    minReputation: 80,
+    minReputation: 65,
     prerequisiteTemplateId: 'md_port_customs_s1',
     seriesTag: '智慧枢纽系列 · II期巨单',
   },
@@ -805,7 +805,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     kpiReward: 17,
     reputationReward: 10,
     internalChance: 0.15,
-    minReputation: 80,
+    minReputation: 65,
     prerequisiteTemplateId: 'lg_elv_hospital_room',
     seriesTag: '智慧医疗系列 · II期巨单',
   },
@@ -836,8 +836,8 @@ function getOutsourcedMgmtProbability(turn: number): number {
 }
 
 export function getUnlockedMaxScaleTier(reputation: number): ProjectScaleTier {
-  if (reputation >= 80) return 'MEGA';
-  if (reputation >= 50) return 'LARGE';
+  if (reputation >= 65) return 'MEGA';
+  if (reputation >= 45) return 'LARGE';
   if (reputation >= 25) return 'MEDIUM';
   return 'SMALL';
 }
@@ -921,7 +921,7 @@ const GRAY_MARKET_TEMPLATES: {
     name: '【黑灰产】跨境灰产支付通道密包',
     clientName: '匿名离岸金主（员工密报）',
     category: 'SOFTWARE',
-    description: '被腐蚀员工悄悄引荐的地下高利私活：无视一切合规与口碑门槛，利润较同级 +20%，但完工不增加任何维度评价。',
+    description: '被腐蚀员工悄悄引荐的地下高利私活：无视一切合规与口碑门槛，利润较同级暴涨 +50%，但完工不增加任何维度评价。',
     requiredRoles: ['DEV', 'FIN'],
   },
   {
@@ -935,14 +935,14 @@ const GRAY_MARKET_TEMPLATES: {
     name: '【黑灰产】离岸博彩数据实时分发专线',
     clientName: '海外神秘机房（员工密报）',
     category: 'INTEGRATION',
-    description: '现金直付、不走招投标、无视一切门槛的恶魔卡片！利润较同级项目 +20%，完成后不增考核/口碑/合规/士气。',
+    description: '现金直付、不走招投标、无视一切门槛的恶魔卡片！利润较同级项目暴涨 +50%，完成后不增考核/口碑/合规/士气。',
     requiredRoles: ['SI_ENG', 'DEV'],
   },
   {
     name: '【黑灰产】灰产机房隐蔽弱电与翻墙骨干布线',
     clientName: '不愿具名中间人（员工密报）',
     category: 'ELV',
-    description: '深夜进场施工、免垫资免审查的高利灰产单，利润较同级 +20%，完工不计入任何维度成长。',
+    description: '深夜进场施工、免垫资免审查的高利灰产单，利润较同级暴涨 +50%，完工不计入任何维度成长。',
     requiredRoles: ['SI_ENG', 'BD'],
   },
 ];
@@ -970,9 +970,25 @@ function instantiateGrayMarketOpportunity(
   const durationMonths = randInt(spec.minD, spec.maxD);
   const baseNormalBudget =
     randInt(spec.minB, spec.maxB) *
-    (0.75 * (gameMode === 'TALENT' ? 0.8 : 1.0));
-  const totalBudget = Math.round(baseNormalBudget * 1.2);
+    (0.75 * (gameMode === 'TALENT' ? 0.88 : 1.0));
+  const totalBudget = Math.round(baseNormalBudget * 1.5);
   const isLargeOrder = maxTier === 'LARGE' || maxTier === 'MEGA';
+
+  // 恶魔卡片所需岗位数随规模递增：小单 2 人 / 中单 3 人 / 大单 4 人 / 超大单 5 人（无硬门槛限制）
+  const targetRoleCount =
+    maxTier === 'MEGA'
+      ? 5
+      : maxTier === 'LARGE'
+        ? 4
+        : maxTier === 'MEDIUM'
+          ? 3
+          : 2;
+  const fallbackRoles: StaffRole[] = ['DEV', 'SI_ENG', 'SEC', 'BD', 'FIN', 'PMO'];
+  const grayRoles: StaffRole[] = [...pick.requiredRoles];
+  for (const r of fallbackRoles) {
+    if (grayRoles.length >= targetRoleCount) break;
+    if (!grayRoles.includes(r)) grayRoles.push(r);
+  }
 
   return {
     id: nextProjectId(),
@@ -994,7 +1010,7 @@ function instantiateGrayMarketOpportunity(
     durationMonths,
     elapsedMonths: 0,
     progress: 0,
-    requiredRoles: [...pick.requiredRoles],
+    requiredRoles: grayRoles,
     hardGateRoles: [], // 无视所有维度与硬门槛限制
     fixedComboRequired: false,
     complianceRequirement: 0,
@@ -1144,12 +1160,12 @@ function instantiateOpportunity(
         : 1.0;
   const inHouseProfitFactor =
     deliveryMode === 'IN_HOUSE' ? 0.7 + Math.random() * 0.1 : 1.0;
-  // 天赋模式下：自研类项目金额减少 20%
+  // 天赋模式下：自研类项目金额减少 12%（收窄降幅并附带额外 +1 口碑以平衡外包高利）
   const talentInHouseBudgetScale =
     gameMode === 'TALENT' &&
     deliveryMode === 'IN_HOUSE' &&
     tpl.category !== 'OUTSOURCING'
-      ? 0.8
+      ? 0.88
       : 1.0;
   const totalBudget = Math.round(
     rawBudget * budgetScale * inHouseProfitFactor * talentInHouseBudgetScale,
@@ -1212,16 +1228,24 @@ function instantiateOpportunity(
   const finalTotalBudget =
     tpl.category === 'OUTSOURCING' ? monthlyPayout * durationMonths : totalBudget;
 
-  // 完成项目对口碑和考核的增幅下调
-  const reputationReward = isInternal
-    ? Math.max(1, Math.round(tpl.reputationReward * 0.45))
-    : Math.max(2, Math.round(tpl.reputationReward * 0.65));
+  // 完成项目后的口碑值在原基础上 +1；天赋模式下自研交付额外 +1 口碑
+  const talentInHouseExtraRep =
+    gameMode === 'TALENT' &&
+    deliveryMode === 'IN_HOUSE' &&
+    tpl.category !== 'OUTSOURCING'
+      ? 1
+      : 0;
+  const reputationReward =
+    (isInternal
+      ? Math.max(1, Math.round(tpl.reputationReward * 0.45)) + 1
+      : Math.max(2, Math.round(tpl.reputationReward * 0.65)) + 1) +
+    talentInHouseExtraRep;
 
-  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分（增幅下调，且受单项目上限限制）！
+  // 政府单与企业单均不增加内部考核分；仅内部考核单增加考核分（在原基础上 +2，受单项目上限约束）
   const mods = getTechModifiers(unlockedTechIds);
   const kpiReward =
     clientType === 'INTERNAL'
-      ? Math.min(mods.projectKpiCap, Math.max(3, Math.round(tpl.kpiReward * 0.6) + 2))
+      ? Math.min(mods.projectKpiCap, Math.max(3, Math.round(tpl.kpiReward * 0.6) + 2) + 2)
       : 0;
 
   const isLargeOrder = tpl.scaleTier === 'LARGE' || tpl.scaleTier === 'MEGA';
@@ -1321,8 +1345,8 @@ export function createStarterProject(): Project {
     fixedComboRequired: false,
     complianceRequirement: 65,
     complianceShield: 0,
-    kpiReward: 7,
-    reputationReward: 2,
+    kpiReward: 9,
+    reputationReward: 3,
     assignedStaffIds: ['starter_rona', 'starter_coco'],
     lockedStaffIds: [],
     budgetTier: 'STANDARD',

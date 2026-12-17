@@ -206,7 +206,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分（<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50、次月锁死人手，且<strong>完工先回款九成（余下一成 3 个月后支付）</strong>；<strong>企业单</strong>限制宽松但有 <strong>35% 概率延期 1–3 月回款</strong>。
                 </p>
                 <p>
-                  • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽），利润率亦回归精打细算；项目配人时所属职业为所需职业的人员旁会标注 <strong>*</strong> 星号；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 5%（进度 -20%，30% 隐患）。<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
+                  • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽），利润率亦回归精打细算；项目配人时所属职业为所需职业的人员旁会标注 <strong>*</strong> 星号；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 12%（进度 -10%，15% 隐患）。AI 提效与加班命令按项目规模浮动定价（小单 5 折 / 中单 7.5 折 / 大单原价）；<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
                 </p>
               </section>
             </>
@@ -302,7 +302,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🏆 24 个月双维度评级与 9 种手绘结局
                 </h3>
                 <p className="mb-2.5 text-xs text-[#4B3626]">
-                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图并呈上整体财务报表与人事报表，按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项全部 ≥90；档位：S/A 高、B 中、C/D 低）</strong> 与 <strong>盈利财务评价（考核期末现金：S&gt;3000万 / A&gt;2500万 / B&gt;1500万 / C&gt;1000万 / D≤1000万；档位：S 高、A/B 中、C/D 低）</strong> 及专属幽默评语，两者组合解锁 9 种常规手绘结局（另有特殊条件触发的神秘隐藏结局等你探索）：
+                  成功存活满 24 个月后，系统将绘制 24 个月全指标变化折线图并呈上整体财务报表与人事报表，按高标准给出 <strong>运营管理评价（非财务维度：S 级需考核/合规/士气/口碑四项最低 ≥85 且均分 ≥90；档位：S/A 高、B 中、C/D 低）</strong> 与 <strong>盈利财务评价（考核期末现金 + 待收应收账款总流动资产：S&gt;2200万 / A&gt;1600万 / B&gt;1100万 / C&gt;650万 / D≤650万；档位：S 高、A/B 中、C/D 低）</strong> 及专属幽默评语，两者组合解锁 9 种常规手绘结局（另有特殊条件触发的神秘隐藏结局等你探索）：
                 </p>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {regularEndings.map((end) => (
@@ -355,10 +355,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>双模式与每月天赋确认</strong>：开局可选择<strong>正常模式</strong>（无运营天赋）或<strong>天赋模式</strong>（从「暗黑商人 / 运营大师 / 超人领袖」三选一锁定）。天赋模式下，<strong>每月人事招聘前都会进入独立的【运营天赋确认】阶段</strong>，由您手动确认当前研发中的天赋或点击开启新天赋（系统绝不会自动研发，每次限研 1 项，月结推进 1 个月）。
                 </p>
                 <p className="mt-1">
-                  • <strong>精确 24 月成长节奏</strong>：L1 启蒙（1月）→ 左右双轨 L2–L5（各 4 项、每项 2 月）。单轨冲到终极前一层约 <strong>9 个月</strong>，双轨点满约 <strong>18 个月</strong>；<strong>L6 终极奥义</strong>需左右双轨同时点满方可修炼，约在 <strong>第 20–21 个月</strong> 大成！
+                  • <strong>黄金 24 月成长节奏</strong>：L1 启蒙（1月）→ L2–L3 前中阶双轨（每项仅 1 月）→ L4–L5 高阶双轨（每项 2 月）。单轨冲到终极前一层仅需 <strong>7 个月</strong>，双轨点满仅 <strong>13 个月</strong>；<strong>L6 终极奥义</strong>需左右双轨同时点满方可修炼，约在 <strong>第 15–16 个月</strong> 大成，留足 8 个月爽玩终极流派！
                 </p>
                 <p className="mt-1 text-[#8B2635]">
-                  • <strong>天赋模式专属环境修正</strong>：突发事件的维度负向扣减力度加重（+35%），外包类项目利润 <strong>+10%</strong>，自研类项目合同金额 <strong>-20%</strong>，更考验流派构筑与运营取舍！
+                  • <strong>天赋模式专属环境修正</strong>：突发事件的维度负向扣减力度加重（+35%），外包类项目利润 <strong>+10%</strong>，自研类项目合同金额 <strong>-12%</strong>（但验收额外 <strong>+1 口碑</strong>），更考验流派构筑与运营取舍！
                 </p>
               </section>
 

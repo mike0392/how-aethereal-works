@@ -84,7 +84,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正{techMods.traineeNoRaiseOnPromote ? '不涨薪' : '、月薪 +15%'}）与海内外英才 · 猎头重抽 {HR_REROLL_COST} 万 · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
+              候选池涵盖管培生（低薪可顶硬门槛，3 验收单后 +35 能力转正、月薪 +15%）与海内外英才 · 高阶猎头专场 {HR_REROLL_COST} 万（直发 3 张精锐牌，100% 过滤管培生与摸鱼新人） · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
             </p>
           </div>
 
@@ -110,8 +110,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {hrRerolledThisTurn
-                ? '本月已重抽'
-                : `猎头重抽一次 (-${HR_REROLL_COST}万)`}
+                ? '本月猎头专场已开启'
+                : `高阶猎头专场 (-${HR_REROLL_COST}万 · 发3张精锐牌)`}
             </button>
           </div>
         </div>

@@ -56,7 +56,7 @@ export function normalizeCompanyName(raw?: string): string {
   return cleaned.length > 0 ? cleaned : DEFAULT_COMPANY_NAME;
 }
 
-export const HR_REROLL_COST = 20; // 猎头重抽成本：20万
+export const HR_REROLL_COST = 15; // 高阶猎头专场重抽成本：15万（发3张牌且100%过滤管培生与摸鱼新人）
 export const FDE_TRAINING_COST = 30; // FDE 培养成本：30万
 
 const PR_PROMOTION_FLAVOR_POOL = [
@@ -173,10 +173,10 @@ export function createInitialGameState(
     phase: 'SETTLEMENT',
     metrics: {
       cash: 200,
-      kpi: 50,
-      compliance: 50,
-      morale: 50,
-      reputation: 10,
+      kpi: 60,
+      compliance: 60,
+      morale: 60,
+      reputation: 20,
       bossHp: 100,
       maxBossHp: 100,
     },
@@ -243,10 +243,10 @@ export function createInitialGameState(
       {
         turn: 0,
         cash: 200,
-        kpi: 50,
-        compliance: 50,
-        morale: 50,
-        reputation: 10,
+        kpi: 60,
+        compliance: 60,
+        morale: 60,
+        reputation: 20,
         headcount: initializedStaff.length,
         revenue: 0,
         expense: 0,
@@ -285,6 +285,7 @@ export function createInitialGameState(
     },
     ending: null,
     endingReason: null,
+    endingDeferredUntilReportAck: false,
   };
 }
 
@@ -311,6 +312,7 @@ function checkImmediateFailure(state: GameState): GameState {
       ...state,
       ending: 'AUDIT_MELTDOWN',
       endingReason: `审计合规值骤降至 ${state.metrics.compliance}/100（跌破 20 红线），触发“审计熔断”立即出局！`,
+      endingDeferredUntilReportAck: false,
     };
   }
   return state;
@@ -354,7 +356,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   }
 
   if (action.type === 'START_TECH_RESEARCH') {
-    if (state.ending || state.gameMode !== 'TALENT') return state;
+    if (
+      state.ending ||
+      state.gameMode !== 'TALENT' ||
+      state.phase !== 'TALENT'
+    ) {
+      return state;
+    }
     const check = canStartResearch(
       action.techId,
       state.selectedTechBranch,
@@ -586,9 +594,43 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       chosen.reputationDelta > 0 ? `，口碑 +${chosen.reputationDelta}` : ''
     }`;
 
+    const nextHistory = state.history.map((h, i) =>
+      i === state.history.length - 1
+        ? {
+            ...h,
+            cash: nextMetrics.cash,
+            morale: nextMetrics.morale,
+            reputation: nextMetrics.reputation,
+            expense: roundMoney(
+              nextFs.totalDirectCost + nextFs.totalOperatingExpense,
+            ),
+            netProfit: nextFs.netProfit,
+          }
+        : h,
+    );
+
+    let nextNegativeCashStreak = state.negativeCashStreak;
+    let ending = state.ending;
+    let endingReason = state.endingReason;
+    let endingDeferred = state.endingDeferredUntilReportAck ?? false;
+    const bonusMods = getTechModifiers(state.unlockedTechIds);
+    if (report.cashEnd >= 0 && nextMetrics.cash < 0) {
+      nextNegativeCashStreak = state.negativeCashStreak + 1;
+      if (!ending && nextNegativeCashStreak >= bonusMods.bankruptStreakLimit) {
+        ending = 'BANKRUPT';
+        endingReason = `发放年终奖后账面现金连续 ${bonusMods.bankruptStreakLimit} 回合为负（当前 ${nextMetrics.cash}万），触发资金链断裂破产！`;
+        endingDeferred = true;
+      }
+    }
+
     return {
       ...state,
       metrics: nextMetrics,
+      negativeCashStreak: nextNegativeCashStreak,
+      history: nextHistory,
+      ending,
+      endingReason,
+      endingDeferredUntilReportAck: endingDeferred,
       stats: {
         ...state.stats,
         totalExpense: roundMoney(state.stats.totalExpense + chosen.cashCost),
@@ -785,6 +827,21 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       stats: nextStats,
       ending,
       endingReason,
+      endingDeferredUntilReportAck: ending
+        ? true
+        : state.endingDeferredUntilReportAck,
+    };
+  }
+
+  // 若月结已产生通关/淘汰结局且正等待玩家看完 30 天滚动月结后点击确认，在此放行揭晓结局弹窗！
+  if (
+    action.type === 'CONFIRM_SETTLEMENT' &&
+    state.ending &&
+    state.endingDeferredUntilReportAck
+  ) {
+    return {
+      ...state,
+      endingDeferredUntilReportAck: false,
     };
   }
 
@@ -896,6 +953,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.staff,
         state.headhuntBoostActive,
         state.unlockedTechIds,
+        true,
       );
       return {
         ...state,
@@ -1208,6 +1266,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'BUY_BUFF_TO_INVENTORY': {
       if (state.phase !== 'PROJECTS') return state;
+      // 常规付费道具统一在项目卡上按规模现购，道具箱仅开放限购的【大客户的礼品券】备货
+      if (action.buffId !== 'VIP_GIFT_VOUCHER') return state;
       const cfg = BUFF_ITEMS[action.buffId];
       const mods = getTechModifiers(state.unlockedTechIds);
       if (action.buffId === 'VIP_GIFT_VOUCHER') {
@@ -1273,6 +1333,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         cfg.price,
         state.unlockedTechIds,
         action.buffId,
+        proj.scaleTier,
       );
 
       let nextCash = state.metrics.cash;
@@ -1304,13 +1365,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      // 运营大师 L5B【大客户的礼品券】：令企业单当月立即提前收款！
+      // 运营大师 L5B【大客户的礼品券】：令企业单当月立即提前收款（并享 +10% 履约奖金，本月进度 +10%）！
       let earlyPaidAdded = 0;
       if (action.buffId === 'VIP_GIFT_VOUCHER') {
-        earlyPaidAdded =
+        const baseEarlyPay =
           proj.deliveryMode === 'OUTSOURCED_MGMT'
             ? Math.max(10, Math.round(proj.totalBudget * proj.profitMarginRate))
             : proj.totalBudget;
+        earlyPaidAdded = Math.round(baseEarlyPay * 1.1);
         nextCash = roundMoney(nextCash + earlyPaidAdded);
         addedRevenue = earlyPaidAdded;
       }
@@ -1340,7 +1402,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         stats: {
           ...state.stats,
           totalRevenue: roundMoney(state.stats.totalRevenue + addedRevenue),
+          inHouseRevenueTotal:
+            addedRevenue > 0 && proj.deliveryMode !== 'OUTSOURCED_MGMT'
+              ? roundMoney(
+                  (state.stats.inHouseRevenueTotal ?? 0) + addedRevenue,
+                )
+              : state.stats.inHouseRevenueTotal,
+          outsourcedMgmtRevenueTotal:
+            addedRevenue > 0 && proj.deliveryMode === 'OUTSOURCED_MGMT'
+              ? roundMoney(
+                  (state.stats.outsourcedMgmtRevenueTotal ?? 0) + addedRevenue,
+                )
+              : state.stats.outsourcedMgmtRevenueTotal,
           totalExpense: roundMoney(state.stats.totalExpense + addedExpense),
+          projectDirectCostTotal:
+            addedExpense > 0
+              ? roundMoney(
+                  (state.stats.projectDirectCostTotal ?? 0) + addedExpense,
+                )
+              : state.stats.projectDirectCostTotal,
         },
       };
     }
@@ -1355,6 +1435,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         cfg.price,
         state.unlockedTechIds,
         action.buffId,
+        proj.scaleTier,
       );
       const wasPurchasedDirect = proj.purchasedBuffIdThisTurn === action.buffId;
       let nextCash = state.metrics.cash;
@@ -1414,9 +1495,37 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           totalRevenue: roundMoney(
             Math.max(0, state.stats.totalRevenue - reversedRevenue),
           ),
+          inHouseRevenueTotal:
+            reversedRevenue > 0 && proj.deliveryMode !== 'OUTSOURCED_MGMT'
+              ? roundMoney(
+                  Math.max(
+                    0,
+                    (state.stats.inHouseRevenueTotal ?? 0) - reversedRevenue,
+                  ),
+                )
+              : state.stats.inHouseRevenueTotal,
+          outsourcedMgmtRevenueTotal:
+            reversedRevenue > 0 && proj.deliveryMode === 'OUTSOURCED_MGMT'
+              ? roundMoney(
+                  Math.max(
+                    0,
+                    (state.stats.outsourcedMgmtRevenueTotal ?? 0) -
+                      reversedRevenue,
+                  ),
+                )
+              : state.stats.outsourcedMgmtRevenueTotal,
           totalExpense: roundMoney(
             Math.max(0, state.stats.totalExpense - refundedExpense),
           ),
+          projectDirectCostTotal:
+            refundedExpense > 0
+              ? roundMoney(
+                  Math.max(
+                    0,
+                    (state.stats.projectDirectCostTotal ?? 0) - refundedExpense,
+                  ),
+                )
+              : state.stats.projectDirectCostTotal,
         },
       };
     }
@@ -1883,7 +1992,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             0,
             nextMetrics.maxBossHp,
           );
-          const repGain = 2 + Math.floor(Math.random() * 4) + mods.prExtraReputation;
+          const repGain = 3 + Math.floor(Math.random() * 4) + mods.prExtraReputation;
           nextMetrics.reputation = clampMetric(nextMetrics.reputation + repGain);
           const flavor =
             PR_PROMOTION_FLAVOR_POOL[
@@ -1977,9 +2086,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             ? `公海赌王第 ${nextLotteryUses}/10 抽 · 押注 ${stake}万 · 免体力免行动点`
             : `-${cost} HP`;
           const roll = Math.random();
-          const p100 = 0.01;
-          const p2 = 0.2;
-          const pEven = 0.5;
+          // 经典/常规模式回归高风险赌博（0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 亏光）；公海赌王保留原高爽感概率
+          const p100 = isUnlimitedLottery ? 0.01 : 0.005;
+          const p2 = isUnlimitedLottery ? 0.2 : 0.125;
+          const pEven = isUnlimitedLottery ? 0.5 : 0.405;
           if (roll < p100) {
             const jackpot = stake * 100;
             nextMetrics.cash = roundMoney(nextMetrics.cash + jackpot);
@@ -2159,7 +2269,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
       }
 
-      return {
+      return checkImmediateFailure({
         ...state,
         metrics: nextMetrics,
         stats: nextStats,
@@ -2171,7 +2281,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         bossHospitalizedNextTurn: triggeredHospitalize
           ? true
           : state.bossHospitalizedNextTurn,
-      };
+      });
     }
 
     case 'END_MONTH': {

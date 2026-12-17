@@ -1,5 +1,6 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { EndingGalleryModal } from './components/EndingGalleryModal';
 import { EndingModal } from './components/EndingModal';
 import { EventPhase } from './components/EventPhase';
 import { ExecActionPhase } from './components/ExecActionPhase';
@@ -10,6 +11,14 @@ import { SettlementPhase } from './components/SettlementPhase';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
+import {
+  ALL_ENDING_GALLERY_ENTRIES,
+  clearEndingGallery,
+  countUnlockedEndings,
+  loadEndingGallery,
+  recordUnlockedEnding,
+  type EndingGalleryStore,
+} from './data/endingGallery';
 import {
   audioEngine,
   selectMoodForState,
@@ -31,6 +40,12 @@ export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGameState);
   const [showTitle, setShowTitle] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryStore, setGalleryStore] = useState<EndingGalleryStore>(() =>
+    loadEndingGallery(),
+  );
+  const [isNewlyUnlockedEnding, setIsNewlyUnlockedEnding] = useState(false);
+  const lastRecordedEndingSigRef = useRef<string | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState(false);
   const [ackedYearEndTurn, setAckedYearEndTurn] = useState<number | null>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() =>
@@ -43,6 +58,41 @@ export function App() {
   useEffect(() => {
     saveGameState(state);
   }, [state]);
+
+  // 结局真正揭晓时自动永久收录至本地【结局图鉴收集册】
+  const isEndingRevealed =
+    Boolean(state.ending) &&
+    !(
+      state.endingDeferredUntilReportAck &&
+      state.phase === 'SETTLEMENT' &&
+      Boolean(state.pendingReport)
+    );
+
+  useEffect(() => {
+    if (!isEndingRevealed || !state.ending) {
+      if (!state.ending) {
+        lastRecordedEndingSigRef.current = null;
+        setIsNewlyUnlockedEnding(false);
+      }
+      return;
+    }
+    const sig = `${state.ending}_${state.turn}_${state.stats.completedProjects}_${state.metrics.cash}`;
+    if (lastRecordedEndingSigRef.current === sig) return;
+    lastRecordedEndingSigRef.current = sig;
+    const { store, isNewlyUnlocked } = recordUnlockedEnding(state);
+    setGalleryStore(store);
+    setIsNewlyUnlockedEnding(isNewlyUnlocked);
+  }, [
+    isEndingRevealed,
+    state.ending,
+    state.turn,
+    state.stats.completedProjects,
+    state.metrics.cash,
+    state,
+  ]);
+
+  const unlockedEndingCount = countUnlockedEndings(galleryStore);
+  const totalEndingCount = ALL_ENDING_GALLERY_ENTRIES.length;
 
   // 订阅音频设置与情景变化
   useEffect(() => {
@@ -131,11 +181,24 @@ export function App() {
             audioEngine.playSfx('tab');
             setGuideOpen(true);
           }}
+          onOpenGallery={() => {
+            audioEngine.unlockAndStart();
+            audioEngine.playSfx('tab');
+            setGalleryOpen(true);
+          }}
+          unlockedEndingCount={unlockedEndingCount}
+          totalEndingCount={totalEndingCount}
           audioPrefs={audioPrefs}
           onToggleBgm={handleToggleBgm}
           onToggleSfx={handleToggleSfx}
         />
         <GameGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+        <EndingGalleryModal
+          open={galleryOpen}
+          onClose={() => setGalleryOpen(false)}
+          galleryStore={galleryStore}
+          onResetGallery={() => setGalleryStore(clearEndingGallery())}
+        />
       </>
     );
   }
@@ -198,7 +261,20 @@ export function App() {
           dispatch={dispatch}
         />
       )}
-      <EndingModal state={state} dispatch={dispatch} />
+      <EndingModal
+        state={state}
+        dispatch={dispatch}
+        isNewlyUnlocked={isNewlyUnlockedEnding}
+        unlockedEndingCount={unlockedEndingCount}
+        totalEndingCount={totalEndingCount}
+        onOpenGallery={() => setGalleryOpen(true)}
+      />
+      <EndingGalleryModal
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        galleryStore={galleryStore}
+        onResetGallery={() => setGalleryStore(clearEndingGallery())}
+      />
 
       {/* 第 12 个月 / 第 24 个月来临时：年终考核提醒弹窗事件 */}
       {showYearEndWarning && (

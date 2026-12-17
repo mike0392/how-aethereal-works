@@ -2,6 +2,7 @@ import type {
   BuffItemId,
   GameMode,
   MetricDelta,
+  ProjectScaleTier,
   TechBranchId,
   TechId,
 } from '../types/game';
@@ -87,10 +88,11 @@ export const TECH_BRANCH_META: Record<TechBranchId, TechBranchMeta> = {
 };
 
 /**
- * 三大分支 × 10 节点 = 30 项科技（精准 9 / 18 / 20-21 个月节奏）：
+ * 三大分支 × 10 节点 = 30 项科技（黄金 7 / 13 / 15-16 个月节奏，留足 8 个月爽玩 L6 终极流派）：
  * - L1 启蒙：1 个月
- * - L2~L5 左右双轨各 4 节点：每个 2 个月（单轨 L1→L5 = 1+2+2+2+2 = 9 个月；双轨全满 = 1+8+8 = 17 个月 → 第 18 月初齐备）
- * - L6 终极奥义（需 L5A + L5B 双前置同时点完）：2 个月（累计 19 个月纯研发 → 第 20–21 个月点完整条线）
+ * - L2~L3 前中阶双轨各 2 节点：每个 1 个月
+ * - L4~L5 高阶双轨各 2 节点：每个 2 个月（单轨 L1→L5 = 1+1+1+2+2 = 7 个月；双轨全满 = 1+6+6 = 13 个月）
+ * - L6 终极奥义（需 L5A + L5B 双前置同时点完）：2 个月（累计 15 个月纯研发 → 第 16 个月大成！）
  */
 export const TECH_NODES: TechNodeConfig[] = [
   // ==================== 🕶️ 黑暗财阀路线（10 节点） ====================
@@ -102,9 +104,9 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '离岸壳公司防火墙',
     shortTag: '合规熔断免疫',
     durationMonths: 1,
-    cost: 15,
+    cost: 8,
     prerequisites: [],
-    effectSummary: '核心免疫：即使合规值跌破 20（甚至归 0）也永不触发「审计熔断」结束游戏！（罚款仍照常结算）',
+    effectSummary: '核心免疫：即使合规值跌破 20 也永不触发「审计熔断」出局！（但合规 < 20 期间每月须付 20 万离岸顶雷封口费且口碑 -2）',
     flavorText: '“只要主体层层嵌套在开曼和 BVI，审计通报就永远追不上我们的公章。”',
   },
   {
@@ -114,10 +116,10 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '抠门精算术',
     shortTag: '极速压本',
-    durationMonths: 2,
-    cost: 22,
+    durationMonths: 1,
+    cost: 11,
     prerequisites: ['DARK_L1'],
-    effectSummary: '自研【抠门省钱】节省利润由 5% 升至 12%，进度减速由 -20% 缓和为 -12%。',
+    effectSummary: '自研【抠门省钱】节省利润由 12% 升至 20%，进度减速由 -10% 缓和为 -5%。',
     flavorText: '“服务器降配、测试砍半、外包压缩，省下来的每一分都是纯利润！”',
   },
   {
@@ -127,8 +129,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '渠道暗箱返点',
     shortTag: '灰产 +25%',
-    durationMonths: 2,
-    cost: 22,
+    durationMonths: 1,
+    cost: 11,
     prerequisites: ['DARK_L1'],
     effectSummary: '月结 50 个随机插曲中，所有【额外创收】灰产收益提升 +25%。',
     flavorText: '“熟人介绍的通道费和咨询费，走对门路价格还能再谈高两成。”',
@@ -140,8 +142,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '影子分包压价',
     shortTag: '外包-6% · 签约-40%',
-    durationMonths: 2,
-    cost: 32,
+    durationMonths: 1,
+    cost: 16,
     prerequisites: ['DARK_L2A'],
     effectSummary: '所有外包管理单分包成本额外 -6%；招聘新员工的一次性签约费降低 40%。',
     flavorText: '“层层转包给三手外包商，再给新人画一张三年期权大饼。”',
@@ -153,8 +155,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '壳公司顶雷机制',
     shortTag: '爆雷罚金减半',
-    durationMonths: 2,
-    cost: 32,
+    durationMonths: 1,
+    cost: 16,
     prerequisites: ['DARK_L2B'],
     effectSummary: '季度/年度审计翻牌爆雷时，现金罚款减免 50%，且爆雷不再扣除内部考核分！',
     flavorText: '“出了事全是临时外聘主体和离职前任干的，和本司业绩无关。”',
@@ -165,11 +167,11 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 4,
     lane: 'LEFT',
     name: '腐蚀员工',
-    shortTag: '薪资+20% · 恶魔灰产卡',
+    shortTag: '薪资+15% · 40%恶魔卡(+50%利)',
     durationMonths: 2,
-    cost: 42,
+    cost: 21,
     prerequisites: ['DARK_L3A'],
-    effectSummary: '每月额外支付员工薪水 +20% 作为封口与线人费；每月 20% 概率刷出员工密报的黑灰产项目（恶魔卡片：无视一切维度门槛、完工不加任何维度，但利润较同级 +20%）！',
+    effectSummary: '每月额外支付员工薪水 +15% 作为封口与线人费；每月 40% 概率刷出员工密报的黑灰产项目（恶魔卡片：无视一切维度门槛、完工不加任何维度，但利润较同级暴涨 +50%）！',
     flavorText: '“高薪封口之后，底下的兄弟自然会把见不得光但油水极厚的私活悄悄递到你桌上。”',
   },
   {
@@ -180,7 +182,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '体外资金池套利',
     shortTag: '月息 +3%',
     durationMonths: 2,
-    cost: 42,
+    cost: 21,
     prerequisites: ['DARK_L3B'],
     effectSummary: '每月末若账面现金 > 100 万，自动产生 3% 的灰色过桥理财收益（单月封顶 +25 万）。',
     flavorText: '“趴在账上的预付款绝不能闲着，放一轮短期拆借又是一笔快钱。”',
@@ -193,7 +195,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '借壳围标通行证',
     shortTag: '无视政单门槛',
     durationMonths: 2,
-    cost: 55,
+    cost: 28,
     prerequisites: ['DARK_L4A'],
     effectSummary: '彻底无视政府单「合规 ≥ 50」接单限制，且所有竞标项目的综合中标率额外 +18%！',
     flavorText: '“牌照不够？借三家关联马甲公司联合陪标，标书页码都对得严丝合缝。”',
@@ -206,7 +208,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '灰产工业化体系',
     shortTag: '灰产+55% · 免扣考核',
     durationMonths: 2,
-    cost: 55,
+    cost: 28,
     prerequisites: ['DARK_L4B'],
     effectSummary: '月中插曲额外创收概率大增且收益再 +30%（累计 +55%）；所有项目合规未达标验收免扣考核分！',
     flavorText: '“当擦边收益形成稳定现金流，合规报告就只是打印店的一叠废纸。”',
@@ -219,7 +221,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '黑暗之路 · 公海赌王',
     shortTag: '终极奥义 · +12%溢价 · 200万连抽',
     durationMonths: 2,
-    cost: 70,
+    cost: 35,
     prerequisites: ['DARK_L5A', 'DARK_L5B'],
     effectSummary: '每验收 1 个项目额外套利合同额 +12% 资本溢价；【挪用公款买六合彩】可选单次押注 50 / 100 / 200 万，且无视体力与行动次数连续重复行动（上限 10 次或变为负资产为止）！',
     flavorText: '“营收包装、财技腾挪、两百万一注连抽梭哈——你已成为资本市场最令人胆寒的暗黑巨鳄！”',
@@ -234,7 +236,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '标准化敏捷规范',
     shortTag: '自研门槛 110',
     durationMonths: 1,
-    cost: 15,
+    cost: 8,
     prerequisites: [],
     effectSummary: '自研交付项目的核心岗位基准战力要求由 120/槽 降至 110/槽，全员自研显著提速！',
     flavorText: '“清晰的接口契约与需求评审，胜过十次深夜救火。”',
@@ -246,8 +248,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '跨职能协同手册',
     shortTag: '跨岗55% · 超编28%',
-    durationMonths: 2,
-    cost: 22,
+    durationMonths: 1,
+    cost: 11,
     prerequisites: ['ROYAL_L1'],
     effectSummary: '项目跨岗顶班效率由 40% 提升至 55%；满编后超编支援边际效率由 20% 提升至 28%。',
     flavorText: '“破除部门墙，让每位工程师都看得懂业务、商务也听得懂架构。”',
@@ -259,8 +261,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '内控台账数字化',
     shortTag: '全项目合规+6 · AI无雷',
-    durationMonths: 2,
-    cost: 24,
+    durationMonths: 1,
+    cost: 12,
     prerequisites: ['ROYAL_L1'],
     effectSummary: '所有项目验收自动自带基础合规护盾 +6；使用【AI 平台提质增效】不再埋合规隐患！',
     flavorText: '“每一份合同、审批流与代码脱敏记录全部上链留痕。”',
@@ -272,8 +274,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '精益工程底座',
     shortTag: '自研100 · 加速+16%',
-    durationMonths: 2,
-    cost: 34,
+    durationMonths: 1,
+    cost: 17,
     prerequisites: ['ROYAL_L2A'],
     effectSummary: '自研核心岗位战力门槛再降至 100/槽；【砸钱加速】本月进度增幅由 +10% 升至 +16%。',
     flavorText: '“CI/CD 全自动流水线跑起来后，加预算终于能线性换速度。”',
@@ -285,8 +287,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '自动测试与零缺陷',
     shortTag: '季清1隐患 · 梦游减半',
-    durationMonths: 2,
-    cost: 34,
+    durationMonths: 1,
+    cost: 17,
     prerequisites: ['ROYAL_L2B'],
     effectSummary: '每季度审计前自动核销后台 1 条隐患（助力零隐患 +5 合规）；伙伴梦游触发概率减半！',
     flavorText: '“把问题拦在集成测试门禁之前，分包商想糊弄都糊弄不过去。”',
@@ -299,7 +301,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '多兵种并发架构引擎',
     shortTag: '并发上限 2.05x',
     durationMonths: 2,
-    cost: 45,
+    cost: 23,
     prerequisites: ['ROYAL_L3A'],
     effectSummary: '纯人力单月并发提速上限由 1.7x 突破至 2.05x；团队士气 ≥ 80 即触发高士气提速 +12%！',
     flavorText: '“微服务解耦 + 模块并行交付，大团队终于不再互相踩脚。”',
@@ -312,7 +314,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '通用产品化中台',
     shortTag: '2单掉资产包 · 道具7折',
     durationMonths: 2,
-    cost: 45,
+    cost: 23,
     prerequisites: ['ROYAL_L3B'],
     effectSummary: '【自研产品化资产包】由每 3 单改为每 2 单自研即掉落，推进 +18%；商店道具永久 7 折！',
     flavorText: '“把做过的项目沉淀成可复用组件库，从此交付自带复利。”',
@@ -325,7 +327,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: 'FDE 大师孵化学院',
     shortTag: '2月培养 · 上限168',
     durationMonths: 2,
-    cost: 55,
+    cost: 28,
     prerequisites: ['ROYAL_L4A'],
     effectSummary: 'FDE 培养耗时 3→2 月、费用 30→20 万；FDE 能力上限突破至 168，非 FDE 新招上限升至 142！',
     flavorText: '“内部技术学院源源不断输出既懂代码又懂甲方的王牌全栈。”',
@@ -336,11 +338,11 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 5,
     lane: 'RIGHT',
     name: '资本运作大师',
-    shortTag: '月购礼品券 · 企单提前收款',
+    shortTag: '15万礼品券 · 提前收款+10%奖/速',
     durationMonths: 2,
-    cost: 55,
+    cost: 28,
     prerequisites: ['ROYAL_L4B'],
-    effectSummary: '解锁专属道具【大客户的礼品券】（30 万/张，每月限购 1 张）：贴于企业单可令其当月立即提前付款；但若原本交付周期过后仍未完工，甲方将全额扣款！',
+    effectSummary: '解锁专属道具【大客户的礼品券】（15 万/张，每月限购 1 张）：贴于企业单可令其当月立即提前收款并额外享 +10% 履约奖金、本月进度 +10%；若原交付周期过后仍未完工，甲方将全额扣款！',
     flavorText: '“用精准的履约对赌撬动现金流周转——前提是你的交付节奏绝不能掉链子。”',
   },
   {
@@ -351,7 +353,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '世界级工程卓越体系',
     shortTag: '终极奥义 · 全员+8%推进',
     durationMonths: 2,
-    cost: 68,
+    cost: 34,
     prerequisites: ['ROYAL_L5A', 'ROYAL_L5B'],
     effectSummary: '所有非外包在建项目每月自动获得 +8% 体系推进；全项目合规护盾再 +15；大单逾期多宽限 1 个月！',
     flavorText: '“不靠赌运、不走邪道，你亲手建起了一座精密运转的百年科技殿堂！”',
@@ -366,7 +368,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '钢铁意志 · 精力管理',
     shortTag: 'HP上限+20 · 月回18',
     durationMonths: 1,
-    cost: 15,
+    cost: 8,
     prerequisites: [],
     effectSummary: '领导精力上限永久 +20（立刻恢复 +20 HP）；每月初自然恢复精力由 +10 提升至 +18 HP！',
     flavorText: '“凌晨两点批完标书，清晨六点照样精神抖擞在维港晨跑。”',
@@ -378,8 +380,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '高效日程术',
     shortTag: '行动-5HP · 休息+65',
-    durationMonths: 2,
-    cost: 20,
+    durationMonths: 1,
+    cost: 10,
     prerequisites: ['HERO_L1'],
     effectSummary: '所有消耗精力的领导行动 HP 消耗统一 -5（最低 5 HP）；【休息回血】恢复量由 +50 升至 +65 HP。',
     flavorText: '“拒绝无效会议，把每一滴老板精力都花在刀刃上。”',
@@ -391,8 +393,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '江湖人脉与面子',
     shortTag: '化缘+35% · 宣传+2',
-    durationMonths: 2,
-    cost: 20,
+    durationMonths: 1,
+    cost: 10,
     prerequisites: ['HERO_L1'],
     effectSummary: '【出去化缘】现金收益 +35%（上限升至 70 万）；【企业宣传】每次额外提升市场口碑 +2。',
     flavorText: '“中环茶楼里三句话就能凑齐周转金，这叫个人信用溢价。”',
@@ -404,8 +406,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'LEFT',
     name: '老板即首席架构师',
     shortTag: '救火+22% · 可用2次',
-    durationMonths: 2,
-    cost: 32,
+    durationMonths: 1,
+    cost: 16,
     prerequisites: ['HERO_L2A'],
     effectSummary: '【亲自下场救火】单次进度增幅由 +10% 暴涨至 +22%，且每回合最多可执行 2 次救火！',
     flavorText: '“键盘拿来！当年老子一个人通宵写完核心网关的时候你们还在念大学！”',
@@ -417,8 +419,8 @@ export const TECH_NODES: TechNodeConfig[] = [
     lane: 'RIGHT',
     name: '逢凶化吉 · 锦鲤护体',
     shortTag: '埋雷减半 · 负事件减半',
-    durationMonths: 2,
-    cost: 32,
+    durationMonths: 1,
+    cost: 16,
     prerequisites: ['HERO_L2B'],
     effectSummary: '突发事件所有概率埋雷选项的埋雷率减半；员工传闲话/摸鱼/病假触发概率减半！',
     flavorText: '“不知为什么，别人踩就爆的坑到你脚下总能神奇绕过去。”',
@@ -431,7 +433,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '顶层向上管理术',
     shortTag: '注资率40% · 考核+4',
     durationMonths: 2,
-    cost: 42,
+    cost: 21,
     prerequisites: ['HERO_L3A'],
     effectSummary: '【母公司开会疏通】获得注资概率由 10% 升至 40%（注资上限 80 万），且每次额外考核 +4！',
     flavorText: '“三页直击灵魂的战略汇报，把董事长听得当场拍板追加预算。”',
@@ -444,7 +446,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '绝境翻盘直觉',
     shortTag: '事件重掷 · 正收益+30%',
     durationMonths: 2,
-    cost: 42,
+    cost: 21,
     prerequisites: ['HERO_L3B'],
     effectSummary: '阶段 4【突发事件】每回合解锁 1 次「重掷命运」免费换事件；突发事件所有正向现金/指标收益 +30%！',
     flavorText: '“危机感一响，你总能在最后一秒把坏牌洗成王炸。”',
@@ -457,7 +459,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '绝对领袖魅力',
     shortTag: '锻炼+10HP · 75士气防离职',
     durationMonths: 2,
-    cost: 50,
+    cost: 25,
     prerequisites: ['HERO_L4A'],
     effectSummary: '【锻炼身体】精力上限增幅翻倍（+10）且士气 +5；全员免疫挖角与离职的士气门槛由 90 放宽至 75！',
     flavorText: '“跟着这样的老板干，猎头开双倍工资大伙都懒得看一眼。”',
@@ -470,7 +472,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '维港赌神 · 玄学博弈',
     shortTag: '21点对决 · 接待无损',
     durationMonths: 2,
-    cost: 50,
+    cost: 25,
     prerequisites: ['HERO_L4B'],
     effectSummary: '【买六合彩】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
     flavorText: '“牌桌之上见真章——一张黑桃 A 配一张人头牌，就是维港最响亮的钞票声。”',
@@ -483,7 +485,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '天命逆转 · 传奇掌舵人',
     shortTag: '终极奥义 · 行动+1 · 免送医',
     durationMonths: 2,
-    cost: 62,
+    cost: 31,
     prerequisites: ['HERO_L5A', 'HERO_L5B'],
     effectSummary: '永久每回合领导行动 +1 次（常规 3 次 / 锻炼后 4 次）；突发事件负向损失减半；永久免疫过劳送医！',
     flavorText: '“以一人之力扛起整座科技帝国，维港商界从此只流传你的传奇！”',
@@ -629,8 +631,8 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
   return {
     // DARK
     immuneAuditMeltdown: has('DARK_L1'),
-    frugalProfitSaveRate: has('DARK_L2A') ? 0.12 : 0.05,
-    frugalProgressPenalty: has('DARK_L2A') ? 12 : 20,
+    frugalProfitSaveRate: has('DARK_L2A') ? 0.2 : 0.12,
+    frugalProgressPenalty: has('DARK_L2A') ? 5 : 10,
     midMonthIncomeMultiplier:
       1 + (has('DARK_L2B') ? 0.25 : 0) + (has('DARK_L5B') ? 0.3 : 0),
     midMonthIncomeBias: has('DARK_L5B'),
@@ -641,8 +643,8 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     traineeRateBoost: false,
     traineeNoRaiseOnPromote: false,
     freeSeveranceAndHalfMorale: false,
-    corruptStaffPayrollSurcharge: has('DARK_L4A') ? 0.2 : 0,
-    grayMarketProjectChance: has('DARK_L4A') ? 0.2 : 0,
+    corruptStaffPayrollSurcharge: has('DARK_L4A') ? 0.15 : 0,
+    grayMarketProjectChance: has('DARK_L4A') ? 0.4 : 0,
     shadowPoolInterestRate: has('DARK_L4B') ? 0.03 : 0,
     bypassGovComplianceGate: has('DARK_L5A'),
     extraBidWinRate: has('DARK_L5A') ? 18 : 0,
@@ -716,12 +718,25 @@ export function getEffectiveBuffPrice(
   basePrice: number,
   unlockedTechIds?: TechId[],
   buffId?: BuffItemId,
+  scaleTier?: ProjectScaleTier,
 ): number {
   if (basePrice <= 0) return 0;
-  // 运营大师 L5B 专属【大客户的礼品券】固定 30 万，不受常规道具折扣变动
+  // 运营大师 L5B 专属【大客户的礼品券】固定 15 万，不受常规道具折扣变动
   if (buffId === 'VIP_GIFT_VOUCHER') return basePrice;
   const mods = getTechModifiers(unlockedTechIds);
-  return Math.max(1, Math.round(basePrice * mods.buffPriceMultiplier));
+  // AI 提效与加班命令按项目规模浮动：小单 5 折、中单 7.5 折、大单/超大单原价
+  let scaleFactor = 1.0;
+  if (
+    scaleTier &&
+    (buffId === 'AI_BOOST' || buffId === 'OVERTIME_ORDER')
+  ) {
+    if (scaleTier === 'SMALL') scaleFactor = 0.5;
+    else if (scaleTier === 'MEDIUM') scaleFactor = 0.75;
+  }
+  return Math.max(
+    1,
+    Math.round(basePrice * scaleFactor * mods.buffPriceMultiplier),
+  );
 }
 
 export function getEffectiveExecHpCost(
@@ -735,6 +750,7 @@ export function getEffectiveExecHpCost(
 
 /**
  * 统一计算突发事件选项的实际生效数值（供 EventPhase 预览与 gameReducer 结算共用）：
+ * - 全局基准：所有四维指标（kpi / compliance / morale / reputation）与现金（cash）的增减统一减半（×0.5，非零保底 ±1），保持三选项原平衡
  * - 天赋模式（TALENT）：所有负向维度数值（kpi / compliance / morale / reputation）扣减力度加重 +35%（至少多扣 1 点）
  * - 超人领袖 L4B：正向收益 +30%
  * - 超人领袖 L6：负向扣减减半（×0.5）
@@ -750,18 +766,26 @@ export function getEffectiveEventOptionEffects(
   const scaleVal = (
     val: number | undefined,
     isDimensionMetric: boolean,
+    halveBase: boolean,
   ): number | undefined => {
     if (val === undefined || val === 0) return val;
-    if (val > 0) {
+    let base = val;
+    if (halveBase) {
+      base =
+        val > 0
+          ? Math.max(1, Math.round(val * 0.5))
+          : Math.min(-1, Math.round(val * 0.5));
+    }
+    if (base > 0) {
       if (mods.eventPositiveMultiplier !== 1) {
-        return Math.max(1, Math.round(val * mods.eventPositiveMultiplier));
+        return Math.max(1, Math.round(base * mods.eventPositiveMultiplier));
       }
-      return val;
+      return base;
     }
     // 负向扣减
-    let scaled = val;
+    let scaled = base;
     if (isDimensionMetric && talentDimensionPenaltyScale !== 1) {
-      scaled = Math.min(val - 1, Math.round(val * talentDimensionPenaltyScale));
+      scaled = Math.min(base - 1, Math.round(base * talentDimensionPenaltyScale));
     }
     if (mods.eventNegativeMultiplier !== 1) {
       scaled = Math.min(-1, Math.round(scaled * mods.eventNegativeMultiplier));
@@ -770,11 +794,11 @@ export function getEffectiveEventOptionEffects(
   };
 
   return {
-    cash: scaleVal(effects.cash, false),
-    kpi: scaleVal(effects.kpi, true),
-    compliance: scaleVal(effects.compliance, true),
-    morale: scaleVal(effects.morale, true),
-    reputation: scaleVal(effects.reputation, true),
-    bossHp: scaleVal(effects.bossHp, false),
+    cash: scaleVal(effects.cash, false, true),
+    kpi: scaleVal(effects.kpi, true, true),
+    compliance: scaleVal(effects.compliance, true, true),
+    morale: scaleVal(effects.morale, true, true),
+    reputation: scaleVal(effects.reputation, true, true),
+    bossHp: scaleVal(effects.bossHp, false, false),
   };
 }

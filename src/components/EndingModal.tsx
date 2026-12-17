@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   Award,
   BarChart3,
+  BookMarked,
   Crown,
   FileSpreadsheet,
   RotateCcw,
   Skull,
+  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -39,6 +41,10 @@ import { ComicStamp } from './ComicVisuals';
 interface EndingModalProps {
   state: GameState;
   dispatch: React.Dispatch<GameAction>;
+  isNewlyUnlocked?: boolean;
+  unlockedEndingCount?: number;
+  totalEndingCount?: number;
+  onOpenGallery?: () => void;
 }
 
 const GRADE_STYLE: Record<
@@ -54,22 +60,41 @@ const GRADE_STYLE: Record<
 
 const FAILURE_META: Record<
   'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN',
-  { title: string; headline: string; stamp: string }
+  {
+    title: string;
+    subtitle: string;
+    headline: string;
+    stamp: string;
+    artwork: string;
+    epilogue: string;
+  }
 > = {
   BANKRUPT: {
     title: '资金链断裂 · 宣告破产',
+    subtitle: '连续亏损淘汰结局 · 现金流枯竭',
     headline: '《突发！何以美好 IT 子公司现金连续三月赤字，正式启动清算！》',
     stamp: '资金断裂',
+    artwork: '/images/endings/end_bankrupt.jpg',
+    epilogue:
+      '夕阳洒进空荡荡的维港写字楼，熄灭的显示器旁堆着未拆封的催租函与工资结算单。你最后一次合上公司账本——也许下一次重来，稳住现金流才是活下去的第一铁律。',
   },
   KPI_DISMISSED: {
     title: '年度考核未达标 · 就地免职',
+    subtitle: '年终考核淘汰结局 · 绩效红线失守',
     headline: '《集团人事快报：因财年末内部考核未及 60 分，子公司总经理即刻调离！》',
     stamp: '考核免职',
+    artwork: '/images/endings/end_kpi_dismissed.jpg',
+    epilogue:
+      '细雨打在会议室落地窗上，投影幕布上那条刺眼的考核红线格外醒目。你抱着装满手账与工牌的纸箱走出董事会——商业战场之外，内部考核这根指挥棒同样不容小觑。',
   },
   AUDIT_MELTDOWN: {
     title: '审计合规熔断 · 停业调查',
+    subtitle: '合规红线淘汰结局 · 内控全面失守',
     headline: '《重磅通报！内控合规值跌破 20 红线，全司业务紧急封存核查！》',
     stamp: '审计熔断',
+    artwork: '/images/endings/end_audit_meltdown.jpg',
+    epilogue:
+      '深夜的办公区灯火通明，一道道猩红封条贴上了机柜与档案室大门。长期堆积的隐患与踩线操作终于在今晚集中引爆，所有雄心壮志被迫按下暂停键。',
   },
 };
 
@@ -79,10 +104,24 @@ function isFailureEnding(
   return e === 'BANKRUPT' || e === 'KPI_DISMISSED' || e === 'AUDIT_MELTDOWN';
 }
 
-export function EndingModal({ state, dispatch }: EndingModalProps) {
+export function EndingModal({
+  state,
+  dispatch,
+  isNewlyUnlocked = false,
+  unlockedEndingCount = 0,
+  totalEndingCount = 13,
+  onOpenGallery,
+}: EndingModalProps) {
   const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
 
-  if (!state.ending) return null;
+  if (
+    !state.ending ||
+    (state.endingDeferredUntilReportAck &&
+      state.phase === 'SETTLEMENT' &&
+      Boolean(state.pendingReport))
+  ) {
+    return null;
+  }
 
   const isFailure = isFailureEnding(state.ending);
   const evalReport = !isFailure ? evaluateFinalRun(state) : null;
@@ -251,7 +290,7 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <Award className="h-4 w-4 text-[#2E6B5E]" />
-                        运营管理评价（非财务 · S 级需四项全 ≥90）
+                        运营管理评价（非财务 · S 级需最低 ≥85 且均分 ≥90）
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
                         {evalReport.management.title}
@@ -287,23 +326,27 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <TrendingUp className="h-4 w-4 text-[#D97724]" />
-                        盈利财务评价（考核期末现金 · S 级需 &gt;3000万）
+                        盈利财务评价（期末现金 + 待收应收账款 · S 级需 &gt;2200万）
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
                         {evalReport.operation.title}
                       </div>
                       <div className="mt-1 text-[11px] font-bold text-[#664F3B]">
-                        期末账面现金：
+                        期末总流动资产：
                         <strong
                           className={
-                            evalReport.finalCash > 3000
+                            evalReport.finalLiquidAssets > 2200
                               ? 'text-[#1F5447]'
                               : 'text-[#8B4A1B]'
                           }
                         >
-                          {evalReport.finalCash} 万
+                          {evalReport.finalLiquidAssets} 万
                         </strong>
-                        （S&gt;3000万 / A&gt;2500万 / B&gt;1500万 / C&gt;1000万 / D≤1000万）
+                        （现金 {evalReport.finalCash}万
+                        {evalReport.pendingReceivablesTotal > 0
+                          ? ` + 在途应收 ${evalReport.pendingReceivablesTotal}万`
+                          : ''}
+                        ｜S&gt;2200万 / A&gt;1600万 / B&gt;1100万 / C&gt;650万 / D≤650万）
                       </div>
                     </div>
                     <div
@@ -324,13 +367,67 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-5">
-              <div className="font-storybook text-lg font-black text-[#8C1D18]">
-                {failMeta?.headline}
+            <div className="grid gap-5 lg:grid-cols-12">
+              {/* Left: Hand-Drawn Failure Ending Artwork */}
+              <div className="lg:col-span-6">
+                <div className="relative overflow-hidden rounded-2xl border-2 border-[#322318] bg-[#241810] shadow-[4px_4px_0px_#322318]">
+                  <img
+                    src={failMeta?.artwork}
+                    alt={failMeta?.title ?? '淘汰结局'}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                  <div className="border-t-2 border-[#C59449] bg-[#322318] px-4 py-3 text-[#FAF3E0]">
+                    <div className="text-[11px] font-bold text-red-300">
+                      {failMeta?.subtitle}
+                    </div>
+                    <div className="font-storybook mt-0.5 text-sm font-black">
+                      {failMeta?.headline}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p className="mt-2 text-sm font-bold leading-relaxed text-[#4B3626]">
-                {state.endingReason}
-              </p>
+
+              {/* Right: Failure Reason + Epilogue */}
+              <div className="flex flex-col justify-between gap-3.5 lg:col-span-6">
+                <div className="rounded-2xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-5 shadow-[3px_3px_0px_#322318]">
+                  <div className="flex items-center gap-2 text-xs font-black text-[#9B2C2C]">
+                    <Skull className="h-4 w-4" />
+                    出局原因通告
+                  </div>
+                  <div className="font-storybook mt-1.5 text-lg font-black text-[#8C1D18]">
+                    {failMeta?.title}
+                  </div>
+                  <p className="mt-2 text-sm font-bold leading-relaxed text-[#4B3626]">
+                    {state.endingReason}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border-2 border-[#322318]/40 bg-[#F5EAD2] p-4 shadow-[3px_3px_0px_#322318]">
+                  <div className="text-xs font-black text-[#7A4B16]">
+                    📜 维港终章纪实
+                  </div>
+                  <p className="mt-1.5 text-xs font-bold leading-relaxed text-[#322318]">
+                    {failMeta?.epilogue}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black text-[#5C4532]">
+                    <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
+                      期末现金：{closingCash} 万
+                    </span>
+                    <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
+                      考核：{state.metrics.kpi}
+                    </span>
+                    <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
+                      合规：{state.metrics.compliance}
+                    </span>
+                    <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
+                      士气：{state.metrics.morale}
+                    </span>
+                    <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
+                      口碑：{state.metrics.reputation}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -703,8 +800,27 @@ export function EndingModal({ state, dispatch }: EndingModalProps) {
             </div>
           </div>
 
-          {/* Restart CTA */}
-          <div className="flex justify-center pt-1">
+          {/* Restart & Gallery CTA */}
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            {isNewlyUnlocked && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#B45309] bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-[#78350F] shadow-[2px_2px_0px_#322318]">
+                <Sparkles className="h-3.5 w-3.5 text-[#D97724]" />
+                新结局已收录至图鉴！（{unlockedEndingCount}/{totalEndingCount}）
+              </span>
+            )}
+            {onOpenGallery && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('tab');
+                  onOpenGallery();
+                }}
+                className="comic-btn inline-flex items-center gap-2 rounded-full bg-[#F5EAD2] px-6 py-3 text-sm font-black text-[#322318] hover:bg-[#EADBC0]"
+              >
+                <BookMarked className="h-4 w-4 text-[#8B4A1B]" />
+                查看结局图鉴（{unlockedEndingCount}/{totalEndingCount}）
+              </button>
+            )}
             <button
               type="button"
               onClick={handleRestart}

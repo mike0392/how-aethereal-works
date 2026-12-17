@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  BookMarked,
   BookOpen,
   Building2,
   CheckCircle2,
@@ -34,6 +35,9 @@ interface TitleScreenProps {
     selectedTechBranch: TechBranchId | null,
   ) => void;
   onOpenGuide: () => void;
+  onOpenGallery: () => void;
+  unlockedEndingCount: number;
+  totalEndingCount: number;
   audioPrefs: AudioPrefs;
   onToggleBgm: () => void;
   onToggleSfx: () => void;
@@ -87,6 +91,9 @@ export function TitleScreen({
   onContinue,
   onStartNew,
   onOpenGuide,
+  onOpenGallery,
+  unlockedEndingCount,
+  totalEndingCount,
   audioPrefs,
   onToggleBgm,
   onToggleSfx,
@@ -407,8 +414,8 @@ export function TitleScreen({
           </div>
         </div>
 
-        {/* Start Menu Actions: 继续游戏 / 开启新局 / 游戏说明 */}
-        <div className="mt-5 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:flex-row">
+        {/* Start Menu Actions: 继续游戏 / 开启新局 / 结局图鉴 / 游戏说明 */}
+        <div className="mt-5 flex w-full max-w-2xl flex-col flex-wrap items-stretch justify-center gap-3 sm:flex-row">
           {hasProgress ? (
             <>
               <button
@@ -447,6 +454,20 @@ export function TitleScreen({
               踏上征程 · 开始新局
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenGallery}
+            className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-5 py-3 text-amber-100/95"
+          >
+            <BookMarked className="h-4 w-4 text-amber-300" />
+            <span className="font-storybook text-sm font-black tracking-[0.12em] group-hover:text-white">
+              结局图鉴
+            </span>
+            <span className="rounded-full border border-amber-300/60 bg-black/35 px-2 py-0.5 text-[10px] font-black text-amber-200">
+              {unlockedEndingCount}/{totalEndingCount}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -560,7 +581,7 @@ export function TitleScreen({
                     <li>• ⚙️ 运营大师：礼品券提前收款 · 效率登峰推进</li>
                     <li>• ⚡ 超人领袖：维港赌神21点 · 多动免送医</li>
                     <li className="pt-1 text-[#8B2635]">
-                      • ⚖️ 环境修正：事件维度扣减加重 · 外包利+10% · 自研额-20%
+                      • ⚖️ 环境修正：事件维度扣减加重 · 外包利+10% · 自研额-12%且口碑+1
                     </li>
                   </ul>
                 </div>
@@ -589,7 +610,7 @@ export function TitleScreen({
                     选择本局运营天赋路线（三选一 · 专精修炼）
                   </h2>
                   <p className="text-[11px] text-[#E6CFA3]">
-                    单轨约 9 月成型 · 双轨约 18 月齐备 · L6 终极奥义约第 20–21 月大成
+                    单轨约 7 月成型 · 双轨约 13 月齐备 · L6 终极奥义约第 15–16 月大成
                   </p>
                 </div>
               </div>

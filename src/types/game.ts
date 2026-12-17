@@ -712,4 +712,6 @@ export interface GameState {
   stats: CareerStats;
   ending: EndingType | null;
   endingReason: string | null;
+  /** 月结产生的通关/淘汰结局先暂缓弹窗，待玩家观看完当月 30 天滚动月结并点击确认后再揭晓 */
+  endingDeferredUntilReportAck?: boolean;
 }

@@ -86,7 +86,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'PR_PROMOTION',
     title: '投身活动 · 企业宣传',
     costBadge: '-20 HP',
-    effectText: '出席峰会路演与科技媒体专访，稳步提升市场口碑 +2~5 点！',
+    effectText: '出席峰会路演与科技媒体专访，稳步提升市场口碑 +3~6 点！',
     sketchSrc: '/images/actions/pr_promotion.jpg',
     sketchSubtitle: '科技峰会演讲 · 品牌出圈',
     icon: Megaphone,
@@ -119,7 +119,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '挪用公款 50 万买六合彩',
     costBadge: '-10 HP · 合规-5 · 需现金>50万',
     effectText:
-      '极度危险的财富博弈：1% 狂赚 100 倍（+5000万）、19% 翻倍（+50万）、30% 保本无事、50% 血本无归（-50万）！',
+      '极度危险的高风险博弈：0.5% 狂赚 100 倍（+5000万）、12% 翻倍（+50万）、28% 保本无事、59.5% 血本无归（-50万）！',
     sketchSrc: '/images/actions/embezzle_lottery.jpg',
     sketchSubtitle: '心跳加速 · 六合彩终极博弈',
     icon: Dices,
