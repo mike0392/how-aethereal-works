@@ -366,11 +366,11 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 1,
     lane: 'CENTER',
     name: '钢铁意志 · 精力管理',
-    shortTag: 'HP上限+20 · 月回18',
+    shortTag: 'HP上限+20 · 月回23',
     durationMonths: 1,
     cost: 8,
     prerequisites: [],
-    effectSummary: '领导精力上限永久 +20（立刻恢复 +20 HP）；每月初自然恢复精力由 +10 提升至 +18 HP！',
+    effectSummary: '领导精力上限永久 +20（立刻恢复 +20 HP）；每月初自然恢复精力由 +15 提升至 +23 HP！',
     flavorText: '“凌晨两点批完标书，清晨六点照样精神抖擞在维港晨跑。”',
   },
   {
@@ -598,7 +598,7 @@ export interface TechModifiers {
   overdueExtraGraceMonths: number; // default 0 -> ROYAL_L6 1
 
   // 个人英雄线
-  monthlyBossHpRecovery: number; // default 10 -> HERO_L1 18
+  monthlyBossHpRecovery: number; // default 15 -> HERO_L1 23
   execHpCostReduction: number; // default 0 -> HERO_L2A 5
   restRecoverHp: number; // default 50 -> HERO_L2A 65
   beggingMultiplier: number; // default 1.0 -> HERO_L2B 1.35
@@ -686,7 +686,7 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     overdueExtraGraceMonths: has('ROYAL_L6') ? 1 : 0,
 
     // HERO
-    monthlyBossHpRecovery: has('HERO_L1') ? 18 : 10,
+    monthlyBossHpRecovery: has('HERO_L1') ? 23 : 15,
     execHpCostReduction: has('HERO_L2A') ? 5 : 0,
     restRecoverHp: has('HERO_L2A') ? 65 : 50,
     beggingMultiplier: has('HERO_L2B') ? 1.35 : 1.0,

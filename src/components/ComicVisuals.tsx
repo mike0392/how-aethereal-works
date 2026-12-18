@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { NpcAvatarType, StaffRole } from '../types/game';
 
 interface ComicStampProps {
@@ -104,7 +105,13 @@ export function StaffComicAvatar({
   size?: number;
 }) {
   const isFde = role === 'FDE';
-  const src = getStaffPortraitSrc(role, avatarIndex);
+  const primarySrc = getStaffPortraitSrc(role, avatarIndex);
+  const [imgSrc, setImgSrc] = useState(primarySrc);
+
+  useEffect(() => {
+    setImgSrc(primarySrc);
+  }, [primarySrc]);
+
   return (
     <div
       style={{ width: size, height: size }}
@@ -113,10 +120,13 @@ export function StaffComicAvatar({
       }`}
     >
       <img
-        src={src}
+        src={imgSrc}
         alt={role}
+        onError={() => {
+          const fallback = ROLE_PORTRAIT_FALLBACK[role];
+          if (imgSrc !== fallback) setImgSrc(fallback);
+        }}
         className="h-full w-full object-cover object-top"
-        loading="lazy"
       />
       {isFde && (
         <div
@@ -136,16 +146,27 @@ export function NpcComicAvatar({
   type: NpcAvatarType;
   size?: number;
 }) {
+  const primarySrc = NPC_PORTRAIT_MAP[type] ?? '/images/portraits/char_25.jpg';
+  const [imgSrc, setImgSrc] = useState(primarySrc);
+
+  useEffect(() => {
+    setImgSrc(primarySrc);
+  }, [primarySrc]);
+
   return (
     <div
       style={{ width: size, height: size }}
       className="octo-portrait-frame relative shrink-0 overflow-hidden rounded-xl bg-[#2A1E15]"
     >
       <img
-        src={NPC_PORTRAIT_MAP[type]}
+        src={imgSrc}
         alt={type}
+        onError={() => {
+          if (imgSrc !== '/images/portraits/char_25.jpg') {
+            setImgSrc('/images/portraits/char_25.jpg');
+          }
+        }}
         className="h-full w-full object-cover object-top"
-        loading="lazy"
       />
       <div
         aria-hidden="true"

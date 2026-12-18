@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface SketchArtworkProps {
   src?: string;
@@ -72,6 +72,14 @@ const AVAILABLE_RASTER_ART = new Set<string>([
   '/images/events/evt_gen_ppt_midnight.jpg',
   '/images/events/evt_gen_hardware_shortage.jpg',
   '/images/events/evt_gen_coffee_union.jpg',
+  '/images/events/evt_client_payment_delay.jpg',
+  '/images/events/evt_cloud_bill_shock.jpg',
+  '/images/events/evt_group_reorg_rumor.jpg',
+  '/images/events/evt_procurement_audit_tip.jpg',
+  '/images/events/evt_gen_intern_drop_db.jpg',
+  '/images/events/evt_gen_client_poc_free.jpg',
+  '/images/events/evt_gen_iso_renewal.jpg',
+  '/images/events/evt_gen_ai_hallucination.jpg',
 ]);
 
 /** 其余 8 个事件语义映射至同风格亚洲角色素描原画，确保全游戏 100% 统一手绘质感且全部为亚洲人面孔 */
@@ -113,6 +121,10 @@ export const SketchArtwork: React.FC<SketchArtworkProps> = ({
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedSrc = resolveArtworkSrc(src, sceneKey);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedSrc]);
 
   return (
     <div

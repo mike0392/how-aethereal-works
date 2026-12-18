@@ -393,20 +393,20 @@ export function EndingGalleryModal({
           <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5 sm:p-6">
             <div className="mx-auto max-w-4xl space-y-5">
               <div className="overflow-hidden rounded-2xl border-2 border-[#322318] bg-[#1D120A] shadow-[5px_5px_0px_#322318]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#C59449]/60 bg-[#2A1B10] px-5 py-3 text-[#FAF3E0]">
-                  <div className="flex items-center gap-2.5">
-                    <Film className="h-5 w-5 text-[#F2C96B]" />
-                    <div>
-                      <h3 className="font-storybook text-base font-black text-[#F7DF9C]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#C59449]/60 bg-[#2A1B10] px-4 py-3 text-[#FAF3E0] sm:px-5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Film className="h-5 w-5 shrink-0 text-[#F2C96B]" />
+                    <div className="min-w-0">
+                      <h3 className="font-storybook text-sm font-black leading-snug text-[#F7DF9C] sm:text-base">
                         《何以美好》官方实机史诗宣传片 · Official Trailer
                       </h3>
-                      <p className="text-[11px] font-bold text-[#D9C39A]">
-                        1080P 全高清 · 45 秒五幕史诗剪辑 · 含专属交响配乐与实机界面演示
+                      <p className="mt-0.5 text-[11px] font-bold leading-snug text-[#D9C39A]">
+                        720P 移动端/平板全兼容高清 · 45 秒五幕史诗剪辑 · 含专属交响配乐
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full border border-[#C59449] bg-[#3D2614] px-3 py-0.5 text-[10px] font-black text-amber-200">
-                    HD 1920×1080
+                  <span className="shrink-0 rounded-full border border-[#C59449] bg-[#3D2614] px-3 py-0.5 text-[10px] font-black text-amber-200">
+                    HD 720P · 全端流畅
                   </span>
                 </div>
 
@@ -418,13 +418,19 @@ export function EndingGalleryModal({
                       controls
                       autoPlay
                       playsInline
+                      preload="metadata"
                       onPlay={() => {
                         if (audioEngine.getPrefs().bgmEnabled) {
                           audioEngine.setBgmEnabled(false);
                         }
                       }}
                       className="h-full w-full object-contain"
-                    />
+                    >
+                      <source
+                        src="/videos/How_Aethereal_Works_Trailer.mp4"
+                        type="video/mp4"
+                      />
+                    </video>
                   ) : (
                     <button
                       type="button"

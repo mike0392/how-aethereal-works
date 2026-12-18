@@ -541,6 +541,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       metrics: nextMetrics,
       staff: nextStaff,
       activeProjects: nextProjects,
+      stats:
+        newStatus === 'REFUSED_QUIT'
+          ? {
+              ...state.stats,
+              attritionCount: (state.stats.attritionCount ?? 0) + 1,
+            }
+          : state.stats,
       pendingReport: {
         ...report,
         fdeRaiseRequests: report.fdeRaiseRequests.map((r) =>

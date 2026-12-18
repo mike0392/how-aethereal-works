@@ -596,7 +596,8 @@ export type EndingType =
   | 'END_QUIET_RESET' // 低管 × 低营：体面转身再出发
   // 隐藏结局
   | 'END_SWEATSHOP' // 隐藏结局：结束时公司超过一半员工为管培生 → 血汗工厂
-  | 'END_DARK_ENTERPRISE'; // 隐藏结局：存活满 24 月且领导行动赌博超过 12 次 → 黑暗企业
+  | 'END_DARK_ENTERPRISE' // 隐藏结局：存活满 24 月且领导行动赌博超过 12 次 → 黑暗企业
+  | 'END_REVOLVING_DOOR'; // 隐藏结局：存活满 24 月、累计离职/挖角/辞退 ≥ 10 人且期末在职 ≥ 10 人 → 人来人往
 
 export interface GameMetrics {
   cash: number;

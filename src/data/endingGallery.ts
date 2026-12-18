@@ -1,5 +1,5 @@
 import type { EndingType, GameMode, GameState } from '../types/game';
-import { VICTORY_ENDINGS } from './endings';
+import { evaluateFinalRun, VICTORY_ENDINGS } from './endings';
 
 export type EndingGalleryCategory = 'VICTORY' | 'HIDDEN' | 'FAILURE';
 
@@ -48,6 +48,7 @@ const VICTORY_UNLOCK_HINTS: Record<
   END_QUIET_RESET: '存活 24 个月 · 管理评价低（C/D）× 盈利评价低（C/D，≤ 1100万）',
   END_SWEATSHOP: '神秘隐藏条件：传闻某家公司通关时，工位里一大半坐的都是廉价新人……',
   END_DARK_ENTERPRISE: '神秘隐藏条件：传闻某家公司老板两年间沉迷公海赌船十余次，竟还活着撑到了终点……',
+  END_REVOLVING_DOOR: '神秘隐藏条件：传闻某家公司两年送走了十余位同事，结算时工位却依旧坐满十余人……',
 };
 
 const VICTORY_ORDER: Exclude<
@@ -65,6 +66,7 @@ const VICTORY_ORDER: Exclude<
   'END_QUIET_RESET',
   'END_SWEATSHOP',
   'END_DARK_ENTERPRISE',
+  'END_REVOLVING_DOOR',
 ];
 
 const FAILURE_ENTRIES: EndingGalleryEntry[] = [
@@ -159,33 +161,62 @@ export function clearEndingGallery(): EndingGalleryStore {
 export function recordUnlockedEnding(state: GameState): {
   store: EndingGalleryStore;
   isNewlyUnlocked: boolean;
+  newlyUnlockedTypes: EndingType[];
 } {
   const store = loadEndingGallery();
   if (!state.ending) {
-    return { store, isNewlyUnlocked: false };
+    return { store, isNewlyUnlocked: false, newlyUnlockedTypes: [] };
   }
-  const type = state.ending;
+
+  const isFailure =
+    state.ending === 'BANKRUPT' ||
+    state.ending === 'KPI_DISMISSED' ||
+    state.ending === 'AUDIT_MELTDOWN';
+
+  // 若同时满足常规通关评价结局和隐藏结局，则一次性全部收录！
+  const achievedTypes: EndingType[] = [];
+  if (isFailure) {
+    achievedTypes.push(state.ending);
+  } else {
+    const evalReport = evaluateFinalRun(state);
+    achievedTypes.push(evalReport.ending.type);
+    for (const h of evalReport.hiddenEndings) {
+      if (!achievedTypes.includes(h.type)) {
+        achievedTypes.push(h.type);
+      }
+    }
+  }
+
   const now = new Date().toISOString();
-  const prev = store[type];
   const pendingRec = (state.pendingReceivables ?? []).reduce(
     (s, r) => s + r.amount,
     0,
   );
   const liquidAssets = Math.round((state.metrics.cash + pendingRec) * 100) / 100;
-  const isNewlyUnlocked = !prev;
+  const newlyUnlockedTypes: EndingType[] = [];
 
-  store[type] = {
-    endingType: type,
-    firstUnlockedAt: prev?.firstUnlockedAt ?? now,
-    lastUnlockedAt: now,
-    timesAchieved: (prev?.timesAchieved ?? 0) + 1,
-    bestCash: prev ? Math.max(prev.bestCash, liquidAssets) : liquidAssets,
-    bestMode: state.gameMode,
-    companyName: state.companyName || 'Aethereal',
-  };
+  for (const type of achievedTypes) {
+    const prev = store[type];
+    if (!prev) {
+      newlyUnlockedTypes.push(type);
+    }
+    store[type] = {
+      endingType: type,
+      firstUnlockedAt: prev?.firstUnlockedAt ?? now,
+      lastUnlockedAt: now,
+      timesAchieved: (prev?.timesAchieved ?? 0) + 1,
+      bestCash: prev ? Math.max(prev.bestCash, liquidAssets) : liquidAssets,
+      bestMode: state.gameMode,
+      companyName: state.companyName || 'Aethereal',
+    };
+  }
 
   saveEndingGallery(store);
-  return { store, isNewlyUnlocked };
+  return {
+    store,
+    isNewlyUnlocked: newlyUnlockedTypes.length > 0,
+    newlyUnlockedTypes,
+  };
 }
 
 export function countUnlockedEndings(store: EndingGalleryStore): number {

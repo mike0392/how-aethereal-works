@@ -340,7 +340,7 @@
       ctx.restore();
     }
 
-    function drawGoldTitle(text, x, y, size, alpha = 1.0, letterSpacing = 0) {
+    function drawGoldTitle(text, x, y, size, alpha = 1.0, letterSpacing = 0, maxWidth = W * 0.84) {
       if (alpha <= 0.01) return;
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -350,22 +350,32 @@
       ctx.shadowColor = 'rgba(0,0,0,0.95)';
       ctx.shadowBlur = 24;
       ctx.shadowOffsetY = 6;
-      const g = ctx.createLinearGradient(0, y - size * 0.6, 0, y + size * 0.6);
+
+      // 计算实际绘制宽度，超出安全宽度 maxWidth 时自动等比缩放，彻底杜绝文字靠右或裁切
+      const chars = Array.from(text);
+      const rawWidths = chars.map((ch) => ctx.measureText(ch).width);
+      const rawTotalW =
+        letterSpacing > 0
+          ? rawWidths.reduce((a, b) => a + b, 0) + letterSpacing * Math.max(0, chars.length - 1)
+          : ctx.measureText(text).width;
+      const fitScale = rawTotalW > maxWidth && rawTotalW > 0 ? maxWidth / rawTotalW : 1;
+
+      ctx.translate(x, y);
+      if (fitScale < 1) ctx.scale(fitScale, fitScale);
+
+      const g = ctx.createLinearGradient(0, -size * 0.6, 0, size * 0.6);
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.45, '#fef0c0');
       g.addColorStop(1, '#cf8f30');
       ctx.fillStyle = g;
       if (letterSpacing > 0) {
-        const chars = [...text];
-        const widths = chars.map((ch) => ctx.measureText(ch).width);
-        const totalW = widths.reduce((a, b) => a + b, 0) + letterSpacing * (chars.length - 1);
-        let cx = x - totalW / 2;
+        let cx = -rawTotalW / 2;
         chars.forEach((ch, idx) => {
-          ctx.fillText(ch, cx + widths[idx] / 2, y);
-          cx += widths[idx] + letterSpacing;
+          ctx.fillText(ch, cx + rawWidths[idx] / 2, 0);
+          cx += rawWidths[idx] + letterSpacing;
         });
       } else {
-        ctx.fillText(text, x, y);
+        ctx.fillText(text, 0, 0);
       }
       ctx.restore();
     }
@@ -375,33 +385,33 @@
       const fadeOut = clamp((dur - localT) / 0.3);
       const alpha = fadeIn * fadeOut;
       if (alpha <= 0.01) return;
-      const slideY = (1 - fadeIn) * 32;
+      const slideY = (1 - fadeIn) * 28;
       ctx.save();
       ctx.globalAlpha = alpha;
-      const barY = H - 154 + slideY;
-      const bg = ctx.createLinearGradient(0, barY - 40, 0, H);
+      const barY = H - 178 + slideY;
+      const bg = ctx.createLinearGradient(0, barY - 36, 0, H);
       bg.addColorStop(0, 'rgba(14, 8, 5, 0)');
-      bg.addColorStop(0.32, 'rgba(14, 8, 5, 0.88)');
-      bg.addColorStop(1, 'rgba(14, 8, 5, 0.96)');
+      bg.addColorStop(0.28, 'rgba(14, 8, 5, 0.90)');
+      bg.addColorStop(1, 'rgba(14, 8, 5, 0.97)');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, barY - 40, W, 240);
+      ctx.fillRect(0, barY - 36, W, 240);
 
       // Gold hairline
-      const lineG = ctx.createLinearGradient(W * 0.2, 0, W * 0.8, 0);
+      const lineG = ctx.createLinearGradient(W * 0.16, 0, W * 0.84, 0);
       lineG.addColorStop(0, 'rgba(229,169,60,0)');
       lineG.addColorStop(0.5, accent);
       lineG.addColorStop(1, 'rgba(229,169,60,0)');
       ctx.fillStyle = lineG;
-      ctx.fillRect(W * 0.2, barY - 6, W * 0.6, 2.5);
+      ctx.fillRect(W * 0.16, barY - 6, W * 0.68, 2.5);
 
-      drawGoldTitle(title, W / 2, barY + 34, 48, alpha, 4);
-      ctx.font = '700 24px "Microsoft YaHei", sans-serif';
+      drawGoldTitle(title, W / 2, barY + 34, 44, alpha, 3, W * 0.84);
+      ctx.font = '700 23px "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#f2dec0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowColor = 'rgba(0,0,0,0.92)';
       ctx.shadowBlur = 12;
-      ctx.fillText(sub, W / 2, barY + 86);
+      ctx.fillText(sub, W / 2, barY + 84, W * 0.86);
       ctx.restore();
     }
 
@@ -521,8 +531,8 @@
           });
         }
 
-        drawStamp('正式履新', W * 0.19, H * 0.24, lt - 0.55, '#b45309', -0.22);
-        drawCaptionBar('五老齐聚 · 双模式自由启航', '初始 5 位全能骨干 · 正常硬核模式 / 三大运营天赋模式任选', lt, 4.5);
+        drawStamp('正式履新', W * 0.22, H * 0.24, lt - 0.55, '#b45309', -0.20);
+        drawCaptionBar('五老齐聚 · 双模式自由启航', '初始 5 位全能骨干 · 经典硬核模式 / 三大运营天赋模式任选', lt, 4.5);
       }
 
       // === ACT II-B (11.0 - 13.8s): 招聘翻牌 · HR ===
@@ -542,8 +552,8 @@
           alpha: enter,
           badge: '实机画面 · 阶段 2 招聘翻牌与 FDE 培养',
         });
-        drawStamp('慧眼识珠', W * 0.82, H * 0.23, lt - 0.35, '#2e6b5e', 0.16);
-        drawCaptionBar('翻牌招贤 · 管培养成 · 锻造金卡 FDE', '七大职场岗位 · 管培生转正提效 · 严防王牌被挖角', lt, 2.8);
+        drawStamp('慧眼识珠', W * 0.77, H * 0.23, lt - 0.35, '#2e6b5e', 0.15);
+        drawCaptionBar('翻牌招贤 · 管培养成 · 锻造金卡 FDE', '七大职场岗位 · 高阶猎头专场 · 管培手动转正审批', lt, 2.8);
       }
 
       // === ACT II-C (13.8 - 16.5s): 商机 10 牌盲抽 & 星号精准配人 ===
@@ -576,7 +586,7 @@
             borderColor: '#f2c96b',
             badge: '实机画面 · 阶段 3B 职业*星号配人 + 道具箱',
           });
-          drawStamp('精准配人', W * 0.81, H * 0.23, lt2 - 0.15, '#c2410c', 0.14);
+          drawStamp('精准配人', W * 0.77, H * 0.23, lt2 - 0.15, '#c2410c', 0.14);
         }
         drawCaptionBar('10 牌盲抽标书 · 三合一资源调配台', '政府单九成首付 · 企业单账期博弈 · 自研项目核心战力攻坚', lt, 2.7);
       }
@@ -600,7 +610,7 @@
           glowColor: 'rgba(220, 38, 38, 0.45)',
           badge: '实机画面 · 阶段 4 突发事件三选一',
         });
-        drawStamp('突发风云', W * 0.18, H * 0.24, lt - 0.25, '#b91c1c', -0.2);
+        drawStamp('突发风云', W * 0.22, H * 0.24, lt - 0.25, '#b91c1c', -0.18);
         drawCaptionBar('49 场港陆职场风云 · 单局绝不重复', '廉政公署 · 八号风球 · 甲方作妖 · 三选项极致博弈', lt, 2.5, '#ef4444');
       }
 
@@ -632,7 +642,7 @@
             badge: '30天滚动月结 · 四大模块财报',
           });
         }
-        drawCaptionBar('领导亲自救火 · 30 天动态财报结算', '商务接待 · 化缘筹款 · 挪用公款买六合彩 · 50 个月中插曲', lt, 2.5);
+        drawCaptionBar('领导亲自救火 · 30 天动态财报结算', '商务接待 · 化缘筹款 · 挪用公款公海赌博 · 50 个月中插曲', lt, 2.5);
       }
 
       // === ACT III-0 (21.5 - 22.8s): 天赋模式蓄力引爆 ===
@@ -668,8 +678,8 @@
         ctx.fillRect(0, 0, W, H);
         drawVignette(0.75, '26, 6, 8');
         drawEmbers(t, 'rgba(255, 70, 90, ', 0.95);
-        drawStamp('暗黑商人', W * 0.82, H * 0.24, lt - 0.2, '#991b1b', 0.15);
-        drawCaptionBar('🕶️ 暗黑商人 · 无视合规 · 纯利至上', '免疫审计熔断出局 · 终极「空手套白狼」无视体力十连抽六合彩！', lt, 3.0, '#ef4444');
+        drawStamp('暗黑商人', W * 0.77, H * 0.24, lt - 0.2, '#991b1b', 0.14);
+        drawCaptionBar('暗黑商人 · 无视合规 · 纯利至上', '腐蚀员工恶魔卡 · 终极「黑暗之路·公海赌王」200万十连抽！', lt, 3.0, '#ef4444');
       }
 
       // === ACT III-2 (25.8 - 28.8s): ⚙️ 运营大师 ===
@@ -680,8 +690,8 @@
         drawRays(t, W * 0.5, H * 0.42, 'rgba(80, 220, 180, 0.14)', 12);
         drawVignette(0.72, '8, 22, 18');
         drawEmbers(t, 'rgba(130, 245, 200, ', 0.85);
-        drawStamp('运营大师', W * 0.18, H * 0.24, lt - 0.2, '#1f5447', -0.16);
-        drawCaptionBar('⚙️ 运营大师 · 羽扇轻摇 · 组织进化', '破除并发上限 2.05x · 企业单零延期回款 · 全项目自动推进 +8%！', lt, 3.0, '#34d399');
+        drawStamp('运营大师', W * 0.22, H * 0.24, lt - 0.2, '#1f5447', -0.15);
+        drawCaptionBar('运营大师 · 羽扇轻摇 · 组织进化', '并发突破 2.05x · 大客户礼品券提前收款 · 全项目自动推进 +8%！', lt, 3.0, '#34d399');
       }
 
       // === ACT III-3 (28.8 - 32.5s): ⚡ 超人领袖 + 6层天赋蓝图 ===
@@ -693,21 +703,21 @@
           drawRays(t * 1.8, W * 0.5, H * 0.35, 'rgba(255, 220, 90, 0.24)', 18);
           drawVignette(0.68, '28, 18, 4');
           drawEmbers(t, 'rgba(255, 230, 110, ', 1.1);
-          drawStamp('超人领袖', W * 0.82, H * 0.24, lt - 0.18, '#b45309', 0.15);
-          drawCaptionBar('⚡ 超人领袖 · 天命逆转 · 强运翻盘', '突发事件免费重掷 · 维港赌神玄学翻倍 · 每回合多动且永久免送医！', lt, 2.35, '#fbbf24');
+          drawStamp('超人领袖', W * 0.77, H * 0.24, lt - 0.18, '#b45309', 0.14);
+          drawCaptionBar('超人领袖 · 天命逆转 · 强运翻盘', '事件免费重掷 · 维港赌神 21 点对决 · 每回合多动且永久免送医！', lt, 2.35, '#fbbf24');
         } else {
           const lt2 = lt - 2.35;
           drawCover(imgs.titleBg, 1.15, 0, 0, 0.22);
           drawVignette(0.88);
           drawFramedPanel(imgs.ssTalentTree, {
             x: W * 0.5,
-            y: H * 0.47,
-            scale: 0.78 + (lt2 / 1.35) * 0.06,
+            y: H * 0.48,
+            scale: 0.73 + (lt2 / 1.35) * 0.04,
             alpha: easeOutExpo(lt2 / 0.3),
             borderColor: '#f2c96b',
             badge: '实机画面 · 6 层双轨 30 项运营天赋蓝图',
           });
-          drawCaptionBar('30 项专属天赋 · 打造你的独门商战流派', '单轨 9 月成型 · 双轨 18 月齐备 · 第 20 月终极奥义觉醒', lt2, 1.35);
+          drawCaptionBar('30 项专属天赋 · 打造你的独门商战流派', '单轨 7 月成型 · 双轨 13 月齐备 · 第 15 月终极奥义觉醒', lt2, 1.35);
         }
       }
 
@@ -719,8 +729,8 @@
         drawRays(t, W * 0.5, H * 0.45, 'rgba(255, 215, 100, 0.2)', 16);
         drawVignette(0.7);
         drawEmbers(t, 'rgba(255, 215, 110, ', 1.1);
-        drawStamp('上市敲钟', W * 0.82, H * 0.24, lt - 0.25, '#b45309', 0.14);
-        drawCaptionBar('终局之战 · 是港交所主板荣耀敲钟……', '期末现金突破 3000 万 · 四维管理全 90+ · 登顶时代传奇！', lt, 2.5, '#fbbf24');
+        drawStamp('上市敲钟', W * 0.77, H * 0.24, lt - 0.25, '#b45309', 0.14);
+        drawCaptionBar('终局之战 · 是港交所主板荣耀敲钟……', '总流动资产突破 2200 万 · 四维管理登顶 · 成就时代传奇！', lt, 2.5, '#fbbf24');
       }
 
       // === ACT IV-2 (35.0 - 37.2s): 隐藏结局反转 · 血汗工厂 ===
@@ -730,8 +740,8 @@
         drawCover(imgs.sweatshop, 1.05 + u * 0.14, 0, 0, 1.0);
         drawVignette(0.75, '28, 8, 8');
         drawEmbers(t, 'rgba(255, 120, 90, ', 0.7);
-        drawStamp('血汗工厂', W * 0.2, H * 0.25, lt - 0.18, '#b91c1c', -0.2);
-        drawCaptionBar('还是……满屋管培生的隐藏【血汗工厂】？！', '9 种常规手绘结局 + 神秘隐藏结局 · 完整全局财务报表与人事报表', lt, 2.2, '#ef4444');
+        drawStamp('血汗工厂', W * 0.22, H * 0.25, lt - 0.18, '#b91c1c', -0.18);
+        drawCaptionBar('还是……神秘隐藏结局【血汗工厂 / 黑暗企业】？！', '9 种常规手绘结局 + 2 大隐藏结局 + 3 种淘汰画卷 · 14 结局全收集', lt, 2.2, '#ef4444');
       }
 
       // === ACT IV-3 (37.2 - 39.5s): 疾速高能蒙太奇 ===
@@ -813,10 +823,10 @@
         // Feature summary pill
         ctx.font = '800 24px "Microsoft YaHei", sans-serif';
         ctx.fillStyle = '#fde68a';
-        ctx.fillText('24 个月 · 49 场职场风云 · 50 月中插曲 · 3 大运营天赋 · 10 种结局', 0, 140);
+        ctx.fillText('24 个月 · 49 场职场风云 · 50 月中插曲 · 3 大运营天赋 · 14 种手绘结局', 0, 140, W * 0.86);
         ctx.font = '700 21px "Microsoft YaHei", sans-serif';
         ctx.fillStyle = '#e7d2b0';
-        ctx.fillText('即刻打开网页 · 执掌你的 IT 商业帝国', 0, 180);
+        ctx.fillText('即刻打开网页 · 执掌你的 IT 商业帝国', 0, 180, W * 0.84);
         ctx.restore();
 
         // Fade to black on final 0.7s
@@ -860,10 +870,27 @@
       requestAnimationFrame(loop);
     }
 
-    // Automated 1080p MP4/WebM recording invoked by Playwright
-    window.recordTrailerVideo = async function (videoBps = 10_000_000, audioBps = 192_000) {
+    // Automated mobile/tablet-friendly 720p/1080p MP4 recording invoked by Playwright
+    window.recordTrailerVideo = async function (
+      videoBps = 1_800_000,
+      audioBps = 128_000,
+      outW = 1280,
+      outH = 720,
+      fps = 24
+    ) {
       if (!assetsReady) throw new Error('Assets not ready');
       document.body.classList.add('recording');
+
+      canvas.width = outW;
+      canvas.height = outH;
+      const sx = outW / W;
+      const sy = outH / H;
+      const renderScaled = (timeSec) => {
+        ctx.save();
+        ctx.setTransform(sx, 0, 0, sy, 0, 0);
+        renderFrame(timeSec);
+        ctx.restore();
+      };
 
       const ac = new (window.AudioContext || window.webkitAudioContext)();
       const dest = ac.createMediaStreamDestination();
@@ -871,17 +898,18 @@
       src.buffer = audioBuffer;
       src.connect(dest);
 
-      const canvasStream = canvas.captureStream(30);
+      const canvasStream = canvas.captureStream(fps);
       const combined = new MediaStream([
         ...canvasStream.getVideoTracks(),
         ...dest.stream.getAudioTracks(),
       ]);
 
+      // 优先 H.264 Baseline Profile Level 3.0 (avc1.42E01E)，确保手机/iPad/微信/桌面全平台硬解流畅！
       const candidates = [
-        'video/mp4;codecs=avc1.640028,mp4a.40.2',
         'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1.4D401F,mp4a.40.2',
+        'video/mp4;codecs=avc1.640028,mp4a.40.2',
         'video/mp4',
-        'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
       ];
       const mimeType = candidates.find((c) => MediaRecorder.isTypeSupported(c)) || 'video/webm';
@@ -901,17 +929,16 @@
           const blob = new Blob(chunks, { type: mimeType });
           const buf = await blob.arrayBuffer();
           const bytes = new Uint8Array(buf);
-          // Upload to local Python HTTP receiver so large binary transfers instantly
           await fetch('/upload-trailer?mime=' + encodeURIComponent(mimeType), {
             method: 'POST',
             headers: { 'Content-Type': 'application/octet-stream' },
             body: bytes,
           });
-          resolve({ mimeType, size: bytes.length });
+          resolve({ mimeType, size: bytes.length, width: outW, height: outH, fps });
         };
       });
 
-      recorder.start(500);
+      recorder.start(1000);
       src.start(0);
       const startPerf = performance.now();
 
@@ -919,11 +946,11 @@
         function tick(now) {
           const elapsed = (now - startPerf) / 1000;
           if (elapsed >= DURATION + 0.15) {
-            renderFrame(DURATION);
+            renderScaled(DURATION);
             resolve();
             return;
           }
-          renderFrame(Math.min(DURATION, elapsed));
+          renderScaled(Math.min(DURATION, elapsed));
           requestAnimationFrame(tick);
         }
         requestAnimationFrame(tick);

@@ -139,6 +139,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
           {/* Left: Bespoke Hand-Drawn Sketch Illustration */}
           <div className="md:col-span-5">
             <SketchArtwork
+              key={currentEvent.id}
               src={currentEvent.sketchImage}
               sceneKey={currentEvent.id}
               title={currentEvent.title}

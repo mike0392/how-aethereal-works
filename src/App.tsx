@@ -45,6 +45,7 @@ export function App() {
     loadEndingGallery(),
   );
   const [isNewlyUnlockedEnding, setIsNewlyUnlockedEnding] = useState(false);
+  const [newlyUnlockedCount, setNewlyUnlockedCount] = useState(0);
   const lastRecordedEndingSigRef = useRef<string | null>(null);
   const [techTreeOpen, setTechTreeOpen] = useState(false);
   const [ackedYearEndTurn, setAckedYearEndTurn] = useState<number | null>(null);
@@ -73,15 +74,18 @@ export function App() {
       if (!state.ending) {
         lastRecordedEndingSigRef.current = null;
         setIsNewlyUnlockedEnding(false);
+        setNewlyUnlockedCount(0);
       }
       return;
     }
     const sig = `${state.ending}_${state.turn}_${state.stats.completedProjects}_${state.metrics.cash}`;
     if (lastRecordedEndingSigRef.current === sig) return;
     lastRecordedEndingSigRef.current = sig;
-    const { store, isNewlyUnlocked } = recordUnlockedEnding(state);
+    const { store, isNewlyUnlocked, newlyUnlockedTypes } =
+      recordUnlockedEnding(state);
     setGalleryStore(store);
     setIsNewlyUnlockedEnding(isNewlyUnlocked);
+    setNewlyUnlockedCount(newlyUnlockedTypes.length);
   }, [
     isEndingRevealed,
     state.ending,
@@ -265,6 +269,7 @@ export function App() {
         state={state}
         dispatch={dispatch}
         isNewlyUnlocked={isNewlyUnlockedEnding}
+        newlyUnlockedCount={newlyUnlockedCount}
         unlockedEndingCount={unlockedEndingCount}
         totalEndingCount={totalEndingCount}
         onOpenGallery={() => setGalleryOpen(true)}

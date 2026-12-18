@@ -22,7 +22,10 @@ export interface VictoryEndingMeta {
 export interface FinalEvaluationReport {
   management: GradeReview;
   operation: GradeReview;
+  /** 24 个月常规评价主结局（3×3 矩阵评出） */
   ending: VictoryEndingMeta;
+  /** 同时满足的神秘隐藏结局列表（可与常规评价结局同时展示并收录） */
+  hiddenEndings: VictoryEndingMeta[];
   finalCash: number;
   pendingReceivablesTotal: number;
   finalLiquidAssets: number;
@@ -213,6 +216,18 @@ export const VICTORY_ENDINGS: Record<
     badgeColor: '#4A1822',
     isHidden: true,
   },
+  END_REVOLVING_DOOR: {
+    type: 'END_REVOLVING_DOOR',
+    title: '人来人往 · 铁打的营盘流水的兵',
+    subtitle: '隐藏结局 · 累计离开 ≥10 人且期末在职 ≥10 人',
+    stamp: '人来人往',
+    artwork: '/images/endings/end_revolving_door.jpg',
+    headline: '《维港职场奇观！“何以美好”两年送走十余位旧将，工位却越坐越满！》',
+    epilogue:
+      '辞退、跳槽、被大厂高薪挖角、甚至中六合彩原地退休……两年间旋转玻璃门转得飞起，前前后后竟有十多位同事挥手告别！可神奇的是，每走一人总有新鲜血液顶上，结算时公司依然兵强马壮坐满十余人。猎头圈集体感叹：这家公司简直是行业黄埔军校！',
+    badgeColor: '#3A5A78',
+    isHidden: true,
+  },
 };
 
 function managementGradeBand(g: EvaluationGrade): 'HIGH' | 'MID' | 'LOW' {
@@ -310,15 +325,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     );
   }
 
-  // 3. 隐藏结局判定：
-  //    - 优先：24 月顺利通关且领导行动赌博超过 12 次 → 【黑暗企业】
-  //    - 其次：结束时公司超过一半员工为管培生 → 【血汗工厂】
-  const isDarkEnterprise = (stats.gamblingCount ?? 0) > 12;
-  const traineeCount = state.staff.filter((s) => s.tier === 'TRAINEE').length;
-  const isSweatshop =
-    state.staff.length > 0 && traineeCount > state.staff.length / 2;
-
-  // 4. 3×3 矩阵映射至 9 大常规结局（管理：S/A高 · B中 · C/D低；盈利：S高 · A/B中 · C/D低）
+  // 3. 常规 3×3 评价结局（无论是否触发隐藏结局，均正常评定并在结算时一并展示与收录！）
   const mBand = managementGradeBand(mgmtGrade);
   const oBand = operationGradeBand(opGrade);
 
@@ -327,11 +334,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'
   >;
 
-  if (isDarkEnterprise) {
-    endingType = 'END_DARK_ENTERPRISE';
-  } else if (isSweatshop) {
-    endingType = 'END_SWEATSHOP';
-  } else if (oBand === 'HIGH') {
+  if (oBand === 'HIGH') {
     if (mBand === 'HIGH') endingType = 'END_IPO_BELL';
     else if (mBand === 'MID') endingType = 'END_TECH_TITAN';
     else endingType = 'END_RICH_TYCOON';
@@ -345,12 +348,38 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     else endingType = 'END_QUIET_RESET';
   }
 
+  // 4. 并行检测全部隐藏结局（可同时触发并同时收藏）：
+  //    - 黑暗企业：24 月顺利通关且领导行动赌博超过 12 次
+  //    - 人来人往：累计因各种原因离开人数（辞退+离职+挖角+中六合彩）≥ 10 且结算时在职 ≥ 10 人
+  //    - 血汗工厂：结算时超过一半员工为管培生
+  const isDarkEnterprise = (stats.gamblingCount ?? 0) > 12;
+  const totalDeparted =
+    (stats.firedCount ?? 0) +
+    (stats.attritionCount ?? 0) +
+    (stats.poachedCount ?? 0) +
+    (stats.lotteryWinnersCount ?? 0);
+  const isRevolvingDoor = totalDeparted >= 10 && state.staff.length >= 10;
+  const traineeCount = state.staff.filter((s) => s.tier === 'TRAINEE').length;
+  const isSweatshop =
+    state.staff.length > 0 && traineeCount > state.staff.length / 2;
+
   const companyName = state.companyName?.trim() || 'Aethereal';
-  const baseEnding = VICTORY_ENDINGS[endingType];
-  const personalizedEnding: VictoryEndingMeta = {
-    ...baseEnding,
-    headline: baseEnding.headline.replace(/何以美好/g, companyName),
-  };
+  const personalize = (meta: VictoryEndingMeta): VictoryEndingMeta => ({
+    ...meta,
+    headline: meta.headline.replace(/何以美好/g, companyName),
+  });
+
+  const personalizedEnding = personalize(VICTORY_ENDINGS[endingType]);
+  const hiddenEndings: VictoryEndingMeta[] = [];
+  if (isDarkEnterprise) {
+    hiddenEndings.push(personalize(VICTORY_ENDINGS.END_DARK_ENTERPRISE));
+  }
+  if (isRevolvingDoor) {
+    hiddenEndings.push(personalize(VICTORY_ENDINGS.END_REVOLVING_DOOR));
+  }
+  if (isSweatshop) {
+    hiddenEndings.push(personalize(VICTORY_ENDINGS.END_SWEATSHOP));
+  }
 
   return {
     management: {
@@ -366,6 +395,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
       comment: OPERATION_REVIEWS[opGrade].comment,
     },
     ending: personalizedEnding,
+    hiddenEndings,
     finalCash,
     pendingReceivablesTotal,
     finalLiquidAssets,

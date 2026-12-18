@@ -42,6 +42,7 @@ interface EndingModalProps {
   state: GameState;
   dispatch: React.Dispatch<GameAction>;
   isNewlyUnlocked?: boolean;
+  newlyUnlockedCount?: number;
   unlockedEndingCount?: number;
   totalEndingCount?: number;
   onOpenGallery?: () => void;
@@ -108,8 +109,9 @@ export function EndingModal({
   state,
   dispatch,
   isNewlyUnlocked = false,
+  newlyUnlockedCount = 0,
   unlockedEndingCount = 0,
-  totalEndingCount = 13,
+  totalEndingCount = 15,
   onOpenGallery,
 }: EndingModalProps) {
   const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
@@ -259,6 +261,7 @@ export function EndingModal({
         <div className="space-y-5 bg-[#FAF3E0] p-5 sm:p-6">
           {/* Victory Hand-Drawn Octopath Ending Artwork + Dual Grade Review */}
           {evalReport ? (
+            <>
             <div className="grid gap-5 lg:grid-cols-12">
               {/* Left: Octopath Ending Artwork */}
               <div className="lg:col-span-6">
@@ -366,6 +369,71 @@ export function EndingModal({
                 </div>
               </div>
             </div>
+            {evalReport.hiddenEndings.length > 0 && (
+              <div className="space-y-3 rounded-2xl border-2 border-[#63456B] bg-gradient-to-br from-[#F7F1F9] via-[#FAF3E0] to-[#F5E8D0] p-4 shadow-[4px_4px_0px_#322318]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#63456B]/30 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-[#63456B]" />
+                    <span className="font-storybook text-base font-black text-[#3B2142]">
+                      ✨ 同时达成神秘隐藏结局！（与通关评价结局双收录）
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-[#63456B] bg-[#63456B] px-3 py-0.5 text-[11px] font-black text-[#FAF3E0]">
+                    隐藏结局 ×{evalReport.hiddenEndings.length}
+                  </span>
+                </div>
+
+                <div
+                  className={`grid gap-4 ${
+                    evalReport.hiddenEndings.length > 1
+                      ? 'lg:grid-cols-2'
+                      : 'grid-cols-1'
+                  }`}
+                >
+                  {evalReport.hiddenEndings.map((hidden) => (
+                    <div
+                      key={hidden.type}
+                      className="grid gap-4 rounded-2xl border-2 border-[#322318] bg-white/95 p-3.5 shadow-[3px_3px_0px_#322318] sm:grid-cols-12"
+                    >
+                      <div className="sm:col-span-5">
+                        <div className="relative overflow-hidden rounded-xl border-2 border-[#322318] bg-[#241810]">
+                          <img
+                            src={hidden.artwork}
+                            alt={hidden.title}
+                            className="aspect-[16/9] w-full object-cover"
+                          />
+                          <div className="absolute right-2 top-2">
+                            <ComicStamp
+                              text={hidden.stamp}
+                              tone="violet"
+                              size="sm"
+                              animate
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col justify-between gap-2 sm:col-span-7">
+                        <div>
+                          <div className="text-[11px] font-black text-[#63456B]">
+                            {hidden.subtitle}
+                          </div>
+                          <h3 className="font-storybook text-base font-black text-[#322318]">
+                            {hidden.title}
+                          </h3>
+                          <div className="mt-1 text-xs font-black text-[#8B4A1B]">
+                            {hidden.headline}
+                          </div>
+                        </div>
+                        <p className="rounded-xl bg-[#FAF3E0] p-2.5 text-xs font-bold leading-relaxed text-[#4B3626]">
+                          {hidden.epilogue}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            </>
           ) : (
             <div className="grid gap-5 lg:grid-cols-12">
               {/* Left: Hand-Drawn Failure Ending Artwork */}
@@ -805,7 +873,10 @@ export function EndingModal({
             {isNewlyUnlocked && (
               <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#B45309] bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-[#78350F] shadow-[2px_2px_0px_#322318]">
                 <Sparkles className="h-3.5 w-3.5 text-[#D97724]" />
-                新结局已收录至图鉴！（{unlockedEndingCount}/{totalEndingCount}）
+                {newlyUnlockedCount > 1
+                  ? `新解锁 ${newlyUnlockedCount} 个结局，已同时收录至图鉴！`
+                  : '新结局已收录至图鉴！'}
+                （{unlockedEndingCount}/{totalEndingCount}）
               </span>
             )}
             {onOpenGallery && (
