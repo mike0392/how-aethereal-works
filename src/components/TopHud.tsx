@@ -72,7 +72,46 @@ export function TopHud({
   onToggleSfx,
 }: TopHudProps) {
   const [debugOpen, setDebugOpen] = useState(false);
-  const { metrics, turn, maxTurns, phase, auditRisks, negativeCashStreak } = state;
+  const [debugAuthorized, setDebugAuthorized] = useState(false);
+  const [debugAuthOpen, setDebugAuthOpen] = useState(false);
+  const [debugPasswordInput, setDebugPasswordInput] = useState('');
+  const [debugPasswordError, setDebugPasswordError] = useState('');
+  const {
+    metrics,
+    turn,
+    maxTurns,
+    phase,
+    auditRisks,
+    negativeCashStreak,
+    lowComplianceStreak = 0,
+  } = state;
+
+  const handleToggleDebug = () => {
+    if (debugOpen) {
+      setDebugOpen(false);
+      return;
+    }
+    if (debugAuthorized) {
+      setDebugOpen(true);
+      return;
+    }
+    setDebugPasswordInput('');
+    setDebugPasswordError('');
+    setDebugAuthOpen((v) => !v);
+  };
+
+  const handleDebugPasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (debugPasswordInput === 'Abcd1234') {
+      setDebugAuthorized(true);
+      setDebugAuthOpen(false);
+      setDebugOpen(true);
+      setDebugPasswordInput('');
+      setDebugPasswordError('');
+    } else {
+      setDebugPasswordError('管理员密码错误，无法打开后台调试器');
+    }
+  };
 
   const displayTurn = Math.min(turn, maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
@@ -241,9 +280,13 @@ export function TopHud({
 
             <button
               type="button"
-              onClick={() => setDebugOpen((v) => !v)}
+              onClick={handleToggleDebug}
               className="brass-icon-btn flex h-8 items-center gap-0.5 px-2 text-xs font-black text-[#322318]"
-              title="展开/收起调试器"
+              title={
+                debugAuthorized
+                  ? '展开/收起调试器'
+                  : '输入管理员密码以打开后台调试器'
+              }
             >
               <Bug className="h-3.5 w-3.5" />
               {debugOpen ? (
@@ -326,8 +369,22 @@ export function TopHud({
             label="审计合规值"
             value={metrics.compliance}
             max={100}
-            barClass={metrics.compliance < 35 ? 'bg-red-500' : 'bg-[#9476A8]'}
-            warning={metrics.compliance < 35 ? '<20即熔断!' : undefined}
+            barClass={
+              metrics.compliance < 20 || lowComplianceStreak > 0
+                ? 'bg-red-500'
+                : metrics.compliance < 35
+                  ? 'bg-amber-500'
+                  : 'bg-[#9476A8]'
+            }
+            warning={
+              lowComplianceStreak > 0
+                ? `红线预警 ${lowComplianceStreak}/2`
+                : metrics.compliance < 20
+                  ? '低于20! 连2月熔断'
+                  : metrics.compliance < 35
+                    ? '<20连两月熔断'
+                    : undefined
+            }
             thresholdMark={20}
           />
 
@@ -416,8 +473,55 @@ export function TopHud({
           })}
         </div>
 
+        {/* Admin Password Prompt for Debugger */}
+        {debugAuthOpen && !debugAuthorized && (
+          <form
+            onSubmit={handleDebugPasswordSubmit}
+            className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C59449]/70 bg-[#1B120B] px-3.5 py-2.5 text-xs text-[#FAF3E0]"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-black text-amber-300">
+                🔐 后台调试器管理员验证
+              </span>
+              <input
+                type="password"
+                value={debugPasswordInput}
+                onChange={(e) => {
+                  setDebugPasswordInput(e.target.value);
+                  if (debugPasswordError) setDebugPasswordError('');
+                }}
+                placeholder="请输入管理员密码"
+                autoFocus
+                className="w-44 rounded-lg border border-[#C59449]/60 bg-[#2C1E14] px-2.5 py-1 text-xs font-bold text-[#FAF3E0] placeholder-amber-200/45 outline-none focus:border-amber-300"
+              />
+              <button
+                type="submit"
+                className="rounded-full border border-amber-300 bg-[#D97724] px-3 py-1 font-black text-white hover:bg-[#C26519] cursor-pointer"
+              >
+                验证进入
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDebugAuthOpen(false);
+                  setDebugPasswordInput('');
+                  setDebugPasswordError('');
+                }}
+                className="rounded-full border border-[#C59449]/40 bg-[#2C1E14] px-2.5 py-1 font-bold text-amber-200/80 hover:bg-[#3E2A1C] cursor-pointer"
+              >
+                取消
+              </button>
+            </div>
+            {debugPasswordError && (
+              <span className="text-[11px] font-black text-rose-400">
+                ⚠️ {debugPasswordError}
+              </span>
+            )}
+          </form>
+        )}
+
         {/* Collapsible Debugger Drawer */}
-        {debugOpen && (
+        {debugOpen && debugAuthorized && (
           <div className="mt-2.5 rounded-xl border border-[#C59449]/60 bg-[#1B120B] p-3 text-xs text-[#FAF3E0]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C59449]/30 pb-2">
               <span className="font-black text-amber-300">

@@ -271,7 +271,7 @@ export function TitleScreen({
         ))}
       </div>
 
-      {/* Top Bar: Left Chronicle + Audio Toggles & Right Gold Aethereal Logo */}
+      {/* Top Bar: Left Chronicle + Audio Toggles */}
       <div className="relative z-10 flex items-start justify-between px-5 pt-4 sm:px-9 sm:pt-6">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 rounded-full border border-[#C59449]/60 bg-[#23170F]/80 px-3.5 py-1.5 text-[11px] font-bold tracking-[0.2em] text-amber-200/90 uppercase backdrop-blur-xs">
@@ -302,24 +302,6 @@ export function TitleScreen({
             <span>音效 {audioPrefs.sfxEnabled ? '开' : '关'}</span>
           </button>
         </div>
-
-        <div
-          className="relative flex items-center justify-center rounded-xl px-4 py-2"
-          style={{
-            background:
-              'radial-gradient(ellipse at center, rgba(16, 10, 6, 0.78) 0%, rgba(16, 10, 6, 0.4) 60%, rgba(16, 10, 6, 0) 100%)',
-          }}
-        >
-          <img
-            src="/images/aethereal-logo-gold.png"
-            alt="Aethereal®"
-            className="h-7 w-auto object-contain opacity-92 transition-opacity duration-300 hover:opacity-100 sm:h-9"
-            style={{
-              filter:
-                'drop-shadow(0 2px 8px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 12px rgba(236, 186, 94, 0.35))',
-            }}
-          />
-        </div>
       </div>
 
       {/* Lower-Center Monumental Title Lockup & Menu */}
@@ -349,7 +331,7 @@ export function TitleScreen({
 
           <div className="mb-1.5 flex items-center gap-3 text-xs font-bold tracking-[0.34em] text-amber-200/90 uppercase sm:text-sm">
             <span className="h-[1px] w-8 bg-gradient-to-r from-transparent to-amber-300/80 sm:w-14" />
-            <span>维多利亚手账 · 职场经营卡牌史诗</span>
+            <span>职场经营卡牌史诗</span>
             <span className="h-[1px] w-8 bg-gradient-to-l from-transparent to-amber-300/80 sm:w-14" />
           </div>
 

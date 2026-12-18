@@ -2319,6 +2319,8 @@ export function simulateMonth(state: GameState): {
   // 胜负判定（注意重新计算最新已解锁科技，确保本月刚完工的 DARK_L1/DARK_L6/HERO_L6 立刻生效！）
   const finalMods = getTechModifiers(unlockedTechIds);
   const nextNegativeCashStreak = cash < 0 ? state.negativeCashStreak + 1 : 0;
+  const nextLowComplianceStreak =
+    compliance < 20 ? (state.lowComplianceStreak ?? 0) + 1 : 0;
   let ending: EndingType | null = null;
   let endingReason: string | null = null;
 
@@ -2329,13 +2331,37 @@ export function simulateMonth(state: GameState): {
       (finalMods.extraExecActionsPerTurn > mods.extraExecActionsPerTurn ? 1 : 0),
   );
 
+  if (nextLowComplianceStreak >= 2 && !finalMods.immuneAuditMeltdown) {
+    ending = 'AUDIT_MELTDOWN';
+    endingReason = `审计合规值连续 2 个回合不满 20 分（当前 ${compliance}/100），触发“审计熔断”，公司业务被紧急叫停并移交集团调查！`;
+  } else if (nextNegativeCashStreak >= finalMods.bankruptStreakLimit) {
+    ending = 'BANKRUPT';
+    endingReason = `账面现金连续 ${finalMods.bankruptStreakLimit} 个回合为负（当前 ${cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
+  } else if (isYearEnd && kpi < 60) {
+    ending = 'KPI_DISMISSED';
+    endingReason = `第 ${currentFiscalYear} 财年末内部考核分仅 ${kpi}/100（未达及格线 60 分），董事会宣布考核不达标就地免职！`;
+  }
+
+  // 第 1 财年末（第 12 月）顺利过关后，第 2 财年开始时内部考核分重置为初始值 60 分（重新进入新年度考核）
+  const INITIAL_KPI = 60;
+  let nextTurnKpi = kpi;
+  if (!ending && settledTurn === 12) {
+    nextTurnKpi = INITIAL_KPI;
+    dailyLogs.push({
+      day: 30,
+      title: `新财年启幕：内部考核分重置为 ${INITIAL_KPI} 分`,
+      detail: `第 1 财年考核顺利过关（年末考核分 ${kpi}/100），进入第 2 财年全新考核周期，内部考核分已重置为初始值 ${INITIAL_KPI}/100！`,
+      tone: 'progress',
+    });
+  }
+
   const draftFinalState: GameState = {
     ...state,
     turn: settledTurn + 1,
     phase: 'SETTLEMENT',
     metrics: {
       cash,
-      kpi,
+      kpi: nextTurnKpi,
       compliance,
       morale,
       reputation,
@@ -2343,6 +2369,7 @@ export function simulateMonth(state: GameState): {
       maxBossHp,
     },
     negativeCashStreak: nextNegativeCashStreak,
+    lowComplianceStreak: nextLowComplianceStreak,
     companyScaleTier: scaleResult.tier,
     maxHeadcount: scaleResult.maxHeadcount,
     maxActiveProjects: scaleResult.maxActiveProjects,
@@ -2387,16 +2414,7 @@ export function simulateMonth(state: GameState): {
     endingReason: null,
   };
 
-  if (compliance < 20 && !finalMods.immuneAuditMeltdown) {
-    ending = 'AUDIT_MELTDOWN';
-    endingReason = `审计合规值跌破红线（当前 ${compliance}/100），触发“审计熔断”，公司业务被紧急叫停并移交集团调查！`;
-  } else if (nextNegativeCashStreak >= finalMods.bankruptStreakLimit) {
-    ending = 'BANKRUPT';
-    endingReason = `账面现金连续 ${finalMods.bankruptStreakLimit} 个回合为负（当前 ${cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
-  } else if (isYearEnd && kpi < 60) {
-    ending = 'KPI_DISMISSED';
-    endingReason = `第 ${currentFiscalYear} 财年末内部考核分仅 ${kpi}/100（未达及格线 60 分），董事会宣布考核不达标就地免职！`;
-  } else if (settledTurn >= state.maxTurns) {
+  if (!ending && settledTurn >= state.maxTurns) {
     const evalRes = evaluateFinalRun(draftFinalState);
     ending = evalRes.ending.type;
     endingReason = evalRes.ending.epilogue;
@@ -2404,7 +2422,7 @@ export function simulateMonth(state: GameState): {
 
   const metricDeltas: MetricDelta = {
     cash: roundMoney(cash - state.metrics.cash),
-    kpi: kpi - state.metrics.kpi,
+    kpi: nextTurnKpi - state.metrics.kpi,
     compliance: compliance - state.metrics.compliance,
     morale: morale - state.metrics.morale,
     reputation: reputation - state.metrics.reputation,

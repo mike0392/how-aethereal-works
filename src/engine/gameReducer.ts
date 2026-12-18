@@ -183,6 +183,7 @@ export function createInitialGameState(
       maxBossHp: 100,
     },
     negativeCashStreak: 0,
+    lowComplianceStreak: 0,
     companyScaleTier: 1,
     maxHeadcount: tier1.maxHeadcount, // 10
     maxActiveProjects: tier1.maxActiveProjects, // 5
@@ -308,16 +309,7 @@ function applyMetricDelta(
 }
 
 function checkImmediateFailure(state: GameState): GameState {
-  if (state.ending) return state;
-  const mods = getTechModifiers(state.unlockedTechIds);
-  if (state.metrics.compliance < 20 && !mods.immuneAuditMeltdown) {
-    return {
-      ...state,
-      ending: 'AUDIT_MELTDOWN',
-      endingReason: `审计合规值骤降至 ${state.metrics.compliance}/100（跌破 20 红线），触发“审计熔断”立即出局！`,
-      endingDeferredUntilReportAck: false,
-    };
-  }
+  // 审计合规值不满 20 需连续 2 个回合才触发审计熔断（于月结统一结算），不再当回合立即出局
   return state;
 }
 
@@ -874,6 +866,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     );
 
     let nextNegativeCashStreak = state.negativeCashStreak;
+    let nextLowComplianceStreak = state.lowComplianceStreak ?? 0;
     let ending = state.ending;
     let endingReason = state.endingReason;
     const midMods = getTechModifiers(state.unlockedTechIds);
@@ -892,15 +885,29 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
     }
 
-    if (!ending && nextMetrics.compliance < 20 && !midMods.immuneAuditMeltdown) {
-      ending = 'AUDIT_MELTDOWN';
-      endingReason = `月中灰色创收导致审计合规值跌破 20 红线（当前 ${nextMetrics.compliance}/100），触发“审计熔断”！`;
+    if (state.metrics.compliance < 20 && nextMetrics.compliance >= 20) {
+      nextLowComplianceStreak = 0;
+      if (ending === 'AUDIT_MELTDOWN') {
+        ending = null;
+        endingReason = null;
+      }
+    } else if (state.metrics.compliance >= 20 && nextMetrics.compliance < 20) {
+      nextLowComplianceStreak = (state.lowComplianceStreak ?? 0) + 1;
+      if (
+        !ending &&
+        nextLowComplianceStreak >= 2 &&
+        !midMods.immuneAuditMeltdown
+      ) {
+        ending = 'AUDIT_MELTDOWN';
+        endingReason = `月中灰色创收导致审计合规值连续 2 个回合不满 20 分（当前 ${nextMetrics.compliance}/100），触发“审计熔断”！`;
+      }
     }
 
     return {
       ...state,
       metrics: nextMetrics,
       negativeCashStreak: nextNegativeCashStreak,
+      lowComplianceStreak: nextLowComplianceStreak,
       auditRisks: nextRisks,
       pendingReport: nextReport,
       history: nextHistory,
@@ -2396,6 +2403,7 @@ export function loadGameState(): GameState | null {
       activeTechResearch:
         inferredMode === 'TALENT' ? (parsed.activeTechResearch ?? null) : null,
       eventRerolledThisTurn: parsed.eventRerolledThisTurn ?? false,
+      lowComplianceStreak: parsed.lowComplianceStreak ?? 0,
       firefightUsesThisTurn: parsed.firefightUsesThisTurn ?? 0,
       lotteryUsesThisTurn: parsed.lotteryUsesThisTurn ?? 0,
       vipGiftVoucherBoughtThisTurn: parsed.vipGiftVoucherBoughtThisTurn ?? false,

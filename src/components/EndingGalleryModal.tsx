@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookMarked,
@@ -56,6 +56,66 @@ export function EndingGalleryModal({
     null,
   );
   const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!open || mainTab !== 'VIDEOS') {
+      if (videoRef.current && !videoRef.current.paused) {
+        videoRef.current.pause();
+      }
+      setVideoPlaying(false);
+    }
+  }, [open, mainTab]);
+
+  const handleToggleVideoPlayback = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    setVideoError(null);
+    if (v.paused || v.ended) {
+      audioEngine.playSfx('click');
+      if (audioEngine.getPrefs().bgmEnabled) {
+        audioEngine.setBgmEnabled(false);
+      }
+      if (v.ended) {
+        v.currentTime = 0;
+      }
+      const playPromise = v.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            setVideoPlaying(true);
+          })
+          .catch(() => {
+            // 若移动端策略阻止有声直放，自动回退为静音起播并提示
+            v.muted = true;
+            v.play()
+              .then(() => {
+                setVideoPlaying(true);
+              })
+              .catch(() => {
+                setVideoError('当前设备未能自动起播，请再次轻点视频画面重试');
+                setVideoPlaying(false);
+              });
+          });
+      } else {
+        setVideoPlaying(true);
+      }
+    } else {
+      v.pause();
+      setVideoPlaying(false);
+    }
+  };
+
+  const handleRestartVideo = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.pause();
+    v.currentTime = 0;
+    setVideoProgress(0);
+    setVideoPlaying(false);
+  };
 
   if (!open) return null;
 
@@ -410,65 +470,104 @@ export function EndingGalleryModal({
                   </span>
                 </div>
 
-                <div className="relative aspect-video w-full bg-black">
-                  {videoPlaying ? (
-                    <video
+                <div
+                  onClick={handleToggleVideoPlayback}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleToggleVideoPlayback();
+                    }
+                  }}
+                  aria-label={videoPlaying ? '点击暂停播放宣传片' : '点击播放宣传片'}
+                  className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-black select-none"
+                >
+                  <video
+                    ref={videoRef}
+                    src="/videos/How_Aethereal_Works_Trailer.mp4"
+                    poster="/images/title-bg.jpg"
+                    playsInline
+                    preload="metadata"
+                    {...({
+                      'webkit-playsinline': 'true',
+                      'x5-playsinline': 'true',
+                      'x5-video-player-type': 'h5',
+                    } as Record<string, string>)}
+                    onPlay={() => {
+                      setVideoPlaying(true);
+                      if (audioEngine.getPrefs().bgmEnabled) {
+                        audioEngine.setBgmEnabled(false);
+                      }
+                    }}
+                    onPause={() => setVideoPlaying(false)}
+                    onEnded={() => {
+                      setVideoPlaying(false);
+                      setVideoProgress(0);
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = 0;
+                      }
+                    }}
+                    onTimeUpdate={(e) => {
+                      const el = e.currentTarget;
+                      if (el.duration > 0) {
+                        setVideoProgress((el.currentTime / el.duration) * 100);
+                      }
+                    }}
+                    onError={() => {
+                      setVideoPlaying(false);
+                      setVideoError('视频加载失败，请检查网络或刷新页面重试');
+                    }}
+                    className="h-full w-full object-contain"
+                  >
+                    <source
                       src="/videos/How_Aethereal_Works_Trailer.mp4"
-                      poster="/images/title-bg.jpg"
-                      controls
-                      autoPlay
-                      playsInline
-                      preload="metadata"
-                      onPlay={() => {
-                        if (audioEngine.getPrefs().bgmEnabled) {
-                          audioEngine.setBgmEnabled(false);
-                        }
-                      }}
-                      className="h-full w-full object-contain"
-                    >
-                      <source
-                        src="/videos/How_Aethereal_Works_Trailer.mp4"
-                        type="video/mp4"
-                      />
-                    </video>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        audioEngine.playSfx('click');
-                        setVideoPlaying(true);
-                      }}
-                      className="group relative flex h-full w-full items-center justify-center overflow-hidden cursor-pointer"
-                    >
-                      <img
-                        src="/images/title-bg.jpg"
-                        alt="宣传片封面"
-                        className="h-full w-full object-cover brightness-75 transition duration-500 group-hover:scale-105 group-hover:brightness-90"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/40" />
-                      <div className="relative z-10 flex flex-col items-center gap-3">
-                        <span className="flex h-20 w-20 items-center justify-center rounded-full border-[3px] border-[#F2C96B] bg-[#322318]/90 text-[#F7DF9C] shadow-[0_0_30px_rgba(242,201,107,0.45)] transition group-hover:scale-110 group-hover:bg-[#D97724] group-hover:text-white">
-                          <Play className="ml-1 h-9 w-9 fill-current" />
+                      type="video/mp4"
+                    />
+                  </video>
+
+                  {/* 默认居中的播放按钮与文字；开始播放后完全隐藏，再次点击画面即可中止播放 */}
+                  {!videoPlaying && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/75 via-black/35 to-black/45 p-4 text-center">
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-[#F2C96B] bg-[#322318]/90 text-[#F7DF9C] shadow-[0_0_30px_rgba(242,201,107,0.5)] transition group-hover:scale-110 group-hover:bg-[#D97724] group-hover:text-white sm:h-20 sm:w-20">
+                        <Play className="ml-1 h-8 w-8 fill-current sm:h-9 sm:w-9" />
+                      </span>
+                      <span className="mt-3 rounded-full border border-amber-300/75 bg-[#1D120A]/88 px-4 py-1.5 font-storybook text-xs font-black tracking-widest text-amber-100 shadow-lg sm:px-5 sm:text-sm">
+                        {videoProgress > 0
+                          ? '点击继续放映宣传片'
+                          : '点击放映官方宣传片（45s）'}
+                      </span>
+                      {videoError && (
+                        <span className="mt-2 rounded-full bg-red-950/90 px-3 py-1 text-[11px] font-bold text-rose-200">
+                          ⚠️ {videoError}
                         </span>
-                        <span className="rounded-full border border-amber-300/70 bg-[#1D120A]/85 px-5 py-1.5 font-storybook text-sm font-black tracking-widest text-amber-100">
-                          点击放映官方宣传片（45s）
-                        </span>
-                      </div>
-                    </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 播放时底部极简进度条 */}
+                  {videoProgress > 0 && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-black/50">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#D97724] via-[#F2C96B] to-[#FFF3C4] transition-[width] duration-200"
+                        style={{ width: `${Math.min(100, videoProgress)}%` }}
+                      />
+                    </div>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5EAD2] px-5 py-3 text-xs font-bold text-[#5C4532]">
                   <span>
                     🎞️ 涵盖：维港暗流序幕 · 核心五阶段实机速剪 · 三大运营天赋觉醒 · 上市敲钟与隐藏结局预览
+                    {videoPlaying ? '（轻点视频画面可中止播放）' : ''}
                   </span>
-                  {videoPlaying && (
+                  {(videoPlaying || videoProgress > 0) && (
                     <button
                       type="button"
-                      onClick={() => setVideoPlaying(false)}
+                      onClick={handleRestartVideo}
                       className="rounded-full border border-[#322318]/40 bg-white px-3 py-1 text-[11px] font-black text-[#322318] hover:bg-[#EADBC0] cursor-pointer"
                     >
-                      返回封面
+                      重置到开头
                     </button>
                   )}
                 </div>

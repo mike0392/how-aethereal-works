@@ -666,6 +666,7 @@ export interface GameState {
   phase: TurnPhase;
   metrics: GameMetrics;
   negativeCashStreak: number;
+  lowComplianceStreak: number;
   companyScaleTier: CompanyScaleTier; // 1=10人/5单, 2=15人/7单, 3=20人/9单
   maxHeadcount: number;
   maxActiveProjects: number;

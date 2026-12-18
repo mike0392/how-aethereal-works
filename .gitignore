@@ -10,6 +10,6 @@ dist/
 !.env.example
 .cloudflare/
 
-# 宣传片成片与制作素材（体积较大，不推送到 GitHub / Cloudflare）
-How_Aethereal_Works_Trailer.mp4
+# 仅忽略根目录原始未压缩母带与制作素材，保留 public/videos/ 下的移动/平板兼容压缩宣传片
+/How_Aethereal_Works_Trailer.mp4
 trailer_assets/
