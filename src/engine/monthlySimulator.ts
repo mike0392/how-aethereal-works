@@ -270,13 +270,13 @@ export function estimateMonthlyProgress(
     }
   }
 
-  // 若使用【组建团队的许可】，补齐 1 个剩余岗位槽位（借调人员按 50 效率计）
+  // 若使用【购买必要项目人才】，补齐 1 个剩余岗位槽位（外聘专才按 85% 效率计）
   if (hasTempPermit) {
     if (remainingNeeded.length > 0) {
       remainingNeeded.shift();
-      primarySlotPower += 0.5;
+      primarySlotPower += 0.85;
     } else {
-      extraSupportPower += 0.25;
+      extraSupportPower += 0.85 * mods.extraSupportEfficiency;
     }
   }
 
@@ -2084,8 +2084,17 @@ export function simulateMonth(state: GameState): {
       if (exploded) {
         stats.risksExploded += 1;
         const cashPen = roundMoney(risk.cashPenalty * mods.auditExplodeCashMultiplier);
-        const kpiPen = mods.auditExplodeNoKpiPenalty ? 0 : risk.kpiPenalty;
-        compliance = clampMetric(compliance - risk.compliancePenalty);
+        // 审计暴雷扣除的合规和考核分数降为原先值的 70%
+        const compPen =
+          risk.compliancePenalty > 0
+            ? Math.max(1, Math.round(risk.compliancePenalty * 0.7))
+            : 0;
+        const kpiPen = mods.auditExplodeNoKpiPenalty
+          ? 0
+          : risk.kpiPenalty > 0
+            ? Math.max(1, Math.round(risk.kpiPenalty * 0.7))
+            : 0;
+        compliance = clampMetric(compliance - compPen);
         cash = roundMoney(cash - cashPen);
         totalExpense = roundMoney(totalExpense + cashPen);
         fineAndAuditExpense = roundMoney(fineAndAuditExpense + cashPen);
@@ -2094,13 +2103,13 @@ export function simulateMonth(state: GameState): {
           dailyLogs.push({
             day: 30,
             title: `💥 审计隐患爆雷：《${risk.title}》`,
-            detail: `罚款 -${cashPen}万，合规 -${risk.compliancePenalty}${kpiPen > 0 ? `，考核 -${kpiPen}` : ''}`,
+            detail: `罚款 -${cashPen}万，合规 -${compPen}${kpiPen > 0 ? `，考核 -${kpiPen}` : ''}`,
             tone: 'expense',
             cashDelta: -cashPen,
           });
         }
 
-        totalCompDelta -= risk.compliancePenalty;
+        totalCompDelta -= compPen;
         totalCashDelta = roundMoney(totalCashDelta - cashPen);
         totalKpiDelta -= kpiPen;
 
@@ -2112,10 +2121,10 @@ export function simulateMonth(state: GameState): {
           exploded: true,
           resolutionText: `审计翻牌爆雷！罚款 -${cashPen}万${
             mods.auditExplodeCashMultiplier < 1 ? '（壳公司顶雷减半）' : ''
-          }，合规 -${risk.compliancePenalty}${
+          }，合规 -${compPen}${
             kpiPen > 0 ? `，考核 -${kpiPen}` : '（已豁免考核扣分）'
           }`,
-          complianceDelta: -risk.compliancePenalty,
+          complianceDelta: -compPen,
           cashDelta: -cashPen,
           kpiDelta: -kpiPen,
         });

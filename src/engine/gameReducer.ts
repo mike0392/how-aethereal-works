@@ -41,6 +41,7 @@ import {
   clampMetric,
   createAuditRisk,
   evaluateCompanyScale,
+  getProjectEstimatedProfit,
   isOutsourcedProject,
   recomputeFinancialStatement,
   roundMoney,
@@ -1418,6 +1419,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.unlockedTechIds,
         action.buffId,
         proj.scaleTier,
+        getProjectEstimatedProfit(proj),
       );
 
       let nextCash = state.metrics.cash;
@@ -1520,6 +1522,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.unlockedTechIds,
         action.buffId,
         proj.scaleTier,
+        getProjectEstimatedProfit(proj),
       );
       const wasPurchasedDirect = proj.purchasedBuffIdThisTurn === action.buffId;
       let nextCash = state.metrics.cash;

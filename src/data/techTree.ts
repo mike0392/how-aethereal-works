@@ -719,11 +719,17 @@ export function getEffectiveBuffPrice(
   unlockedTechIds?: TechId[],
   buffId?: BuffItemId,
   scaleTier?: ProjectScaleTier,
+  estimatedProfit?: number,
 ): number {
-  if (basePrice <= 0) return 0;
+  if (basePrice <= 0 && buffId !== 'TEMP_TEAM_PERMIT') return 0;
   // 运营大师 L5B 专属【大客户的礼品券】固定 15 万，不受常规道具折扣变动
   if (buffId === 'VIP_GIFT_VOUCHER') return basePrice;
   const mods = getTechModifiers(unlockedTechIds);
+  // 购买必要项目人才：售价 = 项目预计利润的 10%
+  if (buffId === 'TEMP_TEAM_PERMIT' && estimatedProfit !== undefined) {
+    const dynamicBase = Math.max(2, Math.round(estimatedProfit * 0.1));
+    return Math.max(1, Math.round(dynamicBase * mods.buffPriceMultiplier));
+  }
   // AI 提效与加班命令按项目规模浮动：小单 5 折、中单 7.5 折、大单/超大单原价
   let scaleFactor = 1.0;
   if (

@@ -269,7 +269,11 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                       <div className="flex items-center justify-between font-black">
                         <span>{item.name}</span>
                         <span className="text-[#B45309]">
-                          {item.purchasable ? `${item.price}万` : '非卖品'}
+                          {!item.purchasable
+                            ? '非卖品'
+                            : item.id === 'TEMP_TEAM_PERMIT'
+                              ? '预计利润10%'
+                              : `${item.price}万`}
                         </span>
                       </div>
                       <div className="mt-1 text-[11px] text-[#4B3626]">{item.effectSummary}</div>

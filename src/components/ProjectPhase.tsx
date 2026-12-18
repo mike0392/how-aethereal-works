@@ -243,7 +243,9 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] px-2 py-1 text-center text-[10px] font-bold text-[#664F3B]">
                           {item.id === 'AI_BOOST' || item.id === 'OVERTIME_ORDER'
                             ? '在下方项目卡按规模现购（小单5折/中单7.5折）'
-                            : '请在下方项目卡直接现购贴片'}
+                            : item.id === 'TEMP_TEAM_PERMIT'
+                              ? '在下方项目卡现购（售价 = 预计利润 10%）'
+                              : '请在下方项目卡直接现购贴片'}
                         </div>
                       ) : (
                         <div className="rounded-full border border-dashed border-[#322318]/40 bg-[#FAF3E0] py-1 text-center text-[10px] font-bold text-[#664F3B]">
@@ -1135,7 +1137,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
                                       title={
                                         wasBought
-                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds, bId, proj.scaleTier)}万`
+                                          ? `撤回并原价退款 +${getEffectiveBuffPrice(BUFF_ITEMS[bId].price, state.unlockedTechIds, bId, proj.scaleTier, estProfit)}万`
                                           : '撤回并退回公司道具箱库存 +1'
                                       }
                                     >
@@ -1183,6 +1185,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 state.unlockedTechIds,
                                 item.id,
                                 proj.scaleTier,
+                                estProfit,
                               );
                               const alreadyEarlyPaid =
                                 item.id === 'VIP_GIFT_VOUCHER' &&
