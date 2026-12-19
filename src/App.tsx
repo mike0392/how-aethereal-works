@@ -60,6 +60,13 @@ export function App() {
     saveGameState(state);
   }, [state]);
 
+  // 开启新局回到第 1 回合时重置年终预警已读标记，确保第二局第 12/24 月仍正常弹出提醒
+  useEffect(() => {
+    if (state.turn === 1) {
+      setAckedYearEndTurn(null);
+    }
+  }, [state.turn]);
+
   // 结局真正揭晓时自动永久收录至本地【结局图鉴收集册】
   const isEndingRevealed =
     Boolean(state.ending) &&

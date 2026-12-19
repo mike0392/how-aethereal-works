@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Briefcase,
   Check,
+  Eraser,
   Eye,
   Link2,
   Lock,
@@ -12,6 +13,7 @@ import {
   Shield,
   Sparkles,
   UserPlus,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -32,7 +34,9 @@ import { getEffectiveBuffPrice, getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import {
+  computeAutoFillStaffIds,
   estimateMonthlyProgress,
+  evaluateProjectRoleSlots,
   getBudgetTierMonthlyCost,
   getProjectEstimatedProfit,
   isOutsourcedProject,
@@ -718,6 +722,15 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                   ? availableStaff
                   : availableStaff.filter((s) => s.role === activeTab);
 
+              const roleSlots = evaluateProjectRoleSlots(proj, assignedStaff);
+              const missingRoleCount = roleSlots.filter((s) => !s.satisfied).length;
+              const autoFillIds = computeAutoFillStaffIds(proj, staff);
+              const removableStaffCount = assignedStaff.filter(
+                (m) =>
+                  !proj.lockedStaffIds.includes(m.id) &&
+                  m.status !== 'LOCKED_OUTSOURCING',
+              ).length;
+
               const budgetOptions: {
                 id: BudgetTier;
                 label: string;
@@ -855,22 +868,126 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                   <div className="grid gap-3 p-4 lg:grid-cols-12">
                     {/* 1. Staff Assignment with Role Filter Tabs */}
                     <div className="rounded-xl border-2 border-[#322318] bg-white/95 p-3 lg:col-span-5">
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-black text-[#322318]">
-                        <span>
-                          1. 人员指派（需{' '}
-                          {proj.requiredRoles
-                            .map((r) => STAFF_ROLE_META[r].label)
-                            .join(' + ')}
-                          ；<span className="text-[#C2410C]">*</span> 为所需职业）
-                        </span>
-                        {locksStaff && (
-                          <span className="flex items-center gap-0.5 text-[10px] text-[#22425D]">
-                            <Lock className="h-3 w-3" />
-                            {proj.elapsedMonths === 0
-                              ? '政府单首月可调（月末锁死）'
-                              : '政府单已选锁死，可继续增派'}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-black text-[#322318]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>
+                            1. 人员指派（<span className="text-[#C2410C]">*</span>{' '}
+                            为所需职业）
                           </span>
-                        )}
+                          {locksStaff && (
+                            <span className="flex items-center gap-0.5 text-[10px] text-[#22425D]">
+                              <Lock className="h-3 w-3" />
+                              {proj.elapsedMonths === 0
+                                ? '政府单首月可调（月末锁死）'
+                                : '政府单已选锁死，可增派'}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 单项目【自动填充】+【清空】按钮 */}
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={autoFillIds.length === 0}
+                            onClick={() => {
+                              audioEngine.playSfx('stamp');
+                              dispatch({
+                                type: 'AUTO_FILL_PROJECT',
+                                projectId: proj.id,
+                              });
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[10px] font-black transition ${
+                              autoFillIds.length > 0
+                                ? 'cursor-pointer border-[#322318] bg-[#4F7768] text-white shadow-[1.5px_1.5px_0px_#322318] hover:bg-[#3F6456] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none'
+                                : 'cursor-not-allowed border-[#322318]/25 bg-[#E6DDD0] text-[#8B7D6B]'
+                            }`}
+                            title={
+                              missingRoleCount === 0
+                                ? '所需职业已全部满足，无需自动填充'
+                                : autoFillIds.length === 0
+                                  ? '当前无对口且可出勤的闲置非 FDE 员工可补位'
+                                  : `按当月有效战力从高到低自动补齐 ${autoFillIds.length} 个空缺职业（跳过 FDE 与病假员工）`
+                            }
+                          >
+                            <Wand2 className="h-3 w-3 shrink-0" />
+                            <span>
+                              {missingRoleCount === 0
+                                ? '自动填充 (已满)'
+                                : `自动填充 (+${autoFillIds.length})`}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={removableStaffCount === 0}
+                            onClick={() => {
+                              audioEngine.playSfx('click');
+                              dispatch({
+                                type: 'CLEAR_PROJECT_STAFF',
+                                projectId: proj.id,
+                              });
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-[10px] font-black transition ${
+                              removableStaffCount > 0
+                                ? 'cursor-pointer border-[#322318] bg-[#FAF3E0] text-[#9B2C2C] shadow-[1.5px_1.5px_0px_#322318] hover:bg-[#FDF2EE] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none'
+                                : 'cursor-not-allowed border-[#322318]/25 bg-[#E6DDD0] text-[#8B7D6B]'
+                            }`}
+                            title={
+                              removableStaffCount > 0
+                                ? `清空本项目全部 ${removableStaffCount} 名未锁定员工`
+                                : '当前没有可撤回的未锁定员工'
+                            }
+                          >
+                            <Eraser className="h-3 w-3 shrink-0" />
+                            <span>清空</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 所需职业红/绿状态标签（已满足绿 / 未满足红，标注 FDE / 外聘 来源） */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-black">
+                        <span className="text-[#664F3B]">所需职业：</span>
+                        {roleSlots.map((slot) => (
+                          <span
+                            key={`${slot.role}-${slot.index}`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                              slot.satisfied
+                                ? 'border-[#2E6B5E] bg-[#DFF3E8] text-[#154A39]'
+                                : 'border-[#9B2C2C] bg-[#FDE8E6] text-[#9B2C2C]'
+                            }`}
+                            title={
+                              slot.satisfied
+                                ? slot.source === 'FDE'
+                                  ? `${STAFF_ROLE_META[slot.role].label}已由 FDE 员工补齐`
+                                  : slot.source === 'PERMIT'
+                                    ? `${STAFF_ROLE_META[slot.role].label}已由【购买必要项目人才】外聘补齐`
+                                    : `${STAFF_ROLE_META[slot.role].label}已由对口员工满足`
+                                : `${STAFF_ROLE_META[slot.role].label}尚空缺${
+                                    slot.isHardGate ? '（硬门槛，未满足将阻断推进！）' : ''
+                                  }`
+                            }
+                          >
+                            {slot.satisfied ? (
+                              <Check className="h-3 w-3 shrink-0" />
+                            ) : (
+                              <X className="h-3 w-3 shrink-0" />
+                            )}
+                            <span>
+                              {STAFF_ROLE_META[slot.role].label}
+                              {slot.isHardGate ? '★硬' : ''}
+                            </span>
+                            {slot.source === 'FDE' && (
+                              <span className="rounded-full bg-[#F2C96B] px-1.5 py-0 text-[9px] font-black text-[#322318]">
+                                FDE
+                              </span>
+                            )}
+                            {slot.source === 'PERMIT' && (
+                              <span className="rounded-full bg-[#322318] px-1.5 py-0 text-[9px] font-black text-amber-200">
+                                外聘
+                              </span>
+                            )}
+                          </span>
+                        ))}
                       </div>
 
                       {/* Assigned Chips */}

@@ -3,6 +3,7 @@ import {
   COMPANY_SCALE_TIERS,
   MAX_BUFF_STACK,
 } from '../data/buffItems';
+import { evaluateFinalRun } from '../data/endings';
 import {
   buildAnnualBonusOptions,
   drawContextualEvent,
@@ -28,6 +29,7 @@ import {
 import type {
   BudgetTier,
   BuffItemId,
+  EndingType,
   ExecActionId,
   ExecActionLog,
   FdeRaiseRequest,
@@ -39,6 +41,7 @@ import type {
 } from '../types/game';
 import {
   clampMetric,
+  computeAutoFillStaffIds,
   createAuditRisk,
   evaluateCompanyScale,
   getProjectEstimatedProfit,
@@ -105,6 +108,8 @@ export type GameAction =
   | { type: 'SKIP_PROJECT'; opportunityId: string }
   | { type: 'ASSIGN_STAFF_TO_PROJECT'; projectId: string; staffId: string }
   | { type: 'UNASSIGN_STAFF_FROM_PROJECT'; projectId: string; staffId: string }
+  | { type: 'AUTO_FILL_PROJECT'; projectId: string }
+  | { type: 'CLEAR_PROJECT_STAFF'; projectId: string }
   | { type: 'SET_PROJECT_BUDGET_TIER'; projectId: string; tier: BudgetTier }
   | {
       type: 'APPLY_BUFF_TO_PROJECT';
@@ -308,6 +313,67 @@ function applyMetricDelta(
   };
 }
 
+function isFailureEndingType(ending: EndingType | null): boolean {
+  return (
+    ending === 'BANKRUPT' ||
+    ending === 'KPI_DISMISSED' ||
+    ending === 'AUDIT_MELTDOWN'
+  );
+}
+
+/**
+ * 月结阶段内发生任何交互（月中随机抉择、年终奖、FDE加薪、管培生转正）后，
+ * 统一重算当月终局判定，确保：
+ * 1) 第 24 月绝不会因月中回款/抉择导致 ending 被清空而穿透进入第 25 月；
+ * 2) 若月中事件导致破产或连续 2 月合规 <20，会正确覆盖通关判定触发淘汰；
+ * 3) 若第 24 月指标变动导致评价等级变化，state.ending 同步刷新。
+ */
+function recomputeSettlementEnding(
+  nextState: GameState,
+  settledTurn: number,
+): GameState {
+  const mods = getTechModifiers(nextState.unlockedTechIds);
+  const isYearEnd = settledTurn % 12 === 0;
+  const fiscalYear = Math.ceil(settledTurn / 12);
+  const lastHist = nextState.history[nextState.history.length - 1];
+  const yearEndKpi =
+    lastHist && lastHist.turn === settledTurn
+      ? lastHist.kpi
+      : nextState.metrics.kpi;
+
+  let ending: EndingType | null = null;
+  let endingReason: string | null = null;
+
+  if ((nextState.lowComplianceStreak ?? 0) >= 2 && !mods.immuneAuditMeltdown) {
+    ending = 'AUDIT_MELTDOWN';
+    endingReason = `审计合规值连续 2 个回合不满 20 分（当前 ${nextState.metrics.compliance}/100），触发“审计熔断”，公司业务被紧急叫停并移交集团调查！`;
+  } else if (nextState.negativeCashStreak >= mods.bankruptStreakLimit) {
+    ending = 'BANKRUPT';
+    endingReason = `账面现金连续 ${mods.bankruptStreakLimit} 个回合为负（当前 ${nextState.metrics.cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
+  } else if (isYearEnd && yearEndKpi < 60) {
+    ending = 'KPI_DISMISSED';
+    endingReason = `第 ${fiscalYear} 财年末内部考核分仅 ${yearEndKpi}/100（未达及格线 60 分），董事会宣布考核不达标就地免职！`;
+  } else if (settledTurn >= nextState.maxTurns) {
+    const evalRes = evaluateFinalRun(nextState);
+    ending = evalRes.ending.type;
+    endingReason = evalRes.ending.epilogue;
+  }
+
+  // 若第 12 月原本因赤字被判淘汰、后经月中抉择救活且年终考核过关，确保第 2 财年考核分重置为 60
+  const adjustedMetrics =
+    !ending && settledTurn === 12 && nextState.metrics.kpi !== 60
+      ? { ...nextState.metrics, kpi: 60 }
+      : nextState.metrics;
+
+  return {
+    ...nextState,
+    metrics: adjustedMetrics,
+    ending,
+    endingReason,
+    endingDeferredUntilReportAck: Boolean(ending),
+  };
+}
+
 function checkImmediateFailure(state: GameState): GameState {
   // 审计合规值不满 20 需连续 2 个回合才触发审计熔断（于月结统一结算），不再当回合立即出局
   return state;
@@ -451,7 +517,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
   // ================= 月结交互：FDE 加薪诉求处理 =================
   if (action.type === 'RESOLVE_FDE_RAISE') {
-    if (state.phase !== 'SETTLEMENT' || !state.pendingReport) return state;
+    if (
+      state.phase !== 'SETTLEMENT' ||
+      !state.pendingReport ||
+      isFailureEndingType(state.ending)
+    ) {
+      return state;
+    }
     const report = state.pendingReport;
     const req = report.fdeRaiseRequests.find((r) => r.id === action.requestId);
     if (!req || req.status !== 'PENDING') return state;
@@ -529,11 +601,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
     }
 
-    return {
+    const nextHistory = state.history.map((h, i) =>
+      i === state.history.length - 1
+        ? { ...h, morale: nextMetrics.morale, headcount: nextStaff.length }
+        : h,
+    );
+
+    const updatedFdeState: GameState = {
       ...state,
       metrics: nextMetrics,
       staff: nextStaff,
       activeProjects: nextProjects,
+      history: nextHistory,
       stats:
         newStatus === 'REFUSED_QUIT'
           ? {
@@ -548,11 +627,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ),
       },
     };
+    return report.settledTurn >= state.maxTurns
+      ? recomputeSettlementEnding(updatedFdeState, report.settledTurn)
+      : updatedFdeState;
   }
 
   // ================= 月结交互：管培生转正手动确认 =================
   if (action.type === 'RESOLVE_TRAINEE_PROMOTION') {
-    if (state.phase !== 'SETTLEMENT' || !state.pendingReport) return state;
+    if (
+      state.phase !== 'SETTLEMENT' ||
+      !state.pendingReport ||
+      isFailureEndingType(state.ending)
+    ) {
+      return state;
+    }
     const report = state.pendingReport;
     const list = report.traineePromotionRequests ?? [];
     const req = list.find((r) => r.id === action.requestId);
@@ -605,10 +693,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       outcomeNote = `已决定暂不转正，${req.staffName} 继续维持管培生身份与原薪资（${req.currentSalary}万/月）现状。`;
     }
 
-    return {
+    const nextHistory = state.history.map((h, i) =>
+      i === state.history.length - 1
+        ? { ...h, morale: nextMetrics.morale, headcount: nextStaff.length }
+        : h,
+    );
+
+    const updatedPromoState: GameState = {
       ...state,
       metrics: nextMetrics,
       staff: nextStaff,
+      history: nextHistory,
       stats: nextStats,
       pendingReport: {
         ...report,
@@ -618,12 +713,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ),
       },
     };
+    return report.settledTurn >= state.maxTurns
+      ? recomputeSettlementEnding(updatedPromoState, report.settledTurn)
+      : updatedPromoState;
   }
 
   // ================= 月结交互：每年 12 月底年终奖拍板 =================
   if (action.type === 'RESOLVE_ANNUAL_BONUS') {
     if (
       state.phase !== 'SETTLEMENT' ||
+      isFailureEndingType(state.ending) ||
       !state.pendingReport?.annualBonusDecision ||
       state.pendingReport.annualBonusDecision.chosenOptionId !== 'PENDING'
     ) {
@@ -682,47 +781,38 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     );
 
     let nextNegativeCashStreak = state.negativeCashStreak;
-    let ending = state.ending;
-    let endingReason = state.endingReason;
-    let endingDeferred = state.endingDeferredUntilReportAck ?? false;
-    const bonusMods = getTechModifiers(state.unlockedTechIds);
     if (report.cashEnd >= 0 && nextMetrics.cash < 0) {
       nextNegativeCashStreak = state.negativeCashStreak + 1;
-      if (!ending && nextNegativeCashStreak >= bonusMods.bankruptStreakLimit) {
-        ending = 'BANKRUPT';
-        endingReason = `发放年终奖后账面现金连续 ${bonusMods.bankruptStreakLimit} 回合为负（当前 ${nextMetrics.cash}万），触发资金链断裂破产！`;
-        endingDeferred = true;
-      }
     }
 
-    return {
-      ...state,
-      metrics: nextMetrics,
-      negativeCashStreak: nextNegativeCashStreak,
-      history: nextHistory,
-      ending,
-      endingReason,
-      endingDeferredUntilReportAck: endingDeferred,
-      stats: {
-        ...state.stats,
-        totalExpense: roundMoney(state.stats.totalExpense + chosen.cashCost),
-        payrollExpenseTotal: roundMoney(
-          (state.stats.payrollExpenseTotal ?? 0) + chosen.cashCost,
-        ),
-      },
-      pendingReport: {
-        ...report,
-        cashEnd: nextMetrics.cash,
-        totalExpense: nextTotalExpense,
-        netCashFlow: roundMoney(report.totalIncome - nextTotalExpense),
-        financialStatement: nextFs,
-        annualBonusDecision: {
-          ...dec,
-          chosenOptionId: action.optionId,
-          outcomeNote,
+    return recomputeSettlementEnding(
+      {
+        ...state,
+        metrics: nextMetrics,
+        negativeCashStreak: nextNegativeCashStreak,
+        history: nextHistory,
+        stats: {
+          ...state.stats,
+          totalExpense: roundMoney(state.stats.totalExpense + chosen.cashCost),
+          payrollExpenseTotal: roundMoney(
+            (state.stats.payrollExpenseTotal ?? 0) + chosen.cashCost,
+          ),
+        },
+        pendingReport: {
+          ...report,
+          cashEnd: nextMetrics.cash,
+          totalExpense: nextTotalExpense,
+          netCashFlow: roundMoney(report.totalIncome - nextTotalExpense),
+          financialStatement: nextFs,
+          annualBonusDecision: {
+            ...dec,
+            chosenOptionId: action.optionId,
+            outcomeNote,
+          },
         },
       },
-    };
+      report.settledTurn,
+    );
   }
 
   // ================= 月结交互：月中随机抉择弹窗 =================
@@ -867,57 +957,32 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     let nextNegativeCashStreak = state.negativeCashStreak;
     let nextLowComplianceStreak = state.lowComplianceStreak ?? 0;
-    let ending = state.ending;
-    let endingReason = state.endingReason;
-    const midMods = getTechModifiers(state.unlockedTechIds);
 
     if (report.cashEnd < 0 && nextMetrics.cash >= 0) {
       nextNegativeCashStreak = 0;
-      if (ending === 'BANKRUPT') {
-        ending = null;
-        endingReason = null;
-      }
     } else if (report.cashEnd >= 0 && nextMetrics.cash < 0) {
       nextNegativeCashStreak = state.negativeCashStreak + 1;
-      if (!ending && nextNegativeCashStreak >= midMods.bankruptStreakLimit) {
-        ending = 'BANKRUPT';
-        endingReason = `月中额外支出导致账面现金连续 ${midMods.bankruptStreakLimit} 回合为负（当前 ${nextMetrics.cash}万），资金链断裂破产！`;
-      }
     }
 
     if (state.metrics.compliance < 20 && nextMetrics.compliance >= 20) {
       nextLowComplianceStreak = 0;
-      if (ending === 'AUDIT_MELTDOWN') {
-        ending = null;
-        endingReason = null;
-      }
     } else if (state.metrics.compliance >= 20 && nextMetrics.compliance < 20) {
       nextLowComplianceStreak = (state.lowComplianceStreak ?? 0) + 1;
-      if (
-        !ending &&
-        nextLowComplianceStreak >= 2 &&
-        !midMods.immuneAuditMeltdown
-      ) {
-        ending = 'AUDIT_MELTDOWN';
-        endingReason = `月中灰色创收导致审计合规值连续 2 个回合不满 20 分（当前 ${nextMetrics.compliance}/100），触发“审计熔断”！`;
-      }
     }
 
-    return {
-      ...state,
-      metrics: nextMetrics,
-      negativeCashStreak: nextNegativeCashStreak,
-      lowComplianceStreak: nextLowComplianceStreak,
-      auditRisks: nextRisks,
-      pendingReport: nextReport,
-      history: nextHistory,
-      stats: nextStats,
-      ending,
-      endingReason,
-      endingDeferredUntilReportAck: ending
-        ? true
-        : state.endingDeferredUntilReportAck,
-    };
+    return recomputeSettlementEnding(
+      {
+        ...state,
+        metrics: nextMetrics,
+        negativeCashStreak: nextNegativeCashStreak,
+        lowComplianceStreak: nextLowComplianceStreak,
+        auditRisks: nextRisks,
+        pendingReport: nextReport,
+        history: nextHistory,
+        stats: nextStats,
+      },
+      report.settledTurn,
+    );
   }
 
   // 若月结已产生通关/淘汰结局且正等待玩家看完 30 天滚动月结后点击确认，在此放行揭晓结局弹窗！
@@ -1073,7 +1138,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.turn,
         state.unlockedTechIds,
       );
-      const rawMoraleLoss = 3 + Math.floor(Math.random() * 3); // 3~5
+      // 辞退初始五位创始元老（Peter / CoCo / Leona / Rona / William）将大幅动摇军心，扣减大量士气值（18~22 点）
+      const isStarterVeteran = Boolean(
+        target.isStarter || target.id.startsWith('starter_'),
+      );
+      const rawMoraleLoss = isStarterVeteran
+        ? 18 + Math.floor(Math.random() * 5) // 18~22
+        : 3 + Math.floor(Math.random() * 3); // 3~5
       const moraleLoss = mods.freeSeveranceAndHalfMorale
         ? Math.ceil(rawMoraleLoss * 0.5)
         : rawMoraleLoss;
@@ -1334,6 +1405,73 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         ),
         staff: state.staff.map((s) =>
           s.id === staff.id
+            ? {
+                ...s,
+                status: s.fdeTrainingRemaining > 0 ? 'TRAINING_FDE' : 'IDLE',
+                assignedProjectId: null,
+              }
+            : s,
+        ),
+      };
+    }
+
+    case 'AUTO_FILL_PROJECT': {
+      if (state.phase !== 'PROJECTS') return state;
+      const proj = state.activeProjects.find((p) => p.id === action.projectId);
+      if (!proj) return state;
+      const pickedIds = computeAutoFillStaffIds(proj, state.staff);
+      if (pickedIds.length === 0) return state;
+      const pickedSet = new Set(pickedIds);
+      return {
+        ...state,
+        activeProjects: state.activeProjects.map((p) =>
+          p.id === proj.id
+            ? { ...p, assignedStaffIds: [...p.assignedStaffIds, ...pickedIds] }
+            : p,
+        ),
+        staff: state.staff.map((s) =>
+          pickedSet.has(s.id)
+            ? {
+                ...s,
+                status: s.status === 'TRAINING_FDE' ? 'TRAINING_FDE' : 'ASSIGNED',
+                assignedProjectId: proj.id,
+              }
+            : s,
+        ),
+      };
+    }
+
+    case 'CLEAR_PROJECT_STAFF': {
+      if (state.phase !== 'PROJECTS') return state;
+      const proj = state.activeProjects.find((p) => p.id === action.projectId);
+      if (!proj) return state;
+      const staffMap = new Map(state.staff.map((s) => [s.id, s]));
+      const removableIds = new Set(
+        proj.assignedStaffIds.filter((id) => {
+          const member = staffMap.get(id);
+          return (
+            Boolean(member) &&
+            !proj.lockedStaffIds.includes(id) &&
+            member!.status !== 'LOCKED_OUTSOURCING'
+          );
+        }),
+      );
+      if (removableIds.size === 0) return state;
+
+      return {
+        ...state,
+        activeProjects: state.activeProjects.map((p) =>
+          p.id === proj.id
+            ? {
+                ...p,
+                assignedStaffIds: p.assignedStaffIds.filter(
+                  (id) => !removableIds.has(id),
+                ),
+              }
+            : p,
+        ),
+        staff: state.staff.map((s) =>
+          removableIds.has(s.id)
             ? {
                 ...s,
                 status: s.fdeTrainingRemaining > 0 ? 'TRAINING_FDE' : 'IDLE',
@@ -1877,10 +2015,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       let nextLotteryUses = state.lotteryUsesThisTurn;
       const nextInventory = { ...state.buffInventory };
       const nextRisks = [...state.auditRisks];
-      const nextStats = {
-        ...state.stats,
-        gamblingCount: (state.stats.gamblingCount ?? 0) + 1,
-      };
+      const nextStats = { ...state.stats };
       let logTitle = '';
       let logSummary = '';
       let stampText = '';

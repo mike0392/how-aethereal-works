@@ -184,6 +184,155 @@ export function checkHardGateSatisfied(
   };
 }
 
+export function getStaffEffectivePower(member: Staff): number {
+  if (member.activeDebuff?.type === 'SICK_LEAVE') return 0;
+  let eff = member.efficiency;
+  if (member.role === 'FDE') eff *= 1.3;
+  if (member.status === 'TRAINING_FDE') eff *= 0.5;
+  if (member.activeDebuff?.type === 'SLACKING') eff *= 0.7;
+  return eff;
+}
+
+export type RoleSlotFillSource = 'EXACT' | 'FDE' | 'PERMIT' | 'MISSING';
+
+export interface ProjectRoleSlotStatus {
+  index: number;
+  role: StaffRole;
+  isHardGate: boolean;
+  satisfied: boolean;
+  source: RoleSlotFillSource;
+}
+
+/**
+ * 计算项目每个所需职业槽位的满足状态（红/绿指示与自动填充共用单一真相源）：
+ * 1) 优先用已指派的可出勤对口非 FDE 员工一对一匹配（硬门槛槽位优先）；
+ * 2) 剩余空槽优先用已指派的可出勤 FDE 员工补齐（优先抵消硬门槛职业，标记来源 FDE）；
+ * 3) 若项目贴有【购买必要项目人才】道具，再补齐 1 个剩余空槽（优先抵消硬门槛职业，标记来源 外聘）。
+ */
+export function evaluateProjectRoleSlots(
+  project: Project,
+  assignedStaff: Staff[],
+): ProjectRoleSlotStatus[] {
+  const slots: ProjectRoleSlotStatus[] = project.requiredRoles.map(
+    (role, index) => ({
+      index,
+      role,
+      isHardGate: false,
+      satisfied: false,
+      source: 'MISSING',
+    }),
+  );
+
+  // 标记硬门槛槽位（优先一对一匹配）
+  for (const hr of project.hardGateRoles) {
+    const target = slots.find((s) => s.role === hr && !s.isHardGate);
+    if (target) {
+      target.isHardGate = true;
+    }
+  }
+
+  // 本月休病假员工不计入有效出勤
+  const workingStaff = assignedStaff.filter(
+    (s) => s.activeDebuff?.type !== 'SICK_LEAVE',
+  );
+
+  // 1) 非 FDE 对口员工精准填充（优先填硬门槛槽位）
+  for (const member of workingStaff) {
+    if (member.role === 'FDE') continue;
+    const hardSlot = slots.find(
+      (s) => !s.satisfied && s.isHardGate && s.role === member.role,
+    );
+    const anySlot =
+      hardSlot ?? slots.find((s) => !s.satisfied && s.role === member.role);
+    if (anySlot) {
+      anySlot.satisfied = true;
+      anySlot.source = 'EXACT';
+    }
+  }
+
+  // 2) FDE 万能补位（优先抵消硬门槛职业）
+  let fdeWildcards = workingStaff.filter((s) => s.role === 'FDE').length;
+  if (fdeWildcards > 0) {
+    const unfilledPriority = [
+      ...slots.filter((s) => !s.satisfied && s.isHardGate),
+      ...slots.filter((s) => !s.satisfied && !s.isHardGate),
+    ];
+    for (const slot of unfilledPriority) {
+      if (fdeWildcards <= 0) break;
+      slot.satisfied = true;
+      slot.source = 'FDE';
+      fdeWildcards -= 1;
+    }
+  }
+
+  // 3) 【购买必要项目人才】道具补齐 1 个剩余空槽（优先抵消硬门槛职业）
+  if (project.activeBuffs.includes('TEMP_TEAM_PERMIT')) {
+    const targetSlot =
+      slots.find((s) => !s.satisfied && s.isHardGate) ??
+      slots.find((s) => !s.satisfied);
+    if (targetSlot) {
+      targetSlot.satisfied = true;
+      targetSlot.source = 'PERMIT';
+    }
+  }
+
+  return slots;
+}
+
+/**
+ * 为指定项目计算【自动填充】应指派的闲置员工 ID 列表：
+ * - 只针对当前仍空缺（标红）的所需职业；
+ * - 从闲置员工中挑选，跳过 FDE 与本月休病假员工（政府单同时跳过 FDE 培养中员工）；
+ * - 按当月实际有效战力从高到低匹配。
+ */
+export function computeAutoFillStaffIds(
+  project: Project,
+  allStaff: Staff[],
+): string[] {
+  const staffMap = new Map(allStaff.map((s) => [s.id, s]));
+  const assignedStaff = project.assignedStaffIds
+    .map((id) => staffMap.get(id))
+    .filter((s): s is Staff => Boolean(s));
+
+  const slots = evaluateProjectRoleSlots(project, assignedStaff);
+  const missingSlots = [
+    ...slots.filter((s) => !s.satisfied && s.isHardGate),
+    ...slots.filter((s) => !s.satisfied && !s.isHardGate),
+  ];
+  if (missingSlots.length === 0) return [];
+
+  const locksStaff = isStaffLockingProject(project);
+  const eligibleIdle = allStaff
+    .filter(
+      (s) =>
+        s.assignedProjectId === null &&
+        s.status !== 'LOCKED_OUTSOURCING' &&
+        s.role !== 'FDE' &&
+        s.activeDebuff?.type !== 'SICK_LEAVE' &&
+        !(locksStaff && s.status === 'TRAINING_FDE'),
+    )
+    .sort((a, b) => {
+      const diff = getStaffEffectivePower(b) - getStaffEffectivePower(a);
+      if (diff !== 0) return diff;
+      return b.efficiency - a.efficiency;
+    });
+
+  const usedIds = new Set<string>();
+  const pickedIds: string[] = [];
+
+  for (const slot of missingSlots) {
+    const candidate = eligibleIdle.find(
+      (s) => s.role === slot.role && !usedIds.has(s.id),
+    );
+    if (candidate) {
+      usedIds.add(candidate.id);
+      pickedIds.push(candidate.id);
+    }
+  }
+
+  return pickedIds;
+}
+
 /**
  * 估算项目单月推进进度（已彻底修复“增派人手反而拉低平均效率导致进度条倒退”的 Bug！）：
  * - 采用“核心岗位匹配优先排序 + 溢出人手严格正向边际加成”算法，保证新增任何可出勤员工永远不会降低预计进度。
@@ -1912,26 +2061,28 @@ export function simulateMonth(state: GameState): {
     }
   }
 
-  // 生成 FDE 入职/晋升满 6 个月的加薪诉求（至少 +20%）
-  for (const s of staffList) {
-    if (
-      s.role === 'FDE' &&
-      s.nextRaiseDemandTurn &&
-      settledTurn >= s.nextRaiseDemandTurn
-    ) {
-      const raisePct = randInt(20, 28);
-      const proposedSalary = roundMoney(s.monthlySalary * (1 + raisePct / 100));
-      fdeRaiseRequests.push({
-        id: `raise_${s.id}_${settledTurn}`,
-        staffId: s.id,
-        staffName: s.name,
-        avatarIndex: s.avatarIndex,
-        currentSalary: s.monthlySalary,
-        raisePct,
-        proposedSalary,
-        refusalCountBefore: s.raiseRefusalCount,
-        status: 'PENDING',
-      });
+  // 生成 FDE 入职/晋升满 6 个月的加薪诉求（至少 +20%；终局第 24 月不再生成新的 6 个月调薪诉求）
+  if (settledTurn < state.maxTurns) {
+    for (const s of staffList) {
+      if (
+        s.role === 'FDE' &&
+        s.nextRaiseDemandTurn &&
+        settledTurn >= s.nextRaiseDemandTurn
+      ) {
+        const raisePct = randInt(20, 28);
+        const proposedSalary = roundMoney(s.monthlySalary * (1 + raisePct / 100));
+        fdeRaiseRequests.push({
+          id: `raise_${s.id}_${settledTurn}`,
+          staffId: s.id,
+          staffName: s.name,
+          avatarIndex: s.avatarIndex,
+          currentSalary: s.monthlySalary,
+          raisePct,
+          proposedSalary,
+          refusalCountBefore: s.raiseRefusalCount,
+          status: 'PENDING',
+        });
+      }
     }
   }
 
@@ -2287,7 +2438,7 @@ export function simulateMonth(state: GameState): {
     prevMonthCash: prevHistory ? prevHistory.cash : undefined,
   });
 
-  // 每年 12 月底触发年终奖决策（放在月结人力模块，不与 12 月圣诞节事件冲突）
+  // 每年 12 月底触发年终奖决策（放在月结人力模块，不与 12 月圣诞节事件冲突；若本月已触发淘汰结局则不生成）
   const annualBonusDecision: MonthlyReport['annualBonusDecision'] =
     isYearEnd && settledTurn < state.maxTurns
       ? {
@@ -2462,7 +2613,7 @@ export function simulateMonth(state: GameState): {
       deferredPaymentsCollected.length > 0
         ? deferredPaymentsCollected
         : undefined,
-    annualBonusDecision,
+    annualBonusDecision: ending ? undefined : annualBonusDecision,
     lotteryWinnerPopup,
     completedTech,
     techProgressNote,

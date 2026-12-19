@@ -239,9 +239,9 @@ export function EndingModal({
             <div>
               <div className="text-[11px] font-black tracking-[0.2em] text-amber-200 uppercase">
                 {isFailure
-                  ? `第 ${Math.min(state.turn - 1, state.maxTurns)} 月 · 经营终结特刊`
-                  : evalReport?.ending.isHidden
-                    ? 'SECRET ENDING UNLOCKED · 隐藏结局触发'
+                  ? `第 ${Math.max(1, Math.min(state.turn - 1, state.maxTurns))} 月 · 经营终结特刊`
+                  : evalReport && evalReport.hiddenEndings.length > 0
+                    ? '24 MONTHS COMPLETE · 通关评价 + 隐藏结局双达成'
                     : '24 MONTHS COMPLETE · 两年大通关终局结算'}
               </div>
               <h1 className="font-storybook text-xl font-black sm:text-2xl">
@@ -303,8 +303,30 @@ export function EndingModal({
                         <strong className="text-[#322318]">
                           {evalReport.minNonFinancialMetric} / 100
                         </strong>
-                        （考核 {state.metrics.kpi} · 合规 {state.metrics.compliance} · 士气{' '}
-                        {state.metrics.morale} · 口碑 {state.metrics.reputation}）
+                        （四项均分 {evalReport.management.score} 分）
+                      </div>
+                      <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                        {[
+                          ['内部考核', evalReport.nonFinancialBreakdown.kpi, 'text-[#22425D]'],
+                          ['审计合规', evalReport.nonFinancialBreakdown.compliance, 'text-[#5B2C6F]'],
+                          ['团队士气', evalReport.nonFinancialBreakdown.morale, 'text-[#9B2C2C]'],
+                          ['市场口碑', evalReport.nonFinancialBreakdown.reputation, 'text-[#8B4A1B]'],
+                        ].map(([label, val, cls]) => (
+                          <div
+                            key={String(label)}
+                            className="rounded-lg border border-[#322318]/25 bg-[#FAF3E0] px-1.5 py-1"
+                          >
+                            <div className="text-[10px] font-bold text-[#7A614A]">
+                              {label}
+                            </div>
+                            <div className={`font-black tabular-nums ${cls}`}>
+                              {val}
+                              <span className="text-[9px] font-bold text-[#7A614A]">
+                                /100
+                              </span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                     <div

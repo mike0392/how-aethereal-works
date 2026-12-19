@@ -239,7 +239,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   )}
                 </div>
                 <p className="mt-2.5 text-xs text-[#5C4532]">
-                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力 110–130（月薪 = 效率 × 0.03 万），均在入职 9 个月后解锁 FDE 潜质。<strong>空闲人员不再产生任何维度加减或自动清隐患。</strong>
+                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力 110–130（月薪 = 效率 × 0.03 万），均在入职 9 个月后解锁 FDE 潜质。<strong>辞退初始五位创始元老将严重打击军心（士气暴跌 18–22 点）；空闲人员不再产生任何维度加减或自动清隐患。</strong>
                 </p>
               </section>
 
@@ -320,7 +320,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   ))}
                 </div>
                 <div className="mt-2.5 rounded-lg border-2 border-dashed border-[#8B2635]/60 bg-[#FDF2EE] px-3 py-2 text-xs text-[#6B2028]">
-                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount}</strong>：若在终局达成某种极端的“降本增效用工结构”，将会覆盖常规结局并解锁专属彩蛋插画……
+                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount}</strong>：24 个月通关时若同时满足特殊隐藏条件（血汗工厂 / 黑暗企业 / 人来人往），将与常规评价结局<strong>同时展示并双双收录</strong>至内容收藏馆！
                 </div>
               </section>
 

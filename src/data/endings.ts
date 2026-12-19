@@ -31,6 +31,12 @@ export interface FinalEvaluationReport {
   finalLiquidAssets: number;
   finalNetProfit: number;
   minNonFinancialMetric: number;
+  nonFinancialBreakdown: {
+    kpi: number;
+    compliance: number;
+    morale: number;
+    reputation: number;
+  };
 }
 
 const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
@@ -263,11 +269,19 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
   const { metrics, stats } = state;
 
   // 1. 运营管理评价（非财务指标）
+  const safeMetric = (val: unknown) => {
+    const n = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  };
+  const finalKpi = safeMetric(metrics.kpi);
+  const finalCompliance = safeMetric(metrics.compliance);
+  const finalMorale = safeMetric(metrics.morale);
+  const finalReputation = safeMetric(metrics.reputation);
   const nonFinMetrics = [
-    metrics.kpi,
-    metrics.compliance,
-    metrics.morale,
-    metrics.reputation,
+    finalKpi,
+    finalCompliance,
+    finalMorale,
+    finalReputation,
   ];
   const minNonFin = Math.min(...nonFinMetrics);
   const avgNonFin = Math.round(
@@ -401,5 +415,11 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
     finalLiquidAssets,
     finalNetProfit,
     minNonFinancialMetric: minNonFin,
+    nonFinancialBreakdown: {
+      kpi: finalKpi,
+      compliance: finalCompliance,
+      morale: finalMorale,
+      reputation: finalReputation,
+    },
   };
 }

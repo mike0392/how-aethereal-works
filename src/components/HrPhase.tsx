@@ -326,7 +326,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               本月预计发薪：{totalMonthlyPayroll.toFixed(1)} 万
             </span>
             <span className="text-[#664F3B]">
-              辞退赔 1 月薪 · 士气 -3~5 · 士气 ≥ 90 免疫挖角与离职
+              辞退赔 1 月薪 · 普通员工士气 -3~5 · 辞退初始五位元老士气大降 -18~22 · 士气 ≥ 90 免疫挖角与离职
             </span>
           </div>
         </div>
@@ -541,18 +541,37 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                     type="button"
                     disabled={m.status !== 'IDLE'}
                     onClick={() => {
+                      const isStarterVeteran = Boolean(
+                        m.isStarter || m.id.startsWith('starter_'),
+                      );
+                      if (
+                        isStarterVeteran &&
+                        !window.confirm(
+                          `⚠️ 警告：${m.name} 是公司初始五位创始元老之一！\n辞退创始元老将严重动摇军心，导致全员士气暴跌 18–22 点（并支付 ${severance} 万补偿金）。确定仍要辞退吗？`,
+                        )
+                      ) {
+                        return;
+                      }
                       audioEngine.playSfx('stamp');
                       dispatch({ type: 'FIRE_STAFF', staffId: m.id });
                     }}
-                    className="comic-btn flex items-center justify-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[11px] font-black text-[#9B2C2C] hover:bg-[#FDF2EE]"
+                    className={`comic-btn flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-black ${
+                      m.isStarter || m.id.startsWith('starter_')
+                        ? 'bg-[#FDF2EE] text-[#8C1D18] hover:bg-[#F9DDD5]'
+                        : 'bg-white text-[#9B2C2C] hover:bg-[#FDF2EE]'
+                    }`}
                     title={
                       m.status !== 'IDLE'
                         ? '仅可辞退空闲员工（请先在项目阶段撤下；政府单锁死员工不可辞退）'
-                        : `解雇补偿：1 个月工资 ${severance}万，全体士气随机 -3~5`
+                        : m.isStarter || m.id.startsWith('starter_')
+                          ? `⚠️ 创始元老！辞退需赔 ${severance}万，且将严重打击军心，全体士气暴跌 -18~22！`
+                          : `解雇补偿：1 个月工资 ${severance}万，全体士气随机 -3~5`
                     }
                   >
                     <UserMinus className="h-3.5 w-3.5" />
-                    辞退 (赔{severance}万)
+                    {m.isStarter || m.id.startsWith('starter_')
+                      ? `辞退元老 (赔${severance}万·士气大降)`
+                      : `辞退 (赔${severance}万)`}
                   </button>
                 </div>
               </div>
