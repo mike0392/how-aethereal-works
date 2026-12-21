@@ -320,7 +320,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   ))}
                 </div>
                 <div className="mt-2.5 rounded-lg border-2 border-dashed border-[#8B2635]/60 bg-[#FDF2EE] px-3 py-2 text-xs text-[#6B2028]">
-                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount}</strong>：24 个月通关时若同时满足特殊隐藏条件（血汗工厂 / 黑暗企业 / 人来人往），将与常规评价结局<strong>同时展示并双双收录</strong>至内容收藏馆！
+                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount} & 荣誉成就 ×29</strong>：24 个月通关时若同时满足特殊隐藏条件（血汗工厂 / 黑暗企业 / 人来人往），将与常规评价结局<strong>同时展示并双双收录</strong>；此外全流程内置 <strong>29 项职场勋章成就</strong>（含白金全成就「何以美好」），达成即时弹窗庆贺并永久收录至首页【内容收藏 → 成就收藏】！
                 </div>
               </section>
 

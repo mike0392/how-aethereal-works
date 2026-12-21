@@ -653,6 +653,20 @@ export interface CareerStats {
   poachedCount: number;
   lotteryWinnersCount: number;
   gamblingCount?: number; // 领导行动累计赌博次数（含公海赌博与 21 点对决）
+  // 成就系统扩展追踪统计
+  firedStarterIds?: string[]; // 累计辞退的初始五位创始元老 ID（不重复）
+  hiredTraineeCount?: number; // 累计聘请管培生人数
+  bidLostCount?: number; // 累计竞标落选次数
+  eventsResolvedCount?: number; // 累计处理突发事件次数
+  parentMeetingCount?: number; // 累计和母公司开会疏通次数
+  firefightCount?: number; // 累计领导亲自下场推进项目次数
+  prCampaignCount?: number; // 累计领导对外企业宣传次数
+  fdeRaiseAcceptedCount?: number; // 累计同意员工涨薪需求次数
+  fdeRaiseRejectedCount?: number; // 累计驳回员工涨薪需求次数
+  annualBonusNoneCount?: number; // 累计选择不发年终奖次数
+  annualBonusGenerousCount?: number; // 累计选择全额超发年终奖次数
+  overtimeOrderUsedCount?: number; // 累计使用加班命令推进项目次数
+  negativeCashFlowMonths?: number; // 累计月结出现负现金流月数
 }
 
 export type GameMode = 'NORMAL' | 'TALENT';

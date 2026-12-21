@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { AchievementPopupModal } from './components/AchievementPopupModal';
 import { EndingGalleryModal } from './components/EndingGalleryModal';
 import { EndingModal } from './components/EndingModal';
 import { EventPhase } from './components/EventPhase';
@@ -11,6 +12,17 @@ import { SettlementPhase } from './components/SettlementPhase';
 import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
+import {
+  ALL_ACHIEVEMENTS,
+  clearAchievementStore,
+  countUnlockedAchievements,
+  findNewlyEarnedAchievements,
+  loadAchievementStore,
+  unlockAchievementRecord,
+  type AchievementDef,
+  type AchievementId,
+  type AchievementStore,
+} from './data/achievements';
 import {
   ALL_ENDING_GALLERY_ENTRIES,
   clearEndingGallery,
@@ -43,6 +55,12 @@ export function App() {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryStore, setGalleryStore] = useState<EndingGalleryStore>(() =>
     loadEndingGallery(),
+  );
+  const [achievementStore, setAchievementStore] = useState<AchievementStore>(
+    () => loadAchievementStore(),
+  );
+  const [achievementQueue, setAchievementQueue] = useState<AchievementDef[]>(
+    [],
   );
   const [isNewlyUnlockedEnding, setIsNewlyUnlockedEnding] = useState(false);
   const [newlyUnlockedCount, setNewlyUnlockedCount] = useState(0);
@@ -104,6 +122,38 @@ export function App() {
 
   const unlockedEndingCount = countUnlockedEndings(galleryStore);
   const totalEndingCount = ALL_ENDING_GALLERY_ENTRIES.length;
+  const unlockedAchievementCount = countUnlockedAchievements(achievementStore);
+  const totalAchievementCount = ALL_ACHIEVEMENTS.length;
+
+  // 实时监测全部 29 项成就触发条件（严格去重：已收录或已在待确认队列中的绝不重复弹出）
+  useEffect(() => {
+    if (showTitle) return;
+    const queuedIds = new Set<AchievementId>(
+      achievementQueue.map((a) => a.id),
+    );
+    const newlyEarned = findNewlyEarnedAchievements(
+      state,
+      achievementStore,
+      queuedIds,
+      isEndingRevealed,
+    );
+    if (newlyEarned.length > 0) {
+      setAchievementQueue((prev) => {
+        const existing = new Set<AchievementId>(prev.map((a) => a.id));
+        const uniqueAdditions = newlyEarned.filter(
+          (a) => !existing.has(a.id) && !achievementStore[a.id],
+        );
+        return uniqueAdditions.length > 0 ? [...prev, ...uniqueAdditions] : prev;
+      });
+    }
+  }, [state, achievementStore, achievementQueue, isEndingRevealed, showTitle]);
+
+  const handleConfirmAchievement = (achievementId: AchievementId) => {
+    setAchievementStore((prev) =>
+      unlockAchievementRecord(prev, achievementId, state),
+    );
+    setAchievementQueue((prev) => prev.filter((a) => a.id !== achievementId));
+  };
 
   // 订阅音频设置与情景变化
   useEffect(() => {
@@ -199,6 +249,8 @@ export function App() {
           }}
           unlockedEndingCount={unlockedEndingCount}
           totalEndingCount={totalEndingCount}
+          unlockedAchievementCount={unlockedAchievementCount}
+          totalAchievementCount={totalAchievementCount}
           audioPrefs={audioPrefs}
           onToggleBgm={handleToggleBgm}
           onToggleSfx={handleToggleSfx}
@@ -209,6 +261,11 @@ export function App() {
           onClose={() => setGalleryOpen(false)}
           galleryStore={galleryStore}
           onResetGallery={() => setGalleryStore(clearEndingGallery())}
+          achievementStore={achievementStore}
+          onResetAchievements={() => {
+            setAchievementQueue([]);
+            setAchievementStore(clearAchievementStore());
+          }}
         />
       </>
     );
@@ -286,6 +343,21 @@ export function App() {
         onClose={() => setGalleryOpen(false)}
         galleryStore={galleryStore}
         onResetGallery={() => setGalleryStore(clearEndingGallery())}
+        achievementStore={achievementStore}
+        onResetAchievements={() => {
+          setAchievementQueue([]);
+          setAchievementStore(clearAchievementStore());
+        }}
+      />
+      <AchievementPopupModal
+        achievement={achievementQueue[0] ?? null}
+        remainingInQueue={Math.max(0, achievementQueue.length - 1)}
+        unlockedCountAfter={Math.min(
+          totalAchievementCount,
+          unlockedAchievementCount + 1,
+        )}
+        totalCount={totalAchievementCount}
+        onConfirm={handleConfirmAchievement}
       />
 
       {/* 第 12 个月 / 第 24 个月来临时：年终考核提醒弹窗事件 */}

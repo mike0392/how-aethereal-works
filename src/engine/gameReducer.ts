@@ -291,6 +291,19 @@ export function createInitialGameState(
       poachedCount: 0,
       lotteryWinnersCount: 0,
       gamblingCount: 0,
+      firedStarterIds: [],
+      hiredTraineeCount: 0,
+      bidLostCount: 0,
+      eventsResolvedCount: 0,
+      parentMeetingCount: 0,
+      firefightCount: 0,
+      prCampaignCount: 0,
+      fdeRaiseAcceptedCount: 0,
+      fdeRaiseRejectedCount: 0,
+      annualBonusNoneCount: 0,
+      annualBonusGenerousCount: 0,
+      overtimeOrderUsedCount: 0,
+      negativeCashFlowMonths: 0,
     },
     ending: null,
     endingReason: null,
@@ -613,13 +626,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       staff: nextStaff,
       activeProjects: nextProjects,
       history: nextHistory,
-      stats:
-        newStatus === 'REFUSED_QUIT'
-          ? {
-              ...state.stats,
-              attritionCount: (state.stats.attritionCount ?? 0) + 1,
-            }
-          : state.stats,
+      stats: {
+        ...state.stats,
+        fdeRaiseAcceptedCount:
+          (state.stats.fdeRaiseAcceptedCount ?? 0) + (action.accept ? 1 : 0),
+        fdeRaiseRejectedCount:
+          (state.stats.fdeRaiseRejectedCount ?? 0) + (!action.accept ? 1 : 0),
+        attritionCount:
+          (state.stats.attritionCount ?? 0) +
+          (newStatus === 'REFUSED_QUIT' ? 1 : 0),
+      },
       pendingReport: {
         ...report,
         fdeRaiseRequests: report.fdeRaiseRequests.map((r) =>
@@ -797,6 +813,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           payrollExpenseTotal: roundMoney(
             (state.stats.payrollExpenseTotal ?? 0) + chosen.cashCost,
           ),
+          annualBonusNoneCount:
+            (state.stats.annualBonusNoneCount ?? 0) +
+            (action.optionId === 'NONE' ? 1 : 0),
+          annualBonusGenerousCount:
+            (state.stats.annualBonusGenerousCount ?? 0) +
+            (action.optionId === 'GENEROUS' ? 1 : 0),
         },
         pendingReport: {
           ...report,
@@ -1094,6 +1116,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         stats: {
           ...state.stats,
           hiredCount: state.stats.hiredCount + 1,
+          hiredTraineeCount:
+            (state.stats.hiredTraineeCount ?? 0) +
+            (candidate.tier === 'TRAINEE' ? 1 : 0),
           totalExpense: roundMoney(
             state.stats.totalExpense + candidate.signingFee,
           ),
@@ -1148,6 +1173,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const moraleLoss = mods.freeSeveranceAndHalfMorale
         ? Math.ceil(rawMoraleLoss * 0.5)
         : rawMoraleLoss;
+      const nextFiredStarterIds = isStarterVeteran
+        ? Array.from(new Set([...(state.stats.firedStarterIds ?? []), target.id]))
+        : state.stats.firedStarterIds ?? [];
       return {
         ...state,
         metrics: {
@@ -1159,6 +1187,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         stats: {
           ...state.stats,
           firedCount: state.stats.firedCount + 1,
+          firedStarterIds: nextFiredStarterIds,
           totalExpense: roundMoney(state.stats.totalExpense + severance),
         },
       };
@@ -1293,6 +1322,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             ),
             stats: {
               ...state.stats,
+              bidLostCount: (state.stats.bidLostCount ?? 0) + 1,
               totalExpense: roundMoney(state.stats.totalExpense + bidFee),
             },
           };
@@ -1923,7 +1953,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         );
       }
 
-      const nextStats = { ...state.stats };
+      const nextStats = {
+        ...state.stats,
+        eventsResolvedCount: (state.stats.eventsResolvedCount ?? 0) + 1,
+      };
       if (effectiveEffects.cash && effectiveEffects.cash > 0) {
         nextStats.totalRevenue = roundMoney(
           nextStats.totalRevenue + effectiveEffects.cash,
@@ -2037,6 +2070,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             nextMetrics.maxBossHp,
           );
           nextFirefightUses += 1;
+          nextStats.firefightCount = (nextStats.firefightCount ?? 0) + 1;
           nextProjects = state.activeProjects.map((p) =>
             p.id === target.id
               ? {
@@ -2207,6 +2241,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           );
           const repGain = 3 + Math.floor(Math.random() * 4) + mods.prExtraReputation;
           nextMetrics.reputation = clampMetric(nextMetrics.reputation + repGain);
+          nextStats.prCampaignCount = (nextStats.prCampaignCount ?? 0) + 1;
           const flavor =
             PR_PROMOTION_FLAVOR_POOL[
               Math.floor(Math.random() * PR_PROMOTION_FLAVOR_POOL.length)
@@ -2255,6 +2290,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           nextMetrics.compliance = clampMetric(nextMetrics.compliance + 10);
           const totalHqKpiGain = 5 + mods.parentMeetingExtraKpi;
           nextMetrics.kpi = clampMetric(nextMetrics.kpi + totalHqKpiGain);
+          nextStats.parentMeetingCount = (nextStats.parentMeetingCount ?? 0) + 1;
           let injectNote = '';
           if (Math.random() < mods.parentInjectChance) {
             const minInj = mods.parentInjectCap > 50 ? 30 : 20;

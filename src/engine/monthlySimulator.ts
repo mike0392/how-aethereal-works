@@ -905,6 +905,7 @@ export function simulateMonth(state: GameState): {
       }
 
       if (proj.activeBuffs.includes('OVERTIME_ORDER')) {
+        stats.overtimeOrderUsedCount = (stats.overtimeOrderUsedCount ?? 0) + 1;
         morale = clampMetric(morale - 1);
         dailyLogs.push({
           day: stepDayBase + 1,
@@ -2370,6 +2371,9 @@ export function simulateMonth(state: GameState): {
 
   // 评估三档公司规模晋升（10/15/20人，5/7/9项目，3/4/5翻牌）
   const netCashFlow = roundMoney(totalIncome - totalExpense);
+  if (netCashFlow < 0) {
+    stats.negativeCashFlowMonths = (stats.negativeCashFlowMonths ?? 0) + 1;
+  }
   stats.totalRevenue = roundMoney(stats.totalRevenue + totalIncome);
   stats.totalExpense = roundMoney(stats.totalExpense + totalExpense);
   stats.inHouseRevenueTotal = roundMoney((stats.inHouseRevenueTotal ?? 0) + inHouseProjectRevenue);
