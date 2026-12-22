@@ -852,13 +852,30 @@ export function simulateMonth(state: GameState): {
         `投入项目利润 10%（-${tierCost}万），本月进度额外 +${mods.accelerateProgressBonus}%`,
       );
     } else if (tierCost < 0) {
-      otherRevenue = roundMoney(otherRevenue + Math.abs(tierCost));
-      addIncome(
-        Math.abs(tierCost),
-        4 + index,
-        `《${proj.name}》抠门压缩成本`,
-        `压减开销节省项目利润 ${Math.round(mods.frugalProfitSaveRate * 100)}%（+${Math.abs(tierCost)}万，进度 -${mods.frugalProgressPenalty}%）`,
-      );
+      // 抠门省钱累计节省总额不能超过项目预计利润本身的 30%
+      const estProfitForCap = getProjectEstimatedProfit(proj);
+      const maxFrugalTotal = roundMoney(estProfitForCap * 0.3);
+      const alreadySaved = proj.frugalSavedTotal ?? 0;
+      const remainingCap = Math.max(0, roundMoney(maxFrugalTotal - alreadySaved));
+      const actualSave = Math.min(Math.abs(tierCost), remainingCap);
+      proj.frugalSavedTotal = roundMoney(alreadySaved + actualSave);
+
+      if (actualSave > 0) {
+        otherRevenue = roundMoney(otherRevenue + actualSave);
+        addIncome(
+          actualSave,
+          4 + index,
+          `《${proj.name}》抠门压缩成本`,
+          `压减开销节省 +${actualSave}万（累计已省 ${proj.frugalSavedTotal}/${maxFrugalTotal}万，上限为利润 30%；进度 -${mods.frugalProgressPenalty}%）`,
+        );
+      } else {
+        dailyLogs.push({
+          day: 4 + index,
+          title: `《${proj.name}》抠门省钱已触顶`,
+          detail: `本项目累计省钱已达利润 30% 上限（${proj.frugalSavedTotal}/${maxFrugalTotal}万），本月无法再压缩出额外现金（进度仍 -${mods.frugalProgressPenalty}%）`,
+          tone: 'warning',
+        });
+      }
       if (Math.random() < 0.15) {
         risks.push(
           createAuditRisk(
@@ -2367,6 +2384,35 @@ export function simulateMonth(state: GameState): {
     );
   }
 
+  // === 第 24 月终局未完工项目按比例结算（进度 > 80% 才按比例结算项目利润，≤ 80% 不算） ===
+  if (settledTurn >= state.maxTurns && nextProjects.length > 0) {
+    for (const unfinished of nextProjects) {
+      if (unfinished.category === 'OUTSOURCING') continue;
+      if (unfinished.earlyPaidAmount && unfinished.earlyPaidAmount > 0) continue;
+      if (unfinished.progress > 80 && unfinished.progress < 100) {
+        const baseProfit = getProjectEstimatedProfit(unfinished);
+        const proRataProfit = roundMoney(baseProfit * (unfinished.progress / 100));
+        if (proRataProfit > 0) {
+          if (unfinished.deliveryMode === 'OUTSOURCED_MGMT') {
+            outsourcedMgmtRevenue = roundMoney(
+              outsourcedMgmtRevenue + proRataProfit,
+            );
+          } else {
+            inHouseProjectRevenue = roundMoney(
+              inHouseProjectRevenue + proRataProfit,
+            );
+          }
+          addIncome(
+            proRataProfit,
+            30,
+            `《${unfinished.name}》终局超 80% 进度按比例结利`,
+            `24 月终局未完工但进度已达 ${unfinished.progress}%（>80%），按比例结算项目利润 +${proRataProfit}万（预计满利 ${baseProfit}万 × ${unfinished.progress}%）！`,
+          );
+        }
+      }
+    }
+  }
+
   dailyLogs.sort((a, b) => a.day - b.day);
 
   // 评估三档公司规模晋升（10/15/20人，5/7/9项目，3/4/5翻牌）
@@ -2474,6 +2520,9 @@ export function simulateMonth(state: GameState): {
   // 胜负判定（注意重新计算最新已解锁科技，确保本月刚完工的 DARK_L1/DARK_L6/HERO_L6 立刻生效！）
   const finalMods = getTechModifiers(unlockedTechIds);
   const nextNegativeCashStreak = cash < 0 ? state.negativeCashStreak + 1 : 0;
+  if (state.negativeCashStreak >= 2 && cash >= 0) {
+    stats.strategicTurnaroundCount = (stats.strategicTurnaroundCount ?? 0) + 1;
+  }
   const nextLowComplianceStreak =
     compliance < 20 ? (state.lowComplianceStreak ?? 0) + 1 : 0;
   let ending: EndingType | null = null;

@@ -338,11 +338,11 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 5,
     lane: 'RIGHT',
     name: '资本运作大师',
-    shortTag: '15万礼品券 · 提前收款+10%奖/速',
+    shortTag: '30万礼品券 · 提前收款+10%奖/速',
     durationMonths: 2,
     cost: 28,
     prerequisites: ['ROYAL_L4B'],
-    effectSummary: '解锁专属道具【大客户的礼品券】（15 万/张，每月限购 1 张）：贴于企业单可令其当月立即提前收款并额外享 +10% 履约奖金、本月进度 +10%；若原交付周期过后仍未完工，甲方将全额扣款！',
+    effectSummary: '解锁专属道具【大客户的礼品券】（30 万/张，每月限购 1 张）：贴于企业单可令其当月立即提前收款并额外享 +10% 履约奖金、本月进度 +10%；若原交付周期过后仍未完工，甲方将全额扣款！',
     flavorText: '“用精准的履约对赌撬动现金流周转——前提是你的交付节奏绝不能掉链子。”',
   },
   {
@@ -474,7 +474,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     durationMonths: 2,
     cost: 25,
     prerequisites: ['HERO_L4B'],
-    effectSummary: '【挪用公款进入公海赌博】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣口碑合规且外包降本 -10%！',
+    effectSummary: '【挪用公款进入公海赌博】升级为玩一局 21 点对决小游戏（赢 +100 万 / 21 点赢 +500 万 / 平局 0 万 / 输 -50 万）；商务接待升级 KTV/赛马免扣合规且外包降本 -10%！',
     flavorText: '“牌桌之上见真章——一张黑桃 A 配一张人头牌，就是维港最响亮的钞票声。”',
   },
   {
@@ -722,12 +722,12 @@ export function getEffectiveBuffPrice(
   estimatedProfit?: number,
 ): number {
   if (basePrice <= 0 && buffId !== 'TEMP_TEAM_PERMIT') return 0;
-  // 运营大师 L5B 专属【大客户的礼品券】固定 15 万，不受常规道具折扣变动
+  // 运营大师 L5B 专属【大客户的礼品券】固定 30 万，不受常规道具折扣变动
   if (buffId === 'VIP_GIFT_VOUCHER') return basePrice;
   const mods = getTechModifiers(unlockedTechIds);
-  // 购买必要项目人才：售价 = 项目预计利润的 10%
+  // 购买必要项目人才：售价 = 项目预计利润的 20%
   if (buffId === 'TEMP_TEAM_PERMIT' && estimatedProfit !== undefined) {
-    const dynamicBase = Math.max(2, Math.round(estimatedProfit * 0.1));
+    const dynamicBase = Math.max(2, Math.round(estimatedProfit * 0.2));
     return Math.max(1, Math.round(dynamicBase * mods.buffPriceMultiplier));
   }
   // AI 提效与加班命令按项目规模浮动：小单 5 折、中单 7.5 折、大单/超大单原价

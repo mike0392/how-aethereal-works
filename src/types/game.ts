@@ -251,6 +251,8 @@ export interface Project {
   earlyPaidAmount?: number;
   /** 提前付款后若原工期到期仍未完工，是否已触发全额扣款 */
   earlyPayClawbackTriggered?: boolean;
+  /** 抠门省钱已累计节省金额（上限为项目预计利润的 30%） */
+  frugalSavedTotal?: number;
 }
 
 export interface ProjectOpportunity extends Project {
@@ -667,6 +669,7 @@ export interface CareerStats {
   annualBonusGenerousCount?: number; // 累计选择全额超发年终奖次数
   overtimeOrderUsedCount?: number; // 累计使用加班命令推进项目次数
   negativeCashFlowMonths?: number; // 累计月结出现负现金流月数
+  strategicTurnaroundCount?: number; // 连续亏损两个月后转为盈利（避免连续三月亏损淘汰）次数
 }
 
 export type GameMode = 'NORMAL' | 'TALENT';

@@ -24,6 +24,7 @@ import {
   STAFF_ROLE_META,
 } from '../data/buffItems';
 import { buildAnnualBonusOptions } from '../data/events';
+import { getBranchNodes } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import type { GameState } from '../types/game';
@@ -1213,7 +1214,13 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   ? isFailureEnding
                     ? '查看出局终章清算报告'
                     : '完成 24 月收官，揭晓终局大结算'
-                  : state.gameMode === 'TALENT'
+                  : state.gameMode === 'TALENT' &&
+                      !(
+                        state.selectedTechBranch &&
+                        getBranchNodes(state.selectedTechBranch).every((n) =>
+                          state.unlockedTechIds.includes(n.id),
+                        )
+                      )
                     ? '确认月结，进入【阶段 2：运营天赋确认】'
                     : '确认月结，进入【阶段 2：人事调配】'}
                 <ArrowRight className="h-5 w-5" />

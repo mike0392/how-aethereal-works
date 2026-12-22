@@ -20,6 +20,7 @@ import {
 } from '../data/staffPool';
 import {
   canStartResearch,
+  getBranchNodes,
   getEffectiveBuffPrice,
   getEffectiveEventOptionEffects,
   getEffectiveExecHpCost,
@@ -304,6 +305,7 @@ export function createInitialGameState(
       annualBonusGenerousCount: 0,
       overtimeOrderUsedCount: 0,
       negativeCashFlowMonths: 0,
+      strategicTurnaroundCount: 0,
     },
     ending: null,
     endingReason: null,
@@ -981,6 +983,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     let nextLowComplianceStreak = state.lowComplianceStreak ?? 0;
 
     if (report.cashEnd < 0 && nextMetrics.cash >= 0) {
+      if (state.negativeCashStreak >= 2) {
+        nextStats.strategicTurnaroundCount =
+          (nextStats.strategicTurnaroundCount ?? 0) + 1;
+      }
       nextNegativeCashStreak = 0;
     } else if (report.cashEnd >= 0 && nextMetrics.cash < 0) {
       nextNegativeCashStreak = state.negativeCashStreak + 1;
@@ -1038,8 +1044,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           return state;
         }
       }
-      // 天赋模式下：每月人事招聘前先进入「运营天赋确认」阶段，由玩家手动确认正在研发的天赋或点击开启新天赋研发
-      if (state.gameMode === 'TALENT') {
+      // 天赋模式下：每月人事招聘前先进入「运营天赋确认」阶段；若所选天赋路线已全部研发完成则自动跳过该环节（仍可点顶部环节查看）
+      const allBranchTechsUnlocked =
+        state.gameMode === 'TALENT' &&
+        Boolean(state.selectedTechBranch) &&
+        getBranchNodes(state.selectedTechBranch!).every((n) =>
+          state.unlockedTechIds.includes(n.id),
+        );
+      if (state.gameMode === 'TALENT' && !allBranchTechsUnlocked) {
         return {
           ...state,
           phase: 'TALENT',
@@ -2119,13 +2131,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const totalCost = 10;
             nextMetrics.cash = roundMoney(nextMetrics.cash - totalCost);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + totalCost);
-            const repLoss = mods.vendorUpgradeNoPenalty
-              ? 0
-              : 1 + Math.floor(Math.random() * 5);
             const compLoss = mods.vendorUpgradeNoPenalty
               ? 0
               : 1 + Math.floor(Math.random() * 5);
-            nextMetrics.reputation = clampMetric(nextMetrics.reputation - repLoss);
             nextMetrics.compliance = clampMetric(nextMetrics.compliance - compLoss);
             nextVendorShield = 1;
             nextVendorPerfectShield = true;
@@ -2142,8 +2150,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               isHorse ? '跑马地包厢看赛马下注' : '高端 KTV 连唱带喝通宵'
             }！花费 10万${
               mods.vendorUpgradeNoPenalty
-                ? '（维港赌神护体：免扣口碑与合规！）'
-                : `，口碑 -${repLoss}、合规 -${compLoss}`
+                ? '（维港赌神护体：免扣合规！）'
+                : `，合规 -${compLoss}`
             }；下月 100% 免疫“伙伴梦游”且外包项目成本额外 -${outPct}%！`;
             stampText = isHorse ? '马场豪宴' : 'KTV狂欢';
             stampTone = 'amber';
@@ -2156,8 +2164,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 ? '/images/actions/horse_racing.jpg'
                 : '/images/actions/ktv_party.jpg',
               effectsLine: mods.vendorUpgradeNoPenalty
-                ? `现金 -10万 ｜ 维港赌神免扣口碑与合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`
-                : `现金 -10万 ｜ 口碑 -${repLoss} ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
+                ? `现金 -10万 ｜ 维港赌神免扣合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`
+                : `现金 -10万 ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
             };
           } else {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 5);

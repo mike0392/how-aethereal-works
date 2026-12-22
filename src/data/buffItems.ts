@@ -56,10 +56,10 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   TEMP_TEAM_PERMIT: {
     id: 'TEMP_TEAM_PERMIT',
     name: '购买必要项目人才',
-    price: 15, // 实际按项目预计利润 10% 动态计价
+    price: 15, // 实际按项目预计利润 20% 动态计价
     purchasable: true,
     badge: '外聘专才',
-    description: '临时从外部猎聘/采购 1 位项目必需专才顶岗，填补本月空缺岗位与硬门槛（售价 = 项目预计利润 10%）。',
+    description: '临时从外部猎聘/采购 1 位项目必需专才顶岗，填补本月空缺岗位与硬门槛（售价 = 项目预计利润 20%）。',
     effectSummary: '本回合临时补齐 1 个缺失岗位（可过硬门槛，效率按 85% 折算）',
   },
   PRODUCTIZATION_KIT: {
@@ -74,7 +74,7 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
   VIP_GIFT_VOUCHER: {
     id: 'VIP_GIFT_VOUCHER',
     name: '大客户的礼品券',
-    price: 15,
+    price: 30,
     purchasable: true,
     badge: '资本运作',
     description: '【运营大师 L5B 专属 · 每月限购 1 张】向企业大客户提前兑现回款对赌协议，并附带履约奖金与提速！',

@@ -38,6 +38,7 @@ export type AchievementId =
   | 'ACH_USE_OVERTIME'
   | 'ACH_NEGATIVE_CASHFLOW'
   | 'ACH_MAX_SCALE'
+  | 'ACH_THIRTY_PROJECTS'
   | 'ACH_PLATINUM_AETHEREAL';
 
 export interface AchievementDef {
@@ -269,13 +270,13 @@ export const ALL_ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'ACH_SIX_FDES',
     title: '组织变革基本落实',
-    condition: '公司同时有6位FDE',
-    flavor: '六位能谈需求、能写架构、能盯现场的 SSR 金卡全栈同堂效力，你的组织进化已傲视全行业！',
+    condition: '公司同时有10位FDE',
+    flavor: '十位能谈需求、能写架构、能盯现场的 SSR 金卡全栈同堂效力，你的组织进化已傲视全行业！',
     tier: 'GOLD',
     category: 'HR',
     artwork: '/images/achievements/ach_six_fdes.jpg',
     medalMotif: '🌟',
-    check: (state) => state.staff.filter((s) => s.role === 'FDE').length >= 6,
+    check: (state) => state.staff.filter((s) => s.role === 'FDE').length >= 10,
   },
   {
     id: 'ACH_FIRST_BID_LOSS',
@@ -374,14 +375,14 @@ export const ALL_ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     id: 'ACH_FIRST_PR',
-    title: '继续忽悠',
-    condition: '领导行动完成一次对外宣传提升口碑',
-    flavor: '站在峰会聚光灯下畅谈数字化蓝图，台下掌声雷动——故事讲得好，市场口碑自然来！',
-    tier: 'BRONZE',
+    title: '忽悠，继续忽悠',
+    condition: '一局游戏内领导行动提升十次口碑',
+    flavor: '十度站上峰会聚光灯畅谈数字化蓝图，台下掌声雷动——故事讲得够多够响，全行业都记住了你的名字！',
+    tier: 'SILVER',
     category: 'ACTION',
     artwork: '/images/actions/pr_promotion.jpg',
     medalMotif: '📣',
-    check: (state) => (state.stats.prCampaignCount ?? 0) >= 1,
+    check: (state) => (state.stats.prCampaignCount ?? 0) >= 10,
   },
   {
     id: 'ACH_ACCEPT_RAISE',
@@ -455,16 +456,14 @@ export const ALL_ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     id: 'ACH_NEGATIVE_CASHFLOW',
-    title: '亏损很容易也正常',
-    condition: '月结出现负现金流',
-    flavor: '房租、发薪、垫资一齐扣款，月度报表赫然飘红——欢迎来到真实 IT 创业经营课第一讲！',
-    tier: 'BRONZE',
+    title: '战略性亏损？',
+    condition: '连续亏损两个月后转为盈利（避免连续三月亏损淘汰）',
+    flavor: '账面连续两月赤字、眼看就要触发破产清算，你愣是在第三个月极限回款翻红——这叫战略性亏损，懂吗？',
+    tier: 'GOLD',
     category: 'BUSINESS',
     artwork: '/images/events/evt_cloud_bill_shock.jpg',
     medalMotif: '📉',
-    check: (state) =>
-      (state.stats.negativeCashFlowMonths ?? 0) >= 1 ||
-      (state.pendingReport !== null && state.pendingReport.netCashFlow < 0),
+    check: (state) => (state.stats.strategicTurnaroundCount ?? 0) >= 1,
   },
   {
     id: 'ACH_MAX_SCALE',
@@ -476,6 +475,17 @@ export const ALL_ACHIEVEMENTS: AchievementDef[] = [
     artwork: '/images/actions/expansion_tier3.jpg',
     medalMotif: '🏙️',
     check: (state) => state.companyScaleTier >= 3,
+  },
+  {
+    id: 'ACH_THIRTY_PROJECTS',
+    title: '真的很忙',
+    condition: '一局内完成30个项目验收',
+    flavor: '24 个月马不停蹄连签连验整整三十个项目，打印机冒烟、公章盖到发烫——你们公司真是卷出天际了！',
+    tier: 'GOLD',
+    category: 'BUSINESS',
+    artwork: '/images/events/evt_gen_ppt_midnight.jpg',
+    medalMotif: '📑',
+    check: (state) => (state.stats.completedProjects ?? 0) >= 30,
   },
   {
     id: 'ACH_PLATINUM_AETHEREAL',

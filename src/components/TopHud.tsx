@@ -442,18 +442,26 @@ export function TopHud({
         <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {phaseSteps.map((item, idx) => {
             const isCurrent = item.id === phase;
-            const isDone = idx < currentPhaseIdx;
-            return (
-              <div
-                key={item.id}
-                className={`flex min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black transition-all ${
-                  isCurrent
-                    ? 'border-[#FAF3E0] bg-gradient-to-r from-[#E68A2E] via-[#F2A640] to-[#D97724] text-[#FFFDF5] shadow-[0_0_12px_rgba(217,119,36,0.48)]'
-                    : isDone
-                      ? 'border-emerald-400/50 bg-[#253C31] text-emerald-200'
-                      : 'border-[#C59449]/25 bg-[#261910]/85 text-[#D2BA94]/60'
-                }`}
-              >
+            const isTalentStep = item.id === 'TALENT';
+            const allBranchTechsUnlocked =
+              state.gameMode === 'TALENT' &&
+              Boolean(state.selectedTechBranch) &&
+              getBranchNodes(state.selectedTechBranch!).every((n) =>
+                state.unlockedTechIds.includes(n.id),
+              );
+            const isDone =
+              idx < currentPhaseIdx || (isTalentStep && allBranchTechsUnlocked);
+
+            const pillClass = `flex min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black transition-all ${
+              isCurrent
+                ? 'border-[#FAF3E0] bg-gradient-to-r from-[#E68A2E] via-[#F2A640] to-[#D97724] text-[#FFFDF5] shadow-[0_0_12px_rgba(217,119,36,0.48)]'
+                : isDone
+                  ? 'border-emerald-400/50 bg-[#253C31] text-emerald-200'
+                  : 'border-[#C59449]/25 bg-[#261910]/85 text-[#D2BA94]/60'
+            } ${isTalentStep ? 'cursor-pointer hover:border-amber-300 hover:brightness-110' : ''}`;
+
+            const inner = (
+              <>
                 <span
                   className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
                     isCurrent
@@ -463,11 +471,37 @@ export function TopHud({
                         : 'border-[#C59449]/35 bg-[#1B120B] text-amber-200/60'
                   }`}
                 >
-                  {item.step}
+                  {isTalentStep && allBranchTechsUnlocked ? '✓' : item.step}
                 </span>
                 <span className="font-storybook truncate tracking-wider">
-                  {item.label}
+                  {isTalentStep && allBranchTechsUnlocked
+                    ? '运营天赋·全满'
+                    : item.label}
                 </span>
+              </>
+            );
+
+            if (isTalentStep) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={onOpenTechTree}
+                  className={pillClass}
+                  title={
+                    allBranchTechsUnlocked
+                      ? '本路线运营天赋已全部研发完成（回合中自动跳过，点击随时查看天赋树）'
+                      : '点击查看当前运营天赋树'
+                  }
+                >
+                  {inner}
+                </button>
+              );
+            }
+
+            return (
+              <div key={item.id} className={pillClass}>
+                {inner}
               </div>
             );
           })}

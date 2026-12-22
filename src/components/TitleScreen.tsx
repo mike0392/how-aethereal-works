@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookMarked,
@@ -36,6 +36,8 @@ interface TitleScreenProps {
   ) => void;
   onOpenGuide: () => void;
   onOpenGallery: () => void;
+  autoOpenModeSelect?: boolean;
+  onModeSelectConsumed?: () => void;
   unlockedEndingCount: number;
   totalEndingCount: number;
   unlockedAchievementCount: number;
@@ -94,6 +96,8 @@ export function TitleScreen({
   onStartNew,
   onOpenGuide,
   onOpenGallery,
+  autoOpenModeSelect = false,
+  onModeSelectConsumed,
   unlockedEndingCount,
   totalEndingCount,
   unlockedAchievementCount,
@@ -107,7 +111,14 @@ export function TitleScreen({
   );
   const [startModalStep, setStartModalStep] = useState<
     'CLOSED' | 'MODE_SELECT' | 'TALENT_SELECT'
-  >('CLOSED');
+  >(() => (autoOpenModeSelect ? 'MODE_SELECT' : 'CLOSED'));
+
+  useEffect(() => {
+    if (autoOpenModeSelect) {
+      setStartModalStep('MODE_SELECT');
+      onModeSelectConsumed?.();
+    }
+  }, [autoOpenModeSelect, onModeSelectConsumed]);
   const [chosenBranch, setChosenBranch] = useState<TechBranchId>(
     () => savedState.selectedTechBranch ?? 'ROYAL',
   );
@@ -473,7 +484,7 @@ export function TitleScreen({
       <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-amber-200/15 bg-[#120b07]/85 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-amber-100/65">
         <span>项目管理 · 客户关系 · 财务招采 · 方案研发 · 弱电工程 · 网络安全 · FDE</span>
         <span className="hidden sm:inline">❖</span>
-        <span>49 突发事件 · 50 月中插曲 · 38 系列项目 · 15 种结局 · 29 项成就 · 三大运营天赋</span>
+        <span>50 突发事件 · 50 月中插曲 · 38 系列项目 · 15 种结局 · 30 项成就 · 三大运营天赋</span>
       </footer>
 
       {/* Modal 1: 选择游戏模式（正常模式 vs 天赋模式） */}

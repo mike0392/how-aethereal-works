@@ -51,6 +51,7 @@ function initGameState() {
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGameState);
   const [showTitle, setShowTitle] = useState(true);
+  const [openModeSelectOnTitle, setOpenModeSelectOnTitle] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryStore, setGalleryStore] = useState<EndingGalleryStore>(() =>
@@ -247,6 +248,8 @@ export function App() {
             audioEngine.playSfx('tab');
             setGalleryOpen(true);
           }}
+          autoOpenModeSelect={openModeSelectOnTitle}
+          onModeSelectConsumed={() => setOpenModeSelectOnTitle(false)}
           unlockedEndingCount={unlockedEndingCount}
           totalEndingCount={totalEndingCount}
           unlockedAchievementCount={unlockedAchievementCount}
@@ -337,6 +340,10 @@ export function App() {
         unlockedEndingCount={unlockedEndingCount}
         totalEndingCount={totalEndingCount}
         onOpenGallery={() => setGalleryOpen(true)}
+        onRequestNewGame={() => {
+          setOpenModeSelectOnTitle(true);
+          setShowTitle(true);
+        }}
       />
       <EndingGalleryModal
         open={galleryOpen}
@@ -406,6 +413,12 @@ export function App() {
                   )}
                 </div>
               </div>
+
+              {state.turn === 24 && (
+                <div className="rounded-xl border-2 border-[#C59449] bg-[#FEF5E2] p-3 text-xs font-bold leading-relaxed text-[#6B3E12]">
+                  📦 <strong>第 24 月终局未完工项目结算提示：</strong>本月末进入最终 24 月大结算时，尚未验收的在建项目若进度<strong>严格超过 80%（&gt;80%）</strong>，系统将按当前进度比例结算项目利润计入期末现金；进度 <strong>≤ 80%</strong> 的项目不予结算！请合理调配人手冲刺关键节点。
+                </div>
+              )}
 
               <div className="rounded-xl border border-[#322318]/25 bg-white/90 p-3 text-xs font-bold text-[#5C4532]">
                 💡 冲刺贴士：优先交付【内部考核单】、善用【书记的规劝】豁免合规考核扣减、避免精力跌破 0 送医（扣 10 考核）及审计爆雷扣分！

@@ -272,7 +272,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                           {!item.purchasable
                             ? '非卖品'
                             : item.id === 'TEMP_TEAM_PERMIT'
-                              ? '预计利润10%'
+                              ? '预计利润20%'
                               : `${item.price}万`}
                         </span>
                       </div>
@@ -288,7 +288,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 </h3>
                 <p>• <strong>亲自下场救火</strong>：-30 HP，指定项目进度 +10% 并无视本月硬门槛。</p>
                 <p>• <strong>市场寻才挖角</strong>：-15 HP，下月招聘增至 3 张并提高 FDE 出现率（不保证必出）。</p>
-                <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、降 1–5 口碑合规，但下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
+                <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、仅降 1–5 合规、不扣口碑，下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
                 <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
                 <p>• <strong>企业宣传</strong>：-20 HP，提升 3–6 点市场口碑。</p>
                 <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong>（不增加士气；15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
@@ -320,7 +320,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   ))}
                 </div>
                 <div className="mt-2.5 rounded-lg border-2 border-dashed border-[#8B2635]/60 bg-[#FDF2EE] px-3 py-2 text-xs text-[#6B2028]">
-                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount} & 荣誉成就 ×29</strong>：24 个月通关时若同时满足特殊隐藏条件（血汗工厂 / 黑暗企业 / 人来人往），将与常规评价结局<strong>同时展示并双双收录</strong>；此外全流程内置 <strong>29 项职场勋章成就</strong>（含白金全成就「何以美好」），达成即时弹窗庆贺并永久收录至首页【内容收藏 → 成就收藏】！
+                  <strong>🕵️ 神秘隐藏结局 ×{hiddenEndingCount} & 荣誉成就 ×30</strong>：24 个月通关时若同时满足特殊隐藏条件（血汗工厂 / 黑暗企业 / 人来人往），将与常规评价结局<strong>同时展示并双双收录</strong>；此外全流程内置 <strong>30 项职场勋章成就</strong>（含白金全成就「何以美好」），达成即时弹窗庆贺并永久收录至首页【内容收藏 → 成就收藏】！
                 </div>
               </section>
 

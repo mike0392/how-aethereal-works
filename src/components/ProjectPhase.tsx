@@ -248,7 +248,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                           {item.id === 'AI_BOOST' || item.id === 'OVERTIME_ORDER'
                             ? '在下方项目卡按规模现购（小单5折/中单7.5折）'
                             : item.id === 'TEMP_TEAM_PERMIT'
-                              ? '在下方项目卡现购（售价 = 预计利润 10%）'
+                              ? '在下方项目卡现购（售价 = 预计利润 20%）'
                               : '请在下方项目卡直接现购贴片'}
                         </div>
                       ) : (
@@ -715,6 +715,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const frugalSavePct = Math.round(
                 techMods.frugalProfitSaveRate * 100,
               );
+              const frugalMaxCap = roundMoney(estProfit * 0.3);
+              const frugalAlreadySaved = roundMoney(proj.frugalSavedTotal ?? 0);
+              const frugalRemainingCap = Math.max(
+                0,
+                roundMoney(frugalMaxCap - frugalAlreadySaved),
+              );
+              const effectiveFrugalSaveThisMonth = Math.min(
+                frugalSaveAmt,
+                frugalRemainingCap,
+              );
 
               const activeTab = getProjectRoleTab(proj.id);
               const filteredAvailable =
@@ -739,8 +749,11 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               }[] = [
                 {
                   id: 'FRUGAL',
-                  label: `抠门省钱 (+${frugalSaveAmt}万/月)`,
-                  desc: `省项目利润 ${frugalSavePct}% · 进度 -${techMods.frugalProgressPenalty}% · 15% 合规隐患`,
+                  label:
+                    frugalRemainingCap <= 0
+                      ? `抠门省钱 (已触顶 0万/月)`
+                      : `抠门省钱 (+${effectiveFrugalSaveThisMonth}万/月)`,
+                  desc: `省项目利润 ${frugalSavePct}%（累计上限30%：已省 ${frugalAlreadySaved}/${frugalMaxCap}万）· 进度 -${techMods.frugalProgressPenalty}% · 15% 隐患`,
                   activeClass: 'bg-[#F2D59B] text-[#322318]',
                 },
                 {

@@ -65,7 +65,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '商务接待',
     costBadge: '-25 HP · -5万',
     effectText:
-      '得 1 张【供应商友情折扣券】并降伙伴梦游；5–10% 概率升级 KTV/赛马狂欢（花10万、降1–5口碑合规，但下月 100% 免疫梦游且外包成本 -5%）。',
+      '得 1 张【供应商友情折扣券】并降伙伴梦游；5–10% 概率升级 KTV/赛马狂欢（花10万、降1–5合规、不扣口碑，下月 100% 免疫梦游且外包成本 -5%）。',
     sketchSrc: '/images/actions/biz_reception.jpg',
     sketchSubtitle: '觥筹交错 · 生态商务接待',
     icon: Utensils,

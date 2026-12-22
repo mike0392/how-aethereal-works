@@ -46,6 +46,7 @@ interface EndingModalProps {
   unlockedEndingCount?: number;
   totalEndingCount?: number;
   onOpenGallery?: () => void;
+  onRequestNewGame?: () => void;
 }
 
 const GRADE_STYLE: Record<
@@ -113,6 +114,7 @@ export function EndingModal({
   unlockedEndingCount = 0,
   totalEndingCount = 15,
   onOpenGallery,
+  onRequestNewGame,
 }: EndingModalProps) {
   const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
 
@@ -216,7 +218,11 @@ export function EndingModal({
 
   const handleRestart = () => {
     audioEngine.playSfx('click');
-    dispatch({ type: 'RESET_GAME' });
+    if (onRequestNewGame) {
+      onRequestNewGame();
+    } else {
+      dispatch({ type: 'RESET_GAME' });
+    }
   };
 
   return (
@@ -920,7 +926,7 @@ export function EndingModal({
               className="victorian-primary-btn px-9 py-3 text-base"
             >
               <RotateCcw className="h-5 w-5" />
-              开启全新 24 个月征程（冲刺其他结局！）
+              开启全新 24 个月征程（选择模式重开）
             </button>
           </div>
         </div>

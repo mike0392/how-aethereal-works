@@ -23,6 +23,44 @@ const img = (id: string) => `/images/events/${id}.jpg`;
 export const EVENT_CARDS: EventCard[] = [
   // ==================== 原版 17 张核心事件 ====================
   {
+    id: 'evt_boss_changed',
+    title: '上面儿换人啦',
+    category: 'LEADER_PIVOT',
+    npcName: '陈主任（集团董事会办公室）',
+    npcRole: '集团高层人事',
+    npcAvatar: 'leader',
+    sketchImage: img('evt_boss_changed'),
+    dialogue:
+      '“内部红头文件刚下！原分管咱们科技板块的王总调去管文旅了，新空降的林总下周一履新视察，听说他最讨厌旧班子的汇报套路，你们赶紧准备表态！”',
+    contextNote: '一朝天子一朝臣，刚摸清上任领导的脾气，总部战略风向又要大洗牌。',
+    options: [
+      {
+        id: 'opt_rewrite_deck',
+        label: '连夜重做新战略汇报与迎新方案，第一时间递交投名状',
+        flavorText: '摸透新领导风格抢占先机，考核稳步上扬，但花了一笔公关物料费且全员熬夜。',
+        effects: { cash: -10, kpi: 8, morale: -6, bossHp: -12 },
+        stampText: '抢占先机',
+        stampTone: 'amber',
+      },
+      {
+        id: 'opt_data_report',
+        label: '不玩虚的，直接奉上完整合规台账与在手项目财务明细',
+        flavorText: '用扎实数据与干净台账说话，赢得合规与口碑赞许，不过新领导觉得你略显古板。',
+        effects: { kpi: -2, compliance: 6, reputation: 4, bossHp: -8 },
+        stampText: '以数服人',
+        stampTone: 'green',
+      },
+      {
+        id: 'opt_wait_and_see',
+        label: '低调观望不动声色，把精力留给一线项目交付和安抚团队',
+        flavorText: '团队免于折腾士气回暖，省钱省力，只是在新领导第一印象里少了点存在感。',
+        effects: { kpi: -6, morale: 6, bossHp: 5 },
+        stampText: '静观其变',
+        stampTone: 'red',
+      },
+    ],
+  },
+  {
     id: 'evt_summit_allin',
     title: '昨夜一场峰会，今早全面 All-in 新风口',
     category: 'LEADER_PIVOT',
