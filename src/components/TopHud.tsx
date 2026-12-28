@@ -4,13 +4,8 @@ import {
   BatteryCharging,
   BookOpen,
   Bug,
-  ChevronDown,
-  ChevronUp,
-  Cpu,
   Heart,
   Home,
-  Music,
-  RotateCcw,
   ShieldCheck,
   Sparkles,
   Target,
@@ -23,11 +18,7 @@ import {
   type AudioPrefs,
   type BgmMood,
 } from '../engine/audioEngine';
-import {
-  getBranchNodes,
-  TECH_BRANCH_META,
-  TECH_NODE_MAP,
-} from '../data/techTree';
+import { getBranchNodes } from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
 import type { GameState, TurnPhase } from '../types/game';
 
@@ -44,20 +35,20 @@ interface TopHudProps {
 }
 
 const NORMAL_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结复盘' },
-  { id: 'HR', step: 2, label: '人事调配' },
-  { id: 'PROJECTS', step: 3, label: '项目运筹' },
-  { id: 'EVENT', step: 4, label: '突发事件' },
-  { id: 'EXEC_ACTION', step: 5, label: '领导行动' },
+  { id: 'SETTLEMENT', step: 1, label: '月结' },
+  { id: 'HR', step: 2, label: '人事' },
+  { id: 'PROJECTS', step: 3, label: '项目' },
+  { id: 'EVENT', step: 4, label: '事件' },
+  { id: 'EXEC_ACTION', step: 5, label: '行动' },
 ];
 
 const TALENT_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结复盘' },
-  { id: 'TALENT', step: 2, label: '运营天赋' },
-  { id: 'HR', step: 3, label: '人事调配' },
-  { id: 'PROJECTS', step: 4, label: '项目运筹' },
-  { id: 'EVENT', step: 5, label: '突发事件' },
-  { id: 'EXEC_ACTION', step: 6, label: '领导行动' },
+  { id: 'SETTLEMENT', step: 1, label: '月结' },
+  { id: 'TALENT', step: 2, label: '天赋' },
+  { id: 'HR', step: 3, label: '人事' },
+  { id: 'PROJECTS', step: 4, label: '项目' },
+  { id: 'EVENT', step: 5, label: '事件' },
+  { id: 'EXEC_ACTION', step: 6, label: '行动' },
 ];
 
 export function TopHud({
@@ -86,6 +77,25 @@ export function TopHud({
     lowComplianceStreak = 0,
   } = state;
 
+  const displayTurn = Math.min(turn, maxTurns);
+  const fiscalYear = Math.ceil(displayTurn / 12);
+  const monthInYear = ((displayTurn - 1) % 12) + 1;
+  const phaseSteps =
+    state.gameMode === 'TALENT' ? TALENT_PHASE_STEPS : NORMAL_PHASE_STEPS;
+  const currentPhaseIdx = phaseSteps.findIndex((p) => p.id === phase);
+  const moodMeta = BGM_MOOD_META[currentMood];
+  const soundOn = audioPrefs.bgmEnabled || audioPrefs.sfxEnabled;
+
+  const handleToggleSound = () => {
+    if (soundOn) {
+      if (audioPrefs.bgmEnabled) onToggleBgm();
+      if (audioPrefs.sfxEnabled) onToggleSfx();
+    } else {
+      if (!audioPrefs.bgmEnabled) onToggleBgm();
+      if (!audioPrefs.sfxEnabled) onToggleSfx();
+    }
+  };
+
   const handleToggleDebug = () => {
     if (debugOpen) {
       setDebugOpen(false);
@@ -109,209 +119,103 @@ export function TopHud({
       setDebugPasswordInput('');
       setDebugPasswordError('');
     } else {
-      setDebugPasswordError('管理员密码错误，无法打开后台调试器');
+      setDebugPasswordError('管理员密码错误');
     }
   };
 
-  const displayTurn = Math.min(turn, maxTurns);
-  const fiscalYear = Math.ceil(displayTurn / 12);
-  const monthInYear = ((displayTurn - 1) % 12) + 1;
-  const monthsToQuarter = (3 - (displayTurn % 3)) % 3;
-  const phaseSteps =
-    state.gameMode === 'TALENT' ? TALENT_PHASE_STEPS : NORMAL_PHASE_STEPS;
-  const currentPhaseIdx = phaseSteps.findIndex((p) => p.id === phase);
-  const moodMeta = BGM_MOOD_META[currentMood];
-
-  const handleReset = () => {
-    if (
-      window.confirm(
-        `确定清空当前存档，重新开启「${state.companyName}」24 个月（2 财年）挑战吗？`,
-      )
-    ) {
-      dispatch({ type: 'RESET_GAME', companyName: state.companyName });
-    }
-  };
+  const pendingRecTotal = Math.round(
+    (state.pendingReceivables ?? []).reduce((s, r) => s + r.amount, 0),
+  );
 
   return (
     <header className="octo-hud sticky top-0 z-30 backdrop-blur-md">
-      <div className="mx-auto max-w-7xl px-3 py-2.5 sm:px-5">
-        {/* Top Row: Espresso-Gold Branding, Calendar, Scale, Risks & Circular Brass Icon Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onBackToTitle}
-              className="flex items-center gap-2 rounded-full border border-[#C59449] bg-[#241810] px-3.5 py-1 text-[#FAF3E0] shadow-md transition hover:border-amber-300"
-              title="返回标题首页（进度自动保存）"
-            >
-              <span className="font-storybook text-sm font-black tracking-[0.12em] text-amber-200">
-                {state.companyName}
+      <div className="mx-auto max-w-7xl px-2.5 py-1.5 sm:px-4">
+        {/* Row 1: Compact Month + Risk Pill & Minimal Icon Controls */}
+        <div className="flex items-center justify-between gap-2 pb-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {/* Month Pill */}
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#C59449]/55 bg-[#2A1C12]/95 px-2.5 py-0.5 text-[11px] font-black text-[#FAF3E0]">
+              <span className="rounded-full bg-[#D97724] px-1.5 py-0.2 text-[10px] text-white">
+                FY{fiscalYear}·{monthInYear}月
               </span>
-              <span className="hidden text-[10px] font-bold tracking-[0.12em] text-amber-100/70 sm:inline">
-                《何以美好》
-              </span>
-            </button>
-
-            <div className="flex items-center gap-2 rounded-full border border-[#C59449]/45 bg-[#2A1C12]/90 px-3 py-1 text-xs font-extrabold text-[#FAF3E0]">
-              <span className="rounded-full bg-[#D97724] px-2 py-0.5 text-[11px] font-black text-white">
-                FY{fiscalYear} · {monthInYear}月
-              </span>
-              <span className="text-amber-100">
-                第 {displayTurn}/{maxTurns} 回合
-              </span>
-              <span className="hidden text-amber-200/30 md:inline">|</span>
-              <span className="hidden text-[11px] font-bold text-amber-300 md:inline">
-                {monthsToQuarter === 0
-                  ? '本月末：审计清算！'
-                  : `距审计抽查：${monthsToQuarter} 月`}
+              <span className="tabular-nums text-amber-100/90">
+                {displayTurn}/{maxTurns}
               </span>
             </div>
 
-            {/* Company Scale Tier Pill */}
-            <div className="hidden items-center gap-1.5 rounded-full border border-[#C59449]/45 bg-[#2A1C12]/90 px-3 py-1 text-xs font-black text-amber-200 xl:flex">
-              <span>
-                🏛️ {state.companyScaleTier}档 · 人力 {state.staff.length}/{state.maxHeadcount} · 项目 {state.activeProjects.length}/{state.maxActiveProjects}
-              </span>
-            </div>
-
-            {/* Audit Risk Counter */}
+            {/* Audit Risk Pill */}
             <div
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${
+              className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black ${
                 auditRisks.length >= 4
                   ? 'border-red-400 bg-red-950/85 text-red-200'
                   : auditRisks.length > 0
                     ? 'border-amber-400/75 bg-amber-950/75 text-amber-200'
                     : 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
               }`}
-              title="后台台账隐患队列将在季度/年度审计时翻牌清算；若当期零隐患通过抽查，奖励合规值 +5。"
+              title="未闭环台账隐患数（季末/年末抽查清算）"
             >
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>未闭环隐患：{auditRisks.length} 条</span>
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              <span className="tabular-nums">隐患 {auditRisks.length}</span>
             </div>
           </div>
 
-          {/* Right Circular Brass-Rimmed Vector Controls */}
-          <div className="flex items-center gap-1.5">
-            {state.gameMode === 'TALENT' &&
-              (() => {
-                const branch = state.selectedTechBranch;
-                const unlockedCnt = branch
-                  ? getBranchNodes(branch).filter((n) =>
-                      state.unlockedTechIds.includes(n.id),
-                    ).length
-                  : 0;
-                const activeNode = state.activeTechResearch
-                  ? TECH_NODE_MAP[state.activeTechResearch.techId]
-                  : null;
-                return (
-                  <button
-                    type="button"
-                    onClick={onOpenTechTree}
-                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-black transition ${
-                      activeNode
-                        ? 'border-amber-300 bg-[#4A2E14] text-amber-100 hover:bg-[#5E3A19]'
-                        : 'border-[#F2C96B] bg-[#D97724] text-white shadow-[0_0_10px_rgba(217,119,36,0.45)] hover:bg-[#C26519]'
-                    }`}
-                    title={
-                      activeNode
-                        ? `修炼中：${activeNode.name}（剩 ${state.activeTechResearch?.remainingMonths} 月）`
-                        : branch
-                          ? `点击打开「${TECH_BRANCH_META[branch].name}」运营天赋面板`
-                          : '点击选择本局运营天赋路线'
-                    }
-                  >
-                    <Cpu className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {activeNode
-                        ? `修炼中 ${state.activeTechResearch?.remainingMonths}月`
-                        : branch
-                          ? `运营天赋 ${unlockedCnt}/10`
-                          : '选运营天赋！'}
-                    </span>
-                  </button>
-                );
-              })()}
-
-            <button
-              type="button"
-              onClick={onToggleBgm}
-              className="flex items-center gap-1.5 rounded-full border border-[#C59449]/70 bg-[#2A1C12] px-2.5 py-1 text-[11px] font-bold text-[#FAF3E0] transition hover:border-amber-300"
-              title={`切换背景音乐（当前情景：${moodMeta.label} · ${moodMeta.subtitle}）`}
-            >
-              <Music className="h-3.5 w-3.5 text-amber-300" />
-              <span className="hidden md:inline">
-                {audioPrefs.bgmEnabled ? moodMeta.label : 'BGM已静音'}
-              </span>
-              {audioPrefs.bgmEnabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5 text-rose-300" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleSfx}
-              className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-              title={`音效开关（当前：${audioPrefs.sfxEnabled ? '开启' : '关闭'}）`}
-            >
-              <span className="text-[10px] font-black">
-                {audioPrefs.sfxEnabled ? '声' : '静'}
-              </span>
-            </button>
-
+          {/* Minimal Circular Brass Icons: Guide, Sound, Home (+ discreet Admin Debug) */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenGuide}
-              className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-              title="打开游戏说明手账"
+              className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
+              title="游戏手账说明"
+              aria-label="游戏手账说明"
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
+              title={
+                soundOn
+                  ? `关闭声音（当前：${moodMeta.label}）`
+                  : '开启音乐与音效'
+              }
+              aria-label="声音开关"
+            >
+              {soundOn ? (
+                <Volume2 className="h-3.5 w-3.5 text-[#1F5447]" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-[#9B2C2C]" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={onBackToTitle}
-              className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-              title="返回标题首页"
+              className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
+              title="回到主页（进度自动保存）"
+              aria-label="回到主页"
             >
-              <Home className="h-4 w-4" />
+              <Home className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={handleToggleDebug}
-              className="brass-icon-btn flex h-8 items-center gap-0.5 px-2 text-xs font-black text-[#322318]"
-              title={
-                debugAuthorized
-                  ? '展开/收起调试器'
-                  : '输入管理员密码以打开后台调试器'
-              }
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C59449]/40 bg-[#2A1C12]/80 text-amber-200/70 transition hover:border-amber-300 hover:text-amber-200"
+              title="管理员调试器"
+              aria-label="管理员调试器"
             >
-              <Bug className="h-3.5 w-3.5" />
-              {debugOpen ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReset}
-              className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#322318] bg-[#9B2C2C] text-[#FAF3E0] shadow-[2px_2px_0px_#1a100a] transition hover:bg-[#B83232]"
-              title="清空存档重新开局"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <Bug className="h-3 w-3" />
             </button>
           </div>
         </div>
 
-        {/* 6 Core Metrics Row */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Row 2: Ultra-Compact 6 Metrics (Mobile 3×2 / Desktop 6×1; HP & Reputation numeric-only, no bars) */}
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
           {/* 1. Cash */}
           <div
-            className={`octo-metric-card rounded-xl px-3 py-1.5 ${
+            className={`octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1 ${
               metrics.cash < 0
                 ? 'border-red-400 ring-1 ring-red-500'
                 : metrics.cash < 40
@@ -319,56 +223,51 @@ export function TopHud({
                   : ''
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-bold text-[#EBD8B5]">
-              <span className="flex items-center gap-1">
-                <Wallet className="h-3.5 w-3.5 text-emerald-400" />
-                账面现金
+            <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
+              <span className="flex items-center gap-0.5">
+                <Wallet className="h-3 w-3 text-emerald-400" />
+                现金
               </span>
-              {negativeCashStreak > 0 && (
-                <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white">
-                  负债 {negativeCashStreak}/3
+              {negativeCashStreak > 0 ? (
+                <span className="rounded bg-red-600 px-1 text-[9px] font-black text-white">
+                  负{negativeCashStreak}/3
                 </span>
-              )}
+              ) : pendingRecTotal > 0 ? (
+                <span
+                  className="text-[9px] font-bold text-amber-300"
+                  title="在途应收账款"
+                >
+                  +{pendingRecTotal}
+                </span>
+              ) : null}
             </div>
             <div
-              className={`mt-0.5 text-base font-black tabular-nums ${
+              className={`text-xs font-black leading-tight tabular-nums sm:text-sm ${
                 metrics.cash < 0 ? 'text-red-400' : 'text-[#FAF3E0]'
               }`}
             >
-              {metrics.cash}{' '}
-              <span className="text-xs font-bold text-amber-200/80">万</span>
-              {(state.pendingReceivables?.length ?? 0) > 0 && (
-                <span
-                  className="ml-1.5 rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
-                  title="企业单延期 1-3 个月的待收回款，到期自动入账"
-                >
-                  +待收
-                  {Math.round(
-                    state.pendingReceivables.reduce((s, r) => s + r.amount, 0),
-                  )}
-                  万
-                </span>
-              )}
+              {metrics.cash}
+              <span className="ml-0.5 text-[10px] font-bold text-amber-200/80">
+                万
+              </span>
             </div>
           </div>
 
-          {/* 2. KPI */}
-          <MetricGaugeCard
-            icon={<Target className="h-3.5 w-3.5 text-sky-300" />}
-            label="内部考核分"
+          {/* 2. KPI (with slim bar) */}
+          <CompactBarMetric
+            icon={<Target className="h-3 w-3 text-sky-300" />}
+            label="考核"
             value={metrics.kpi}
-            max={100}
             barClass={metrics.kpi < 60 ? 'bg-red-500' : 'bg-[#6495B8]'}
-            warning={metrics.kpi < 60 ? '低于年底60线' : undefined}
             thresholdMark={60}
+            danger={metrics.kpi < 60}
           />
 
-          {/* 3. Compliance */}
-          <MetricGaugeCard
-            icon={<ShieldCheck className="h-3.5 w-3.5 text-purple-300" />}
-            label="审计合规值"
+          {/* 3. Compliance (with slim bar) */}
+          <CompactBarMetric
+            icon={<ShieldCheck className="h-3 w-3 text-purple-300" />}
+            label="合规"
             value={metrics.compliance}
-            max={100}
             barClass={
               metrics.compliance < 20 || lowComplianceStreak > 0
                 ? 'bg-red-500'
@@ -376,24 +275,18 @@ export function TopHud({
                   ? 'bg-amber-500'
                   : 'bg-[#9476A8]'
             }
-            warning={
-              lowComplianceStreak > 0
-                ? `红线预警 ${lowComplianceStreak}/2`
-                : metrics.compliance < 20
-                  ? '低于20! 连2月熔断'
-                  : metrics.compliance < 35
-                    ? '<20连两月熔断'
-                    : undefined
-            }
             thresholdMark={20}
+            badge={
+              lowComplianceStreak > 0 ? `险${lowComplianceStreak}/2` : undefined
+            }
+            danger={metrics.compliance < 20 || lowComplianceStreak > 0}
           />
 
-          {/* 4. Morale */}
-          <MetricGaugeCard
-            icon={<Heart className="h-3.5 w-3.5 text-rose-300" />}
-            label="团队士气"
+          {/* 4. Morale (with slim bar) */}
+          <CompactBarMetric
+            icon={<Heart className="h-3 w-3 text-rose-300" />}
+            label="士气"
             value={metrics.morale}
-            max={100}
             barClass={
               metrics.morale >= 90
                 ? 'bg-emerald-400'
@@ -401,45 +294,55 @@ export function TopHud({
                   ? 'bg-red-500'
                   : 'bg-[#D97B73]'
             }
-            warning={
-              metrics.morale < 25
-                ? '<20离职潮!'
-                : metrics.morale >= 90
-                  ? '✨ ≥90 免疫挖角离职'
-                  : undefined
-            }
-            warningPositive={metrics.morale >= 90}
             thresholdMark={20}
+            badge={metrics.morale >= 90 ? '稳' : undefined}
+            badgePositive
+            danger={metrics.morale < 25}
           />
 
-          {/* 5. Reputation */}
-          <MetricGaugeCard
-            icon={<Sparkles className="h-3.5 w-3.5 text-amber-300" />}
-            label="市场口碑"
-            value={metrics.reputation}
-            max={100}
-            barClass="bg-[#D99B26]"
-          />
+          {/* 5. Reputation (Numeric ONLY — no bar) */}
+          <div className="octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1">
+            <div className="flex items-center gap-0.5 text-[10px] font-bold text-[#EBD8B5]">
+              <Sparkles className="h-3 w-3 text-amber-300" />
+              <span>口碑</span>
+            </div>
+            <div className="text-xs font-black leading-tight tabular-nums text-amber-200 sm:text-sm">
+              {metrics.reputation}
+            </div>
+          </div>
 
-          {/* 6. Boss HP */}
-          <MetricGaugeCard
-            icon={<BatteryCharging className="h-3.5 w-3.5 text-emerald-300" />}
-            label="领导精力 HP"
-            value={metrics.bossHp}
-            max={metrics.maxBossHp}
-            barClass={metrics.bossHp <= 25 ? 'bg-red-500' : 'bg-[#5E9C76]'}
-            warning={
-              state.bossHospitalizedThisTurn
-                ? '本月住院中'
-                : metrics.bossHp <= 20
-                  ? '谨防过劳!'
-                  : undefined
-            }
-          />
+          {/* 6. Boss HP (Numeric ONLY — no bar) */}
+          <div
+            className={`octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1 ${
+              state.bossHospitalizedThisTurn ? 'border-red-400' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
+              <span className="flex items-center gap-0.5">
+                <BatteryCharging className="h-3 w-3 text-emerald-300" />
+                精力
+              </span>
+              {state.bossHospitalizedThisTurn && (
+                <span className="rounded bg-red-600 px-1 text-[9px] font-black text-white">
+                  住院
+                </span>
+              )}
+            </div>
+            <div
+              className={`text-xs font-black leading-tight tabular-nums sm:text-sm ${
+                metrics.bossHp <= 25 ? 'text-red-400' : 'text-emerald-200'
+              }`}
+            >
+              {metrics.bossHp}
+              <span className="text-[10px] font-bold text-amber-200/70">
+                /{metrics.maxBossHp}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* 5-Step Victorian Phase Pill Bar */}
-        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Row 3: Slim Phase Step Bar */}
+        <div className="mt-1.5 flex items-center gap-1 overflow-x-auto">
           {phaseSteps.map((item, idx) => {
             const isCurrent = item.id === phase;
             const isTalentStep = item.id === 'TALENT';
@@ -452,9 +355,9 @@ export function TopHud({
             const isDone =
               idx < currentPhaseIdx || (isTalentStep && allBranchTechsUnlocked);
 
-            const pillClass = `flex min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black transition-all ${
+            const pillClass = `flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-black transition-all sm:text-[11px] ${
               isCurrent
-                ? 'border-[#FAF3E0] bg-gradient-to-r from-[#E68A2E] via-[#F2A640] to-[#D97724] text-[#FFFDF5] shadow-[0_0_12px_rgba(217,119,36,0.48)]'
+                ? 'border-[#FAF3E0] bg-gradient-to-r from-[#E68A2E] via-[#F2A640] to-[#D97724] text-[#FFFDF5] shadow-[0_0_8px_rgba(217,119,36,0.45)]'
                 : isDone
                   ? 'border-emerald-400/50 bg-[#253C31] text-emerald-200'
                   : 'border-[#C59449]/25 bg-[#261910]/85 text-[#D2BA94]/60'
@@ -463,7 +366,7 @@ export function TopHud({
             const inner = (
               <>
                 <span
-                  className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
+                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border text-[9px] ${
                     isCurrent
                       ? 'border-[#FFFDF5] bg-[#322318] text-amber-200'
                       : isDone
@@ -473,10 +376,8 @@ export function TopHud({
                 >
                   {isTalentStep && allBranchTechsUnlocked ? '✓' : item.step}
                 </span>
-                <span className="font-storybook truncate tracking-wider">
-                  {isTalentStep && allBranchTechsUnlocked
-                    ? '运营天赋·全满'
-                    : item.label}
+                <span className="font-storybook truncate">
+                  {isTalentStep && allBranchTechsUnlocked ? '天赋·满' : item.label}
                 </span>
               </>
             );
@@ -490,8 +391,8 @@ export function TopHud({
                   className={pillClass}
                   title={
                     allBranchTechsUnlocked
-                      ? '本路线运营天赋已全部研发完成（回合中自动跳过，点击随时查看天赋树）'
-                      : '点击查看当前运营天赋树'
+                      ? '天赋已全部研发完成（点击随时查看）'
+                      : '点击查看运营天赋树'
                   }
                 >
                   {inner}
@@ -511,12 +412,10 @@ export function TopHud({
         {debugAuthOpen && !debugAuthorized && (
           <form
             onSubmit={handleDebugPasswordSubmit}
-            className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C59449]/70 bg-[#1B120B] px-3.5 py-2.5 text-xs text-[#FAF3E0]"
+            className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C59449]/70 bg-[#1B120B] px-3 py-2 text-xs text-[#FAF3E0]"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-black text-amber-300">
-                🔐 后台调试器管理员验证
-              </span>
+              <span className="font-black text-amber-300">🔐 管理员验证</span>
               <input
                 type="password"
                 value={debugPasswordInput}
@@ -524,15 +423,15 @@ export function TopHud({
                   setDebugPasswordInput(e.target.value);
                   if (debugPasswordError) setDebugPasswordError('');
                 }}
-                placeholder="请输入管理员密码"
+                placeholder="输入密码"
                 autoFocus
-                className="w-44 rounded-lg border border-[#C59449]/60 bg-[#2C1E14] px-2.5 py-1 text-xs font-bold text-[#FAF3E0] placeholder-amber-200/45 outline-none focus:border-amber-300"
+                className="w-36 rounded-lg border border-[#C59449]/60 bg-[#2C1E14] px-2 py-1 text-xs font-bold text-[#FAF3E0] placeholder-amber-200/45 outline-none focus:border-amber-300"
               />
               <button
                 type="submit"
-                className="rounded-full border border-amber-300 bg-[#D97724] px-3 py-1 font-black text-white hover:bg-[#C26519] cursor-pointer"
+                className="rounded-full border border-amber-300 bg-[#D97724] px-2.5 py-0.5 font-black text-white hover:bg-[#C26519] cursor-pointer"
               >
-                验证进入
+                验证
               </button>
               <button
                 type="button"
@@ -541,7 +440,7 @@ export function TopHud({
                   setDebugPasswordInput('');
                   setDebugPasswordError('');
                 }}
-                className="rounded-full border border-[#C59449]/40 bg-[#2C1E14] px-2.5 py-1 font-bold text-amber-200/80 hover:bg-[#3E2A1C] cursor-pointer"
+                className="rounded-full border border-[#C59449]/40 bg-[#2C1E14] px-2 py-0.5 font-bold text-amber-200/80 hover:bg-[#3E2A1C] cursor-pointer"
               >
                 取消
               </button>
@@ -556,38 +455,35 @@ export function TopHud({
 
         {/* Collapsible Debugger Drawer */}
         {debugOpen && debugAuthorized && (
-          <div className="mt-2.5 rounded-xl border border-[#C59449]/60 bg-[#1B120B] p-3 text-xs text-[#FAF3E0]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C59449]/30 pb-2">
-              <span className="font-black text-amber-300">
-                🛠️ 桌游后台调试器（Inspect & Quick Patch）
-              </span>
+          <div className="mt-2 rounded-xl border border-[#C59449]/60 bg-[#1B120B] p-2.5 text-xs text-[#FAF3E0]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C59449]/30 pb-1.5">
+              <span className="font-black text-amber-300">🛠️ 后台调试器</span>
               <span className="text-[11px] text-amber-100/70">
-                阶段：{phase} | 人力：{state.staff.length}/{state.maxHeadcount} | 项目：
-                {state.activeProjects.length}/{state.maxActiveProjects} | 下月行动上限：
-                {state.execActionsLimitNextTurn}
+                {phase} | 人力 {state.staff.length}/{state.maxHeadcount} | 项目{' '}
+                {state.activeProjects.length}/{state.maxActiveProjects}
               </span>
             </div>
 
             <div className="mt-2 flex flex-wrap gap-1.5">
               {[
-                { label: '+100万现金', patch: { cashDelta: 100 } },
-                { label: '-100万现金', patch: { cashDelta: -100 } },
-                { label: '+15 考核分', patch: { kpiDelta: 15 } },
-                { label: '+15 市场口碑', patch: { reputationDelta: 15 } },
+                { label: '+100万', patch: { cashDelta: 100 } },
+                { label: '-100万', patch: { cashDelta: -100 } },
+                { label: '+15 考核', patch: { kpiDelta: 15 } },
+                { label: '+15 口碑', patch: { reputationDelta: 15 } },
                 { label: '+15 士气', patch: { moraleDelta: 15 } },
-                { label: '-20 合规值', patch: { complianceDelta: -20 } },
-                { label: '回满精力', patch: { bossHpSet: metrics.maxBossHp } },
-                { label: '+1 测试隐患', patch: { addSampleRisk: true } },
-                { label: '清空隐患', patch: { clearAllRisks: true } },
-                { label: '跳至第4月(复活节)', patch: { jumpToTurn: 4 } },
-                { label: '跳至第12月(圣诞/年审)', patch: { jumpToTurn: 12 } },
-                { label: '跳至第24月(终局)', patch: { jumpToTurn: 24 } },
+                { label: '-20 合规', patch: { complianceDelta: -20 } },
+                { label: '满精力', patch: { bossHpSet: metrics.maxBossHp } },
+                { label: '+1隐患', patch: { addSampleRisk: true } },
+                { label: '清隐患', patch: { clearAllRisks: true } },
+                { label: '跳M4', patch: { jumpToTurn: 4 } },
+                { label: '跳M12', patch: { jumpToTurn: 12 } },
+                { label: '跳M24', patch: { jumpToTurn: 24 } },
               ].map((btn) => (
                 <button
                   key={btn.label}
                   type="button"
                   onClick={() => dispatch({ type: 'DEBUG_PATCH', ...btn.patch })}
-                  className="rounded-full border border-[#C59449]/50 bg-[#2C1E14] px-2.5 py-1 font-bold text-amber-100 hover:bg-[#3E2A1C]"
+                  className="rounded-full border border-[#C59449]/50 bg-[#2C1E14] px-2 py-0.5 text-[11px] font-bold text-amber-100 hover:bg-[#3E2A1C]"
                 >
                   {btn.label}
                 </button>
@@ -596,13 +492,10 @@ export function TopHud({
 
             {auditRisks.length > 0 && (
               <div className="mt-2 rounded-lg bg-[#271A11] p-2">
-                <div className="mb-1 text-[11px] font-bold text-amber-300">
-                  后台隐藏台账隐患队列：
-                </div>
-                <ul className="space-y-0.5 text-[11px] text-amber-100/80">
+                <ul className="space-y-0.5 text-[10px] text-amber-100/80">
                   {auditRisks.map((r) => (
                     <li key={r.id}>
-                      [{r.severity}] {r.title}（来源：{r.source}，M{r.createdTurn}）
+                      [{r.severity}] {r.title}（M{r.createdTurn}）
                     </li>
                   ))}
                 </ul>
@@ -615,38 +508,55 @@ export function TopHud({
   );
 }
 
-function MetricGaugeCard({
+function CompactBarMetric({
   icon,
   label,
   value,
-  max,
   barClass,
-  warning,
-  warningPositive,
   thresholdMark,
+  badge,
+  badgePositive,
+  danger,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
-  max: number;
   barClass: string;
-  warning?: string;
-  warningPositive?: boolean;
   thresholdMark?: number;
+  badge?: string;
+  badgePositive?: boolean;
+  danger?: boolean;
 }) {
-  const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
+  const pct = Math.max(0, Math.min(100, value));
   return (
-    <div className="octo-metric-card rounded-xl px-3 py-1.5">
-      <div className="flex items-center justify-between text-[11px] font-bold text-[#EBD8B5]">
-        <span className="flex items-center gap-1">
+    <div className="octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1">
+      <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
+        <span className="flex items-center gap-0.5">
           {icon}
           {label}
         </span>
-        <span className="font-black text-[#FAF3E0] tabular-nums">
-          {value}/{max}
+        <span className="flex items-center gap-1">
+          {badge && (
+            <span
+              className={`rounded px-1 text-[8px] font-black ${
+                badgePositive
+                  ? 'bg-emerald-700 text-emerald-100'
+                  : 'bg-red-600 text-white'
+              }`}
+            >
+              {badge}
+            </span>
+          )}
+          <span
+            className={`font-black tabular-nums ${
+              danger ? 'text-red-400' : 'text-[#FAF3E0]'
+            }`}
+          >
+            {value}
+          </span>
         </span>
       </div>
-      <div className="relative mt-1.5 h-2 w-full overflow-hidden rounded-full border border-[#C59449]/35 bg-[#1B120B]">
+      <div className="relative mt-1 h-1.5 w-full overflow-hidden rounded-full border border-[#C59449]/35 bg-[#1B120B]">
         <div
           className={`h-full transition-all duration-300 ${barClass}`}
           style={{ width: `${pct}%` }}
@@ -655,19 +565,9 @@ function MetricGaugeCard({
           <div
             className="absolute top-0 bottom-0 w-0.5 bg-amber-200/90"
             style={{ left: `${thresholdMark}%` }}
-            title={`警戒线 ${thresholdMark}`}
           />
         )}
       </div>
-      {warning && (
-        <div
-          className={`mt-0.5 text-[10px] font-black ${
-            warningPositive ? 'text-emerald-300' : 'text-red-400'
-          }`}
-        >
-          {warning}
-        </div>
-      )}
     </div>
   );
 }

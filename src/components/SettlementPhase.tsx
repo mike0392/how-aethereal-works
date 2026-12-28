@@ -92,34 +92,29 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
             <ComicStamp text="正式履新" tone="amber" size="lg" animate />
           </div>
 
-          <div className="space-y-4 bg-[#FAF3E0] p-6">
-            <p className="text-sm font-bold leading-relaxed text-[#4B3626]">
-              你是集团新任命的科技子公司负责人。接下来整整{' '}
-              <strong className="text-[#9B2C2C]">24 个月（2 个财年）</strong>，你要在集团内部考核与香港/内地市场夹缝中带队活下来，并向主板上市敲钟发起冲击！
-            </p>
-
+          <div className="space-y-4 bg-[#FAF3E0] p-5">
             {/* 初始五位元老亮相 */}
             <div className="rounded-2xl border-2 border-[#322318] bg-[#F5EAD2] p-4">
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-storybook text-sm font-black text-[#322318]">
-                  🌟 你的初始五位核心元老（能力均 ≥110 · 第 10 月解锁 FDE 潜质）
+                  🌟 初始五位元老（第 10 月解锁 FDE 潜质）
                 </span>
                 <span className="rounded-full bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
-                  1 档初创 · 上限 10 人 / 5 项目
+                  1 档 · 10 人 / 5 项目
                 </span>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {state.staff.map((m) => (
                   <div
                     key={m.id}
-                    className="flex flex-col items-center rounded-xl border border-[#322318]/45 bg-[#FAF3E0] p-2.5 text-center"
+                    className="flex flex-col items-center rounded-xl border border-[#322318]/45 bg-[#FAF3E0] p-2 text-center"
                   >
                     <StaffComicAvatar
                       role={m.role}
                       avatarIndex={m.avatarIndex}
-                      size={52}
+                      size={46}
                     />
-                    <div className="mt-1.5 text-xs font-black text-[#322318]">
+                    <div className="mt-1 text-xs font-black text-[#322318]">
                       {m.name}
                     </div>
                     <span
@@ -128,45 +123,37 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                       {STAFF_ROLE_META[m.role].label}
                     </span>
                     <div className="mt-1 text-[10px] font-bold text-[#664F3B]">
-                      能力 {m.efficiency} · {m.monthlySalary}万/月
+                      效{m.efficiency} · {m.monthlySalary}万
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* 三大红线与核心机制速览 */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
-                <div className="text-xs font-black text-[#9B2C2C]">
-                  ⚠️ 三大红线警告
-                </div>
-                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
-                  <li>• 现金连续 3 回合 &lt; 0 → 破产</li>
-                  <li>• 审计合规随时 &lt; 20 → 审计熔断</li>
+            {/* 核心红线速览 */}
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3">
+                <div className="text-xs font-black text-[#9B2C2C]">⚠️ 出局红线</div>
+                <ul className="mt-1 space-y-0.5 text-[11px] font-bold text-[#4B3626]">
+                  <li>• 现金连 3 月 &lt; 0 → 破产</li>
+                  <li>• 合规连 2 月 &lt; 20 → 熔断</li>
                   <li>• 第 12/24 月考核 &lt; 60 → 免职</li>
-                  <li>• 政府单需合规 ≥ 50 且次月锁死人手</li>
                 </ul>
               </div>
-              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
-                <div className="text-xs font-black text-[#2E6B5E]">
-                  📋 10 牌盲抽与公司扩容
-                </div>
-                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
-                  <li>• 每月 10 份密封标书翻 3/4/5 张</li>
-                  <li>• 升级规模解锁 15/20 人及 +2 项目</li>
-                  <li>• 口碑 25/50/80 解锁中/大/超大单</li>
-                  <li>• 企业单 20% 概率延期 1–3 月回款</li>
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3">
+                <div className="text-xs font-black text-[#2E6B5E]">📋 商机与规模</div>
+                <ul className="mt-1 space-y-0.5 text-[11px] font-bold text-[#4B3626]">
+                  <li>• 每月 10 标书翻 3/4/5 张</li>
+                  <li>• 政府单合规≥50 · 次月锁人</li>
+                  <li>• 企业单 35% 延期 1–3 月回款</li>
                 </ul>
               </div>
-              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3.5">
-                <div className="text-xs font-black text-[#8A440B]">
-                  💡 团队士气与稳健诀窍
-                </div>
-                <ul className="mt-1.5 space-y-1 text-xs font-bold text-[#4B3626]">
-                  <li>• 士气 ≥ 90 免疫一切挖角与离职！</li>
-                  <li>• 管培生做完 3 单自动 +35 能力转正（月薪 +15%）</li>
-                  <li>• 24 月后根据双维评级解锁 9 种结局</li>
+              <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3">
+                <div className="text-xs font-black text-[#8A440B]">💡 关键机制</div>
+                <ul className="mt-1 space-y-0.5 text-[11px] font-bold text-[#4B3626]">
+                  <li>• 士气 ≥ 90 免疫挖角离职</li>
+                  <li>• 管培生满 3 单可确认转正</li>
+                  <li>• 24 月终局按双维评级结算</li>
                 </ul>
               </div>
             </div>

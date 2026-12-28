@@ -167,9 +167,6 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
               <p className="text-sm font-black leading-relaxed text-[#322318] sm:text-base">
                 {currentEvent.dialogue}
               </p>
-              <div className="mt-2.5 border-t border-dashed border-[#322318]/25 pt-2 text-xs font-bold text-[#664F3B]">
-                📝 现场注记：{currentEvent.contextNote}
-              </div>
             </div>
           </div>
         </div>
@@ -178,9 +175,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
         <div className="space-y-3 bg-[#FAF3E0] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#5C4532]">
             <span>
-              {isConfirmed
-                ? '✅ 事件处置已拍板落印：'
-                : '请选择你的应对策略（点击下方确认按钮前，可随时反复改选）：'}
+              {isConfirmed ? '✅ 已批复：' : '选择应对策略（确认前可改选）：'}
             </span>
             {!isConfirmed && draftEventOptionId && (
               <span className="rounded-full bg-[#F3E2BA] px-2.5 py-0.5 text-[11px] text-[#8A440B]">

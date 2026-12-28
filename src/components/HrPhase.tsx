@@ -83,8 +83,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              候选池涵盖管培生（低薪可顶硬门槛，满 3 单后可在月报手动确认是否转正）与海内外英才 · 高阶猎头专场 {HR_REROLL_COST} 万（直发 3 张精锐牌，100% 过滤管培生与摸鱼新人） · FDE 培养 {fdeTrainCost} 万（{fdeTrainMonths} 回合）。
+            <p className="mt-0.5 text-[11px] font-bold text-[#664F3B]">
+              高阶猎头 {HR_REROLL_COST}万（3张精锐，过滤管培/摸鱼）· FDE 培养 {fdeTrainCost}万/{fdeTrainMonths}月
             </p>
           </div>
 
@@ -110,8 +110,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {hrRerolledThisTurn
-                ? '本月猎头专场已开启'
-                : `高阶猎头专场 (-${HR_REROLL_COST}万 · 发3张精锐牌)`}
+                ? '猎头专场已开启'
+                : `高阶猎头 (-${HR_REROLL_COST}万)`}
             </button>
           </div>
         </div>
@@ -145,18 +145,12 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                     className="flip-face card-back-pattern comic-box flex w-full flex-col items-center justify-center rounded-2xl p-5 text-center transition-transform hover:-translate-y-1"
                   >
                     <div className="rounded-xl border-2 border-[#C59449] bg-[#241810]/90 px-4 py-4">
-                      <div className="font-octo-latin text-[10px] font-black tracking-[0.2em] text-amber-300">
-                        AETHEREAL TALENT DECK
-                      </div>
-                      <div className="font-storybook mt-1 text-lg font-black text-[#FAF3E0]">
-                        「{state.companyName}」简历火漆袋
-                      </div>
-                      <div className="mt-1 text-[11px] text-amber-100/75">
-                        含管培生、资深专才与外籍高手
+                      <div className="font-storybook text-base font-black text-[#FAF3E0]">
+                        待拆封简历
                       </div>
                       <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#D97724] px-3.5 py-1 text-xs font-black text-white">
                         <Eye className="h-3.5 w-3.5" />
-                        点击拆封简历
+                        点击翻牌
                       </div>
                     </div>
                   </button>
@@ -326,7 +320,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
               本月预计发薪：{totalMonthlyPayroll.toFixed(1)} 万
             </span>
             <span className="text-[#664F3B]">
-              辞退赔 1 月薪 · 普通员工士气 -3~5 · 辞退初始五位元老士气大降 -18~22 · 士气 ≥ 90 免疫挖角与离职
+              辞退赔1月薪（普通士气-3~5 / 元老-18~22）· 士气≥90防离职
             </span>
           </div>
         </div>

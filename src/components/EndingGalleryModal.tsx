@@ -34,6 +34,7 @@ import {
 import { audioEngine } from '../engine/audioEngine';
 import { AchievementMedalBadge } from './AchievementPopupModal';
 import { ComicStamp } from './ComicVisuals';
+import { CreditsAnimationPlayer } from './CreditsAnimationPlayer';
 
 interface EndingGalleryModalProps {
   open: boolean;
@@ -282,7 +283,7 @@ export function EndingGalleryModal({
             <Clapperboard className="h-4 w-4 text-[#9B2C2C]" />
             视频收藏
             <span className="rounded-full bg-[#9B2C2C] px-2 py-0.5 text-[10px] text-white">
-              1 部
+              2 部
             </span>
           </button>
 
@@ -616,6 +617,8 @@ export function EndingGalleryModal({
                   )}
                 </div>
               </div>
+              {/* Video 2: 结尾制作组演职员表动画 */}
+              <CreditsAnimationPlayer active={open && mainTab === 'VIDEOS'} />
             </div>
           </div>
         )}

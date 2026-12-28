@@ -81,7 +81,6 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
     staff,
     buffInventory,
     metrics,
-    turn,
   } = state;
 
   const flipsRemaining = Math.max(0, projectFlipQuota - projectFlipsUsed);
@@ -121,8 +120,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                 已翻牌 {projectFlipsUsed} / {projectFlipQuota} 张
               </span>
             </div>
-            <p className="mt-1 text-xs font-bold text-[#664F3B]">
-              桌面共发 10 份密封标书，按当前 {state.companyScaleTier} 档规模本月可翻开 <strong>{projectFlipQuota} 张</strong>（在建上限 {activeProjects.length}/{maxActiveProjects} · 大单口碑 ≥ 45 · 超级大单口碑 ≥ 65）。外部单分 <strong>政府单</strong>（高额必竞标·需合规≥50·次月锁人·完工先付9成·考核+2~3）与 <strong>企业单</strong>（35%概率延期1–3月回款·考核+2~3）。{turn <= 12 ? '第 1 年外包管理单较常见。' : '第 2 年高毛利自研及系列二期单增多。'}
+            <p className="mt-1 text-[11px] font-bold text-[#664F3B]">
+              本月可翻 <strong>{projectFlipQuota}/10</strong> 张 · 在建 {activeProjects.length}/{maxActiveProjects} · 政府单合规≥50/次月锁人 · 企业单35%延期回款
             </p>
           </div>
 
@@ -480,9 +479,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         )}
                       </div>
 
-                      <p className="mt-1 line-clamp-2 text-[11px] font-medium text-[#5C4532]">
-                        {opp.description}
-                      </p>
+                      {/* Compact card: omit verbose lore description */}
 
                       {/* Financials */}
                       <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
@@ -1169,13 +1166,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         2. 资金投入档位
                       </div>
                       {outsourced ? (
-                        <div className="mt-2.5 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] p-3 text-xs">
-                          <div className="font-black text-[#322318]">
-                            🔒 固定标准合同结算
-                          </div>
-                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#5C4532]">
-                            外包项目按协议价固定履约，无「砸钱加速」或「抠门省钱」选项。
-                          </p>
+                        <div className="mt-2 rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] p-2.5 text-[11px] font-bold text-[#5C4532]">
+                          🔒 外包项目固定协议结算（无加速/省钱选项）
                         </div>
                       ) : (
                         <>
@@ -1232,14 +1224,9 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       </div>
 
                       {isOutsourcing ? (
-                        <div className="mt-2.5 rounded-xl border-2 border-dashed border-[#9B2C2C]/60 bg-[#FDF2EE] p-3 text-xs">
-                          <div className="flex items-center gap-1 font-black text-[#8C1D18]">
-                            <Lock className="h-3.5 w-3.5" />
-                            人力外包项目禁止使用道具
-                          </div>
-                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#6E2D28]">
-                            人力驻场外包按合同考勤人月结算，不可贴入任何加速或合规道具。
-                          </p>
+                        <div className="mt-2 rounded-xl border-2 border-dashed border-[#9B2C2C]/60 bg-[#FDF2EE] p-2.5 text-[11px] font-black text-[#8C1D18]">
+                          <Lock className="mr-1 inline h-3.5 w-3.5" />
+                          人力外包禁止使用道具
                         </div>
                       ) : (
                         <>

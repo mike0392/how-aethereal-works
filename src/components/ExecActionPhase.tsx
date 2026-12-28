@@ -65,7 +65,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '商务接待',
     costBadge: '-25 HP · -5万',
     effectText:
-      '得 1 张【供应商友情折扣券】并降伙伴梦游；5–10% 概率升级 KTV/赛马狂欢（花10万、降1–5合规、不扣口碑，下月 100% 免疫梦游且外包成本 -5%）。',
+      '得【供应商折扣券】并降梦游；8% 升级狂欢（共花10万、合规-1~5，下月免梦游且外包-5%）。',
     sketchSrc: '/images/actions/biz_reception.jpg',
     sketchSubtitle: '觥筹交错 · 生态商务接待',
     icon: Utensils,
@@ -75,8 +75,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'BEG_FUNDS',
     title: '出去化缘',
     costBadge: '-15 HP',
-    effectText:
-      '随当前市场口碑增长化缘现金（最高 50 万），小幅消耗口碑 -2 或考核 -3。',
+    effectText: '按口碑化缘现金（最高 50 万），口碑 -2 或考核 -3。',
     sketchSrc: '/images/actions/beg_funds.jpg',
     sketchSubtitle: '奔走集团与园区 · 化缘救急',
     icon: HandCoins,
@@ -86,7 +85,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'PR_PROMOTION',
     title: '投身活动 · 企业宣传',
     costBadge: '-20 HP',
-    effectText: '出席峰会路演与科技媒体专访，稳步提升市场口碑 +3~6 点！',
+    effectText: '市场口碑 +3~6。',
     sketchSrc: '/images/actions/pr_promotion.jpg',
     sketchSubtitle: '科技峰会演讲 · 品牌出圈',
     icon: Megaphone,
@@ -96,8 +95,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'REST_RECOVER',
     title: '闭关休息 / 摸鱼回血',
     costBadge: '0 HP',
-    effectText:
-      '恢复 +50 HP（不增加士气）；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！',
+    effectText: '精力 +50 HP；15% 触发团建（-2万、士气 +10）。',
     sketchSrc: '/images/actions/rest_recover.jpg',
     sketchSubtitle: '偷得浮生半日闲 · 泡茶回血',
     icon: Coffee,
@@ -107,8 +105,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'HQ_MEETING',
     title: '和母公司开会疏通关系',
     costBadge: '-30 HP',
-    effectText:
-      '向集团总部主动汇报并疏通内控关系：审计合规 +10、内部考核 +5，且有 10% 概率获母公司注资（最高 50 万）！',
+    effectText: '合规 +10、考核 +5；10% 获母公司注资（最高 50 万）。',
     sketchSrc: '/images/actions/hq_meeting.jpg',
     sketchSubtitle: '集团总部会议室 · 汇报疏通',
     icon: Building2,
@@ -118,8 +115,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'EMBEZZLE_LOTTERY',
     title: '挪用公款进入公海赌博',
     costBadge: '-10 HP · 合规-5 · 需现金>50万',
-    effectText:
-      '极度危险的高风险博弈：0.5% 狂赚 100 倍（+5000万）、12% 翻倍（+50万）、28% 保本无事、59.5% 血本无归（-50万）！',
+    effectText: '0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 亏 50 万。',
     sketchSrc: '/images/actions/embezzle_lottery.jpg',
     sketchSubtitle: '公海豪华赌船 · 孤注一掷',
     icon: Dices,
@@ -129,8 +125,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'WORKOUT',
     title: '锻炼身体 · 体能升级',
     costBadge: '-30 HP',
-    effectText:
-      '强身健体突破极限：永久提升领导精力上限 +5 HP，且下个月可执行 3 次领导行动！',
+    effectText: '精力上限永久 +5，下月行动次数增至 3 次。',
     sketchSrc: '/images/actions/workout.jpg',
     sketchSubtitle: '维多利亚公园晨跑 · 力量突破',
     icon: Activity,
@@ -277,11 +272,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               🧭 阶段 5：领导行动台（本月可用 {actionsLeft} / {execActionsLimitThisTurn} 次）
             </h1>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              当前领导精力：
-              <span className="mx-1 font-black text-[#2E6B5E]">
-                {metrics.bossHp} / {metrics.maxBossHp} HP
-              </span>
-              · 若精力 &lt; 0 将立刻送医（内部考核 -10），即使本回合还有行动点也立即作废！
+              精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（考核 -10）
             </p>
           </div>
 
@@ -317,9 +308,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                 sceneKey={previewCard ? previewCard.id : 'exec_default'}
                 title={previewCard ? previewCard.title : '总经理办公桌'}
                 subtitle={
-                  previewCard
-                    ? previewCard.sketchSubtitle
-                    : '维多利亚手账 · 静候领导决策'
+                  previewCard ? previewCard.sketchSubtitle : '静候领导决策'
                 }
                 className="aspect-[4/3] w-full"
               />
