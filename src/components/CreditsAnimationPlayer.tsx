@@ -2,38 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Play, Sparkles } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
 
-interface CreditSlide {
-  src: string;
-  tag: string;
-  title: string;
-}
-
-const CREDIT_SLIDES: CreditSlide[] = [
-  // 突发事件精选
-  { src: '/images/events/evt_boss_changed.jpg', tag: '突发事件', title: '上面儿换人啦' },
-  { src: '/images/events/evt_summit_allin.jpg', tag: '突发事件', title: '昨夜一场峰会，今早 All-in 新风口' },
-  { src: '/images/events/evt_hk_typhoon8.jpg', tag: '香港风云', title: '八号风球停工应急' },
-  { src: '/images/events/evt_hk_icac.jpg', tag: '香港风云', title: '廉政公署合规协查' },
-  { src: '/images/events/evt_hk_itib_fund.jpg', tag: '香港风云', title: '科创局专项资助落地' },
-  { src: '/images/events/evt_colorful_black.jpg', tag: '职场名场面', title: '五彩斑斓的黑' },
-  { src: '/images/events/evt_partner_ghosting.jpg', tag: '职场名场面', title: '验收前夜友商失联' },
-  // 荣誉成就精选
-  { src: '/images/achievements/ach_double_hundred.jpg', tag: '荣誉成就', title: '怎么做的业务 · 双百满分' },
-  { src: '/images/achievements/ach_six_fdes.jpg', tag: '荣誉成就', title: '组织变革基本落实' },
-  { src: '/images/achievements/ach_three_inhouse.jpg', tag: '荣誉成就', title: '自主可控 · 自研攻坚' },
-  { src: '/images/achievements/ach_trainee_academy.jpg', tag: '荣誉成就', title: '培训班开张' },
-  { src: '/images/achievements/ach_full_bonus.jpg', tag: '荣誉成就', title: '不过了？· 壕发年终奖' },
-  { src: '/images/achievements/ach_use_overtime.jpg', tag: '荣誉成就', title: '现在都挺卷的' },
-  { src: '/images/achievements/ach_fire_all_starters.jpg', tag: '荣誉成就', title: '剩下的路我一人走' },
-  // 运营天赋与结局画卷精选
-  { src: '/images/talents/talent_ops_master.jpg', tag: '运营天赋', title: '运营大师 · 羽扇轻摇' },
-  { src: '/images/talents/talent_dark_merchant.jpg', tag: '运营天赋', title: '暗黑商人 · 资本暗流' },
-  { src: '/images/talents/talent_super_leader.jpg', tag: '运营天赋', title: '超人领袖 · 亲自下场' },
-  { src: '/images/endings/end_steady_craft.jpg', tag: '通关结局', title: '小而美工坊 · 稳健长青' },
-  { src: '/images/endings/end_tech_titan.jpg', tag: '通关结局', title: '行业独角兽 · 商业霸主' },
-  { src: '/images/endings/end_dark_enterprise.jpg', tag: '隐藏结局', title: '黑暗企业 · 公海赌王帝国' },
-  { src: '/images/endings/end_ipo_bell.jpg', tag: '传奇结局', title: '主板上市 · 荣耀敲钟！' },
-  { src: '/images/achievements/ach_platinum_aethereal.jpg', tag: '白金殿堂', title: '何以美好 · 全成就达成' },
+/**
+ * 精选 9 张最具代表性的事件 / 成就 / 结局手绘原画（每张缓动展示约 5 秒，沉稳大气）
+ */
+const CREDIT_SLIDES: string[] = [
+  '/images/events/evt_boss_changed.jpg',
+  '/images/events/evt_hk_typhoon8.jpg',
+  '/images/events/evt_hk_icac.jpg',
+  '/images/achievements/ach_double_hundred.jpg',
+  '/images/achievements/ach_six_fdes.jpg',
+  '/images/achievements/ach_full_bonus.jpg',
+  '/images/talents/talent_ops_master.jpg',
+  '/images/endings/end_ipo_bell.jpg',
+  '/images/achievements/ach_platinum_aethereal.jpg',
 ];
 
 const MIKE_ROLES: { role: string; name: string }[] = [
@@ -63,6 +44,270 @@ const SCROLL_DURATION_SEC = 38;
 const FINALE_HOLD_SEC = 7;
 const TOTAL_DURATION_SEC = SCROLL_DURATION_SEC + FINALE_HOLD_SEC;
 
+/**
+ * 沉稳厚重的电影片尾管弦乐合成器（D 小调庄严慢板 · 低音提琴 + 圆号铜管铺底 + 抒情大提琴主旋律 + 柔和定音鼓）
+ * 纯 Web Audio 合成，手机/平板/PC 零加载延迟，点击播放手势内同步启动。
+ */
+class EdSolemnMusicEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private delayNode: DelayNode | null = null;
+  private timerId: number | null = null;
+  private stepIdx = 0;
+  private running = false;
+
+  // 8 小节庄严厚重和声进行（每步 1 拍 ≈ 0.9s，约 66 BPM，每和弦 4 拍）
+  // Dm -> Bbmaj7 -> Gm7 -> A7sus4/A7 -> F -> C/E -> Bb -> A7/Dm
+  private readonly chords: { bass: number; pad: number[]; melody: number[] }[] = [
+    { bass: 73.42, pad: [146.83, 174.61, 220.0], melody: [293.66, 0, 329.63, 349.23] }, // Dm (D2 / D3-F3-A3)
+    { bass: 58.27, pad: [116.54, 174.61, 220.0], melody: [329.63, 0, 293.66, 261.63] }, // Bbmaj7
+    { bass: 98.0, pad: [146.83, 196.0, 233.08], melody: [293.66, 0, 261.63, 220.0] },   // Gm7
+    { bass: 55.0, pad: [110.0, 164.81, 220.0], melody: [220.0, 0, 0, 246.94] },          // A5 / A
+    { bass: 87.31, pad: [130.81, 174.61, 220.0], melody: [261.63, 0, 293.66, 329.63] }, // F
+    { bass: 82.41, pad: [130.81, 164.81, 196.0], melody: [329.63, 0, 293.66, 261.63] }, // C/E
+    { bass: 58.27, pad: [116.54, 146.83, 174.61], melody: [233.08, 0, 261.63, 220.0] }, // Bb
+    { bass: 55.0, pad: [110.0, 146.83, 174.61], melody: [196.0, 0, 174.61, 146.83] },   // Dm/A -> D
+  ];
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.0001;
+
+      // 柔和大厅混响感（低通反馈延迟）
+      this.delayNode = this.ctx.createDelay(1.0);
+      this.delayNode.delayTime.value = 0.36;
+      const fbGain = this.ctx.createGain();
+      fbGain.gain.value = 0.28;
+      const wetFilter = this.ctx.createBiquadFilter();
+      wetFilter.type = 'lowpass';
+      wetFilter.frequency.value = 900;
+      const wetGain = this.ctx.createGain();
+      wetGain.gain.value = 0.35;
+
+      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.connect(this.delayNode);
+      this.delayNode.connect(wetFilter);
+      wetFilter.connect(fbGain);
+      fbGain.connect(this.delayNode);
+      wetFilter.connect(wetGain);
+      wetGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public start(resetPosition = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    if (resetPosition) {
+      this.stepIdx = 0;
+    }
+    if (this.running) return;
+    this.running = true;
+
+    const now = ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+    this.masterGain.gain.exponentialRampToValueAtTime(0.32, now + 1.2);
+
+    const beatMs = 920; // ~65 BPM 沉稳庄重节奏
+    this.playStep();
+    this.timerId = window.setInterval(() => {
+      this.playStep();
+    }, beatMs);
+  }
+
+  public pause(): void {
+    if (!this.running) return;
+    this.running = false;
+    if (this.timerId !== null) {
+      window.clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+    }
+  }
+
+  public reset(): void {
+    this.pause();
+    this.stepIdx = 0;
+  }
+
+  public dispose(): void {
+    this.pause();
+    if (this.ctx) {
+      void this.ctx.close();
+      this.ctx = null;
+      this.masterGain = null;
+      this.delayNode = null;
+    }
+  }
+
+  private playStep(): void {
+    if (!this.ctx || !this.masterGain || !this.running) return;
+    const now = this.ctx.currentTime;
+    const beatSec = 0.92;
+    const barIdx = Math.floor(this.stepIdx / 4) % this.chords.length;
+    const beatInBar = this.stepIdx % 4;
+    const chord = this.chords[barIdx];
+
+    // 每小节第一拍：厚重低音提琴 + 温暖铜管/圆号和弦铺底 + 柔和定音鼓
+    if (beatInBar === 0) {
+      this.triggerDeepBass(chord.bass, now, beatSec * 3.9);
+      this.triggerTimpani(chord.bass, now);
+      for (const freq of chord.pad) {
+        this.triggerHornPad(freq, now, beatSec * 3.85);
+      }
+    }
+
+    // 第 3 拍轻微低音脉冲，增强沉稳律动感
+    if (beatInBar === 2) {
+      this.triggerTimpani(chord.bass * 1.5, now, 0.14);
+    }
+
+    // 抒情大提琴/圆号中音主旋律
+    const melFreq = chord.melody[beatInBar];
+    if (melFreq > 0) {
+      const dur = beatInBar === 0 ? beatSec * 1.9 : beatSec * 1.15;
+      this.triggerCelloMelody(melFreq, now, dur);
+    }
+
+    this.stepIdx += 1;
+  }
+
+  private triggerDeepBass(freq: number, start: number, dur: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    // 双层低音：Sawtooth 低通 + Sine 亚低音，塑造厚重浑厚底座
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, start);
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq, start);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(240, start);
+    filter.Q.value = 1.1;
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.36, start + 0.32);
+    gain.gain.setValueAtTime(0.32, start + dur - 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(start);
+    osc2.start(start);
+    osc1.stop(start + dur + 0.05);
+    osc2.stop(start + dur + 0.05);
+  }
+
+  private triggerHornPad(freq: number, start: number, dur: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, start);
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 1.003, start); // 轻微失谐营造弦乐铜管群奏厚度
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(480, start);
+    filter.frequency.linearRampToValueAtTime(640, start + dur * 0.45);
+    filter.frequency.linearRampToValueAtTime(380, start + dur);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.11, start + 0.65);
+    gain.gain.setValueAtTime(0.095, start + dur - 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(start);
+    osc2.start(start);
+    osc1.stop(start + dur + 0.05);
+    osc2.stop(start + dur + 0.05);
+  }
+
+  private triggerCelloMelody(freq: number, start: number, dur: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, start);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(760, start);
+    filter.Q.value = 1.6;
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.15, start + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+  }
+
+  private triggerTimpani(freq: number, start: number, peak = 0.28): void {
+    if (!this.ctx || !this.masterGain) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    const base = Math.max(46, Math.min(95, freq));
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(base * 1.45, start);
+    osc.frequency.exponentialRampToValueAtTime(base, start + 0.14);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(160, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.1);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(start);
+    osc.stop(start + 1.15);
+  }
+}
+
 interface CreditsAnimationPlayerProps {
   active: boolean;
 }
@@ -74,16 +319,33 @@ export function CreditsAnimationPlayer({
   const [elapsedSec, setElapsedSec] = useState(0);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
+  const edMusicRef = useRef<EdSolemnMusicEngine | null>(null);
 
-  // 切换页签或关闭弹窗时自动暂停
+  const getMusic = () => {
+    if (!edMusicRef.current) {
+      edMusicRef.current = new EdSolemnMusicEngine();
+    }
+    return edMusicRef.current;
+  };
+
+  // 组件卸载时彻底释放片尾音乐引擎
+  useEffect(() => {
+    return () => {
+      edMusicRef.current?.dispose();
+      edMusicRef.current = null;
+    };
+  }, []);
+
+  // 切换页签或关闭弹窗时自动暂停画面与片尾音乐
   useEffect(() => {
     if (!active) {
       setPlaying(false);
       lastTsRef.current = null;
+      edMusicRef.current?.pause();
     }
   }, [active]);
 
-  // 60fps 丝滑动画驱动（手机/平板/PC 全端流畅）
+  // 60fps 丝滑动画驱动
   useEffect(() => {
     if (!playing) {
       if (rafRef.current !== null) {
@@ -105,6 +367,7 @@ export function CreditsAnimationPlayer({
         const next = prev + dt;
         if (next >= TOTAL_DURATION_SEC) {
           setPlaying(false);
+          edMusicRef.current?.pause();
           return TOTAL_DURATION_SEC;
         }
         return next;
@@ -128,36 +391,42 @@ export function CreditsAnimationPlayer({
     ? Math.min(1, (elapsedSec - (SCROLL_DURATION_SEC - 1.2)) / 1.8)
     : 0;
 
-  // 左侧轮播当前与下一张截图索引
+  // 左侧精简插图缓慢轮播（每张约 5 秒）
   const slideDuration = TOTAL_DURATION_SEC / CREDIT_SLIDES.length;
   const slideIdx = Math.min(
     CREDIT_SLIDES.length - 1,
     Math.floor(elapsedSec / slideDuration),
   );
-  const currentSlide = CREDIT_SLIDES[slideIdx];
+  const currentSlideSrc = CREDIT_SLIDES[slideIdx];
   const slideLocalT = (elapsedSec % slideDuration) / slideDuration;
 
   const handleTogglePlay = () => {
-    audioEngine.playSfx('click');
     if (playing) {
       setPlaying(false);
+      edMusicRef.current?.pause();
     } else {
-      if (elapsedSec >= TOTAL_DURATION_SEC - 0.1) {
+      // 播放 ED 专属沉稳配乐时暂停大厅常规 BGM，避免双音轨冲突
+      if (audioEngine.getPrefs().bgmEnabled) {
+        audioEngine.setBgmEnabled(false);
+      }
+      const shouldReset = elapsedSec >= TOTAL_DURATION_SEC - 0.1;
+      if (shouldReset) {
         setElapsedSec(0);
       }
+      getMusic().start(shouldReset);
       setPlaying(true);
     }
   };
 
   const handleRestart = () => {
-    audioEngine.playSfx('click');
     setPlaying(false);
     setElapsedSec(0);
+    edMusicRef.current?.reset();
   };
 
   return (
     <div className="overflow-hidden rounded-2xl border-2 border-[#322318] bg-[#0B0A09] shadow-[5px_5px_0px_#322318]">
-      {/* Top Cinema Header */}
+      {/* Top Cinema Header: ED only */}
       <div className="flex items-center gap-2 border-b-2 border-[#C59449]/60 bg-[#2A1B10] px-4 py-2.5 text-[#FAF3E0] sm:px-5">
         <Sparkles className="h-4 w-4 shrink-0 text-[#F2C96B]" />
         <h3 className="font-octo-latin text-base font-black tracking-[0.2em] text-[#F7DF9C]">
@@ -176,39 +445,23 @@ export function CreditsAnimationPlayer({
             handleTogglePlay();
           }
         }}
-        aria-label={playing ? '点击暂停制作组动画' : '点击播放制作组动画'}
+        aria-label={playing ? '点击暂停 ED' : '点击播放 ED'}
         className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-black select-none"
       >
         <div className="grid h-full w-full grid-cols-12">
-          {/* LEFT 7 COLS: Event / Achievement / Ending Artwork Showcase */}
+          {/* LEFT 7 COLS: Clean Artwork Showcase (Slow Transition, No Text Overlay) */}
           <div className="relative col-span-7 h-full overflow-hidden border-r border-amber-300/20 bg-[#120C08]">
             <img
-              key={currentSlide.src}
-              src={currentSlide.src}
-              alt={currentSlide.title}
-              className="h-full w-full object-cover transition-transform duration-700 ease-out"
+              key={currentSlideSrc}
+              src={currentSlideSrc}
+              alt="ED 插画"
+              className="h-full w-full object-cover transition-opacity duration-1000 ease-in-out"
               style={{
-                transform: `scale(${1.02 + slideLocalT * 0.08})`,
+                transform: `scale(${1.02 + slideLocalT * 0.06})`,
                 opacity: elapsedSec === 0 && !playing ? 0.65 : 0.96,
               }}
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/35" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/65" />
-
-            {/* Subtle Vintage Caption Pill */}
-            <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="inline-block rounded-full border border-amber-300/60 bg-black/75 px-2 py-0.5 text-[9px] font-black tracking-wider text-amber-200 sm:text-[10px]">
-                  {currentSlide.tag}
-                </span>
-                <div className="font-storybook mt-1 truncate text-xs font-black text-[#FAF3E0] drop-shadow sm:text-sm">
-                  {currentSlide.title}
-                </div>
-              </div>
-              <span className="shrink-0 font-mono text-[10px] font-bold text-amber-200/70">
-                {String(slideIdx + 1).padStart(2, '0')} / {CREDIT_SLIDES.length}
-              </span>
-            </div>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/60" />
           </div>
 
           {/* RIGHT 5 COLS: Pure Black Background + White/Gold Slowly Scrolling Credits */}
@@ -319,10 +572,10 @@ export function CreditsAnimationPlayer({
             </span>
             <span className="mt-3 rounded-full border border-amber-300/75 bg-[#1D120A]/90 px-4 py-1.5 font-storybook text-xs font-black tracking-widest text-amber-100 shadow-lg sm:px-5 sm:text-sm">
               {elapsedSec > 0 && elapsedSec < TOTAL_DURATION_SEC - 0.1
-                ? '点击继续播放制作组动画'
+                ? '点击继续播放 ED'
                 : elapsedSec >= TOTAL_DURATION_SEC - 0.1
-                  ? '点击重播制作组动画'
-                  : '点击播放结尾制作组动画（45s）'}
+                  ? '点击重播 ED'
+                  : '点击播放 ED'}
             </span>
           </div>
         )}
@@ -338,13 +591,9 @@ export function CreditsAnimationPlayer({
         )}
       </div>
 
-      {/* Footer Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5EAD2] px-5 py-3 text-xs font-bold text-[#5C4532]">
-        <span>
-          🎬 制作组鸣谢：Mike Zhao · Antigravity · 特别鸣谢 Peter / CoCo / Leona / Rona / William
-          {playing ? '（轻点画面可暂停播放）' : ''}
-        </span>
-        {(playing || elapsedSec > 0) && (
+      {/* Minimal Footer Controls */}
+      {(playing || elapsedSec > 0) && (
+        <div className="flex items-center justify-end bg-[#F5EAD2] px-4 py-2">
           <button
             type="button"
             onClick={handleRestart}
@@ -352,8 +601,8 @@ export function CreditsAnimationPlayer({
           >
             重置到开头
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

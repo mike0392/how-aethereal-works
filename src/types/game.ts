@@ -752,4 +752,6 @@ export interface GameState {
   endingReason: string | null;
   /** 月结产生的通关/淘汰结局先暂缓弹窗，待玩家观看完当月 30 天滚动月结并点击确认后再揭晓 */
   endingDeferredUntilReportAck?: boolean;
+  /** 本局是否使用过后台调试器（使用过则禁止上传至线上排行榜） */
+  usedDebug?: boolean;
 }

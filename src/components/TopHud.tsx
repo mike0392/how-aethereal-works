@@ -34,21 +34,31 @@ interface TopHudProps {
   onToggleSfx: () => void;
 }
 
-const NORMAL_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结' },
-  { id: 'HR', step: 2, label: '人事' },
-  { id: 'PROJECTS', step: 3, label: '项目' },
-  { id: 'EVENT', step: 4, label: '事件' },
-  { id: 'EXEC_ACTION', step: 5, label: '行动' },
+const NORMAL_PHASE_STEPS: {
+  id: TurnPhase;
+  step: number;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结' },
+  { id: 'HR', step: 2, label: '人事调配', shortLabel: '人事' },
+  { id: 'PROJECTS', step: 3, label: '项目运筹', shortLabel: '项目' },
+  { id: 'EVENT', step: 4, label: '突发事件', shortLabel: '事件' },
+  { id: 'EXEC_ACTION', step: 5, label: '领导行动', shortLabel: '行动' },
 ];
 
-const TALENT_PHASE_STEPS: { id: TurnPhase; step: number; label: string }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结' },
-  { id: 'TALENT', step: 2, label: '天赋' },
-  { id: 'HR', step: 3, label: '人事' },
-  { id: 'PROJECTS', step: 4, label: '项目' },
-  { id: 'EVENT', step: 5, label: '事件' },
-  { id: 'EXEC_ACTION', step: 6, label: '行动' },
+const TALENT_PHASE_STEPS: {
+  id: TurnPhase;
+  step: number;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结' },
+  { id: 'TALENT', step: 2, label: '运营天赋', shortLabel: '天赋' },
+  { id: 'HR', step: 3, label: '人事调配', shortLabel: '人事' },
+  { id: 'PROJECTS', step: 4, label: '项目运筹', shortLabel: '项目' },
+  { id: 'EVENT', step: 5, label: '突发事件', shortLabel: '事件' },
+  { id: 'EXEC_ACTION', step: 6, label: '领导行动', shortLabel: '行动' },
 ];
 
 export function TopHud({
@@ -130,7 +140,7 @@ export function TopHud({
   return (
     <header className="octo-hud sticky top-0 z-30 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-2.5 py-1.5 sm:px-4">
-        {/* Row 1: Compact Month + Risk Pill & Minimal Icon Controls */}
+        {/* Row 1: Compact Month + Audit Risk Pill & Minimal Icon Controls */}
         <div className="flex items-center justify-between gap-2 pb-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {/* Month Pill */}
@@ -139,23 +149,27 @@ export function TopHud({
                 FY{fiscalYear}·{monthInYear}月
               </span>
               <span className="tabular-nums text-amber-100/90">
+                <span className="hidden sm:inline">第 </span>
                 {displayTurn}/{maxTurns}
+                <span className="hidden sm:inline"> 回合</span>
               </span>
             </div>
 
-            {/* Audit Risk Pill */}
+            {/* Unclosed Audit Risks Pill */}
             <div
-              className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black ${
+              className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${
                 auditRisks.length >= 4
                   ? 'border-red-400 bg-red-950/85 text-red-200'
                   : auditRisks.length > 0
                     ? 'border-amber-400/75 bg-amber-950/75 text-amber-200'
                     : 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
               }`}
-              title="未闭环台账隐患数（季末/年末抽查清算）"
+              title="后台台账隐患队列将在季度/年度审计时翻牌清算；零隐患通过奖励合规 +5。"
             >
               <AlertTriangle className="h-3 w-3 shrink-0" />
-              <span className="tabular-nums">隐患 {auditRisks.length}</span>
+              <span className="tabular-nums">
+                <span className="hidden sm:inline">未闭环</span>隐患：{auditRisks.length} 条
+              </span>
             </div>
           </div>
 
@@ -211,11 +225,11 @@ export function TopHud({
           </div>
         </div>
 
-        {/* Row 2: Ultra-Compact 6 Metrics (Mobile 3×2 / Desktop 6×1; HP & Reputation numeric-only, no bars) */}
+        {/* Row 2: Compact 6 Metrics (Mobile 3×2 / Desktop 6×1) — Liquid Bars with Inline value/max */}
         <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
           {/* 1. Cash */}
           <div
-            className={`octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1 ${
+            className={`octo-metric-card flex flex-col justify-between rounded-lg px-2 py-1 ${
               metrics.cash < 0
                 ? 'border-red-400 ring-1 ring-red-500'
                 : metrics.cash < 40
@@ -223,122 +237,141 @@ export function TopHud({
                   : ''
             }`}
           >
-            <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
-              <span className="flex items-center gap-0.5">
+            <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-[#EBD8B5]">
+              <span className="flex shrink-0 items-center gap-0.5">
                 <Wallet className="h-3 w-3 text-emerald-400" />
-                现金
+                账面现金
               </span>
-              {negativeCashStreak > 0 ? (
-                <span className="rounded bg-red-600 px-1 text-[9px] font-black text-white">
-                  负{negativeCashStreak}/3
-                </span>
-              ) : pendingRecTotal > 0 ? (
-                <span
-                  className="text-[9px] font-bold text-amber-300"
-                  title="在途应收账款"
-                >
-                  +{pendingRecTotal}
-                </span>
-              ) : null}
-            </div>
-            <div
-              className={`text-xs font-black leading-tight tabular-nums sm:text-sm ${
-                metrics.cash < 0 ? 'text-red-400' : 'text-[#FAF3E0]'
-              }`}
-            >
-              {metrics.cash}
-              <span className="ml-0.5 text-[10px] font-bold text-amber-200/80">
-                万
-              </span>
-            </div>
-          </div>
-
-          {/* 2. KPI (with slim bar) */}
-          <CompactBarMetric
-            icon={<Target className="h-3 w-3 text-sky-300" />}
-            label="考核"
-            value={metrics.kpi}
-            barClass={metrics.kpi < 60 ? 'bg-red-500' : 'bg-[#6495B8]'}
-            thresholdMark={60}
-            danger={metrics.kpi < 60}
-          />
-
-          {/* 3. Compliance (with slim bar) */}
-          <CompactBarMetric
-            icon={<ShieldCheck className="h-3 w-3 text-purple-300" />}
-            label="合规"
-            value={metrics.compliance}
-            barClass={
-              metrics.compliance < 20 || lowComplianceStreak > 0
-                ? 'bg-red-500'
-                : metrics.compliance < 35
-                  ? 'bg-amber-500'
-                  : 'bg-[#9476A8]'
-            }
-            thresholdMark={20}
-            badge={
-              lowComplianceStreak > 0 ? `险${lowComplianceStreak}/2` : undefined
-            }
-            danger={metrics.compliance < 20 || lowComplianceStreak > 0}
-          />
-
-          {/* 4. Morale (with slim bar) */}
-          <CompactBarMetric
-            icon={<Heart className="h-3 w-3 text-rose-300" />}
-            label="士气"
-            value={metrics.morale}
-            barClass={
-              metrics.morale >= 90
-                ? 'bg-emerald-400'
-                : metrics.morale < 30
-                  ? 'bg-red-500'
-                  : 'bg-[#D97B73]'
-            }
-            thresholdMark={20}
-            badge={metrics.morale >= 90 ? '稳' : undefined}
-            badgePositive
-            danger={metrics.morale < 25}
-          />
-
-          {/* 5. Reputation (Numeric ONLY — no bar) */}
-          <div className="octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1">
-            <div className="flex items-center gap-0.5 text-[10px] font-bold text-[#EBD8B5]">
-              <Sparkles className="h-3 w-3 text-amber-300" />
-              <span>口碑</span>
-            </div>
-            <div className="text-xs font-black leading-tight tabular-nums text-amber-200 sm:text-sm">
-              {metrics.reputation}
-            </div>
-          </div>
-
-          {/* 6. Boss HP (Numeric ONLY — no bar) */}
-          <div
-            className={`octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1 ${
-              state.bossHospitalizedThisTurn ? 'border-red-400' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
-              <span className="flex items-center gap-0.5">
-                <BatteryCharging className="h-3 w-3 text-emerald-300" />
-                精力
-              </span>
-              {state.bossHospitalizedThisTurn && (
-                <span className="rounded bg-red-600 px-1 text-[9px] font-black text-white">
-                  住院
+              {negativeCashStreak > 0 && (
+                <span className="shrink-0 rounded bg-red-600 px-1 text-[9px] font-black text-white">
+                  负债{negativeCashStreak}/3
                 </span>
               )}
             </div>
-            <div
-              className={`text-xs font-black leading-tight tabular-nums sm:text-sm ${
-                metrics.bossHp <= 25 ? 'text-red-400' : 'text-emerald-200'
-              }`}
-            >
-              {metrics.bossHp}
-              <span className="text-[10px] font-bold text-amber-200/70">
-                /{metrics.maxBossHp}
+            <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-1">
+              <span
+                className={`text-xs font-black leading-tight tabular-nums sm:text-sm ${
+                  metrics.cash < 0 ? 'text-red-400' : 'text-[#FAF3E0]'
+                }`}
+              >
+                {metrics.cash}
+                <span className="ml-0.5 text-[10px] font-bold text-amber-200/80">
+                  万
+                </span>
               </span>
+              {pendingRecTotal > 0 && (
+                <span
+                  className="rounded bg-amber-500/25 px-1 text-[9px] font-black text-amber-200 tabular-nums"
+                  title="政府 10% 尾款及企业延期回款，到期自动入账"
+                >
+                  在途 {pendingRecTotal}万
+                </span>
+              )}
             </div>
           </div>
+
+          {/* 2. KPI (Liquid Bar with value/max inside + <60 danger hint) */}
+          <LiquidGaugeMetric
+            icon={<Target className="h-3 w-3 text-sky-300" />}
+            label="内部考核分"
+            shortLabel="考核"
+            value={metrics.kpi}
+            max={100}
+            gradient={
+              metrics.kpi < 60
+                ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
+                : 'linear-gradient(90deg, #2B5B84 0%, #5CA4D6 45%, #8CC8F0 55%, #2B5B84 100%)'
+            }
+            thresholdMark={60}
+            hint={metrics.kpi < 60 ? '<60免职!' : '底线60'}
+            hintTone={metrics.kpi < 60 ? 'danger' : 'muted'}
+          />
+
+          {/* 3. Compliance (Liquid Bar with value/max inside + <20 danger hint) */}
+          <LiquidGaugeMetric
+            icon={<ShieldCheck className="h-3 w-3 text-purple-300" />}
+            label="审计合规值"
+            shortLabel="合规"
+            value={metrics.compliance}
+            max={100}
+            gradient={
+              metrics.compliance < 20 || lowComplianceStreak > 0
+                ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #FCA5A5 55%, #991B1B 100%)'
+                : metrics.compliance < 35
+                  ? 'linear-gradient(90deg, #B45309 0%, #F59E0B 45%, #FCD34D 55%, #B45309 100%)'
+                  : 'linear-gradient(90deg, #5B3E78 0%, #966FD6 45%, #B794F4 55%, #5B3E78 100%)'
+            }
+            thresholdMark={20}
+            hint={
+              lowComplianceStreak > 0
+                ? `红线${lowComplianceStreak}/2`
+                : metrics.compliance < 20
+                  ? '<20熔断!'
+                  : '红线20'
+            }
+            hintTone={
+              lowComplianceStreak > 0 || metrics.compliance < 20
+                ? 'danger'
+                : 'muted'
+            }
+          />
+
+          {/* 4. Morale (Liquid Bar with value/max inside) */}
+          <LiquidGaugeMetric
+            icon={<Heart className="h-3 w-3 text-rose-300" />}
+            label="团队士气"
+            shortLabel="士气"
+            value={metrics.morale}
+            max={100}
+            gradient={
+              metrics.morale >= 90
+                ? 'linear-gradient(90deg, #166534 0%, #34D399 45%, #6EE7B7 55%, #166534 100%)'
+                : metrics.morale < 30
+                  ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
+                  : 'linear-gradient(90deg, #9F3A38 0%, #E07A73 45%, #F2A29B 55%, #9F3A38 100%)'
+            }
+            thresholdMark={20}
+            hint={
+              metrics.morale < 25
+                ? '<20离职潮!'
+                : metrics.morale >= 90
+                  ? '≥90防离职'
+                  : undefined
+            }
+            hintTone={metrics.morale >= 90 ? 'positive' : 'danger'}
+          />
+
+          {/* 5. Reputation (Restored Liquid Bar with value/max inside) */}
+          <LiquidGaugeMetric
+            icon={<Sparkles className="h-3 w-3 text-amber-300" />}
+            label="市场口碑"
+            shortLabel="口碑"
+            value={metrics.reputation}
+            max={100}
+            gradient="linear-gradient(90deg, #9A630F 0%, #E5A93C 45%, #FDE68A 55%, #9A630F 100%)"
+          />
+
+          {/* 6. Boss HP (Restored Liquid Bar with value/max inside) */}
+          <LiquidGaugeMetric
+            icon={<BatteryCharging className="h-3 w-3 text-emerald-300" />}
+            label="领导精力"
+            shortLabel="精力"
+            value={metrics.bossHp}
+            max={metrics.maxBossHp}
+            gradient={
+              metrics.bossHp <= 25
+                ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
+                : 'linear-gradient(90deg, #1E6B4B 0%, #48A878 45%, #7CD6A8 55%, #1E6B4B 100%)'
+            }
+            hint={
+              state.bossHospitalizedThisTurn
+                ? '住院中'
+                : metrics.bossHp <= 20
+                  ? '防过劳!'
+                  : undefined
+            }
+            hintTone="danger"
+          />
         </div>
 
         {/* Row 3: Slim Phase Step Bar */}
@@ -376,8 +409,15 @@ export function TopHud({
                 >
                   {isTalentStep && allBranchTechsUnlocked ? '✓' : item.step}
                 </span>
-                <span className="font-storybook truncate">
-                  {isTalentStep && allBranchTechsUnlocked ? '天赋·满' : item.label}
+                <span className="font-storybook truncate sm:hidden">
+                  {isTalentStep && allBranchTechsUnlocked
+                    ? '天赋·满'
+                    : item.shortLabel}
+                </span>
+                <span className="font-storybook hidden truncate sm:inline">
+                  {isTalentStep && allBranchTechsUnlocked
+                    ? '运营天赋·全满'
+                    : item.label}
                 </span>
               </>
             );
@@ -508,65 +548,75 @@ export function TopHud({
   );
 }
 
-function CompactBarMetric({
+function LiquidGaugeMetric({
   icon,
   label,
+  shortLabel,
   value,
-  barClass,
+  max,
+  gradient,
   thresholdMark,
-  badge,
-  badgePositive,
-  danger,
+  hint,
+  hintTone = 'danger',
 }: {
   icon: React.ReactNode;
   label: string;
+  shortLabel: string;
   value: number;
-  barClass: string;
+  max: number;
+  gradient: string;
   thresholdMark?: number;
-  badge?: string;
-  badgePositive?: boolean;
-  danger?: boolean;
+  hint?: string;
+  hintTone?: 'danger' | 'positive' | 'muted';
 }) {
-  const pct = Math.max(0, Math.min(100, value));
+  const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
   return (
-    <div className="octo-metric-card flex flex-col justify-center rounded-lg px-2 py-1">
-      <div className="flex items-center justify-between text-[10px] font-bold text-[#EBD8B5]">
-        <span className="flex items-center gap-0.5">
+    <div className="octo-metric-card flex flex-col justify-between rounded-lg px-2 py-1">
+      <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-[#EBD8B5]">
+        <span className="flex min-w-0 items-center gap-0.5 truncate">
           {icon}
-          {label}
+          <span className="truncate sm:hidden">{shortLabel}</span>
+          <span className="hidden truncate sm:inline">{label}</span>
         </span>
-        <span className="flex items-center gap-1">
-          {badge && (
-            <span
-              className={`rounded px-1 text-[8px] font-black ${
-                badgePositive
-                  ? 'bg-emerald-700 text-emerald-100'
-                  : 'bg-red-600 text-white'
-              }`}
-            >
-              {badge}
-            </span>
-          )}
+        {hint && (
           <span
-            className={`font-black tabular-nums ${
-              danger ? 'text-red-400' : 'text-[#FAF3E0]'
+            className={`shrink-0 rounded px-1 text-[8.5px] font-black leading-tight ${
+              hintTone === 'positive'
+                ? 'bg-emerald-700/90 text-emerald-100'
+                : hintTone === 'muted'
+                  ? 'border border-amber-300/35 bg-amber-950/75 text-amber-200/90'
+                  : 'bg-red-600/95 text-white'
             }`}
           >
-            {value}
+            {hint}
           </span>
-        </span>
+        )}
       </div>
-      <div className="relative mt-1 h-1.5 w-full overflow-hidden rounded-full border border-[#C59449]/35 bg-[#1B120B]">
+
+      {/* 加粗流水状容器 + 居中内嵌 当前/最大 数值 */}
+      <div className="liquid-gauge-track mt-1 h-[17px] w-full rounded-full border border-[#C59449]/50 bg-[#170F09]">
         <div
-          className={`h-full transition-all duration-300 ${barClass}`}
-          style={{ width: `${pct}%` }}
+          className="liquid-gauge-fill"
+          style={{
+            width: `${pct}%`,
+            backgroundImage: gradient,
+          }}
         />
         {thresholdMark !== undefined && (
           <div
-            className="absolute top-0 bottom-0 w-0.5 bg-amber-200/90"
+            className="pointer-events-none absolute top-0 bottom-0 z-[3] w-[1.5px] bg-amber-200/90"
             style={{ left: `${thresholdMark}%` }}
+            title={`警戒线 ${thresholdMark}`}
           />
         )}
+        <div
+          className="pointer-events-none absolute inset-0 z-[4] flex items-center justify-center text-[10px] font-black tracking-wide text-[#FFFDF5] tabular-nums"
+          style={{
+            textShadow: '0 1px 2px rgba(0,0,0,0.95), 0 0 4px rgba(0,0,0,0.8)',
+          }}
+        >
+          {value}/{max}
+        </div>
       </div>
     </div>
   );

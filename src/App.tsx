@@ -7,6 +7,7 @@ import { EventPhase } from './components/EventPhase';
 import { ExecActionPhase } from './components/ExecActionPhase';
 import { GameGuideModal } from './components/GameGuideModal';
 import { HrPhase } from './components/HrPhase';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { ProjectPhase } from './components/ProjectPhase';
 import { SettlementPhase } from './components/SettlementPhase';
 import { TechTreeModal } from './components/TechTreeModal';
@@ -43,6 +44,7 @@ import {
   loadGameState,
   saveGameState,
 } from './engine/gameReducer';
+import type { LeaderboardMode } from './engine/leaderboardApi';
 
 function initGameState() {
   return loadGameState() ?? createInitialGameState();
@@ -54,6 +56,12 @@ export function App() {
   const [openModeSelectOnTitle, setOpenModeSelectOnTitle] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardMode, setLeaderboardMode] =
+    useState<LeaderboardMode>('NORMAL');
+  const [leaderboardHighlightId, setLeaderboardHighlightId] = useState<
+    number | null
+  >(null);
   const [galleryStore, setGalleryStore] = useState<EndingGalleryStore>(() =>
     loadEndingGallery(),
   );
@@ -248,6 +256,13 @@ export function App() {
             audioEngine.playSfx('tab');
             setGalleryOpen(true);
           }}
+          onOpenLeaderboard={() => {
+            audioEngine.unlockAndStart();
+            audioEngine.playSfx('tab');
+            setLeaderboardMode('NORMAL');
+            setLeaderboardHighlightId(null);
+            setLeaderboardOpen(true);
+          }}
           autoOpenModeSelect={openModeSelectOnTitle}
           onModeSelectConsumed={() => setOpenModeSelectOnTitle(false)}
           unlockedEndingCount={unlockedEndingCount}
@@ -269,6 +284,12 @@ export function App() {
             setAchievementQueue([]);
             setAchievementStore(clearAchievementStore());
           }}
+        />
+        <LeaderboardModal
+          open={leaderboardOpen}
+          onClose={() => setLeaderboardOpen(false)}
+          initialMode={leaderboardMode}
+          highlightEntryId={leaderboardHighlightId}
         />
       </>
     );
@@ -340,6 +361,11 @@ export function App() {
         unlockedEndingCount={unlockedEndingCount}
         totalEndingCount={totalEndingCount}
         onOpenGallery={() => setGalleryOpen(true)}
+        onOpenLeaderboard={(mode, highlightId) => {
+          setLeaderboardMode(mode);
+          setLeaderboardHighlightId(highlightId ?? null);
+          setLeaderboardOpen(true);
+        }}
         onRequestNewGame={() => {
           setOpenModeSelectOnTitle(true);
           setShowTitle(true);
@@ -355,6 +381,12 @@ export function App() {
           setAchievementQueue([]);
           setAchievementStore(clearAchievementStore());
         }}
+      />
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        initialMode={leaderboardMode}
+        highlightEntryId={leaderboardHighlightId}
       />
       <AchievementPopupModal
         achievement={achievementQueue[0] ?? null}

@@ -9,9 +9,9 @@ import {
   Crown,
   Pencil,
   Play,
-  RotateCcw,
   Shield,
   Sparkles,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -36,6 +36,7 @@ interface TitleScreenProps {
   ) => void;
   onOpenGuide: () => void;
   onOpenGallery: () => void;
+  onOpenLeaderboard: () => void;
   autoOpenModeSelect?: boolean;
   onModeSelectConsumed?: () => void;
   unlockedEndingCount: number;
@@ -96,6 +97,7 @@ export function TitleScreen({
   onStartNew,
   onOpenGuide,
   onOpenGallery,
+  onOpenLeaderboard,
   autoOpenModeSelect = false,
   onModeSelectConsumed,
   unlockedEndingCount,
@@ -411,70 +413,92 @@ export function TitleScreen({
           </div>
         </div>
 
-        {/* Start Menu Actions: 继续游戏 / 开启新局 / 结局图鉴 / 游戏说明 */}
-        <div className="mt-5 flex w-full max-w-2xl flex-col flex-wrap items-stretch justify-center gap-3 sm:flex-row">
-          {hasProgress ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onContinue(normalizedName)}
-                className="octo-menu-btn group flex flex-1 flex-col items-center justify-center rounded-full px-6 py-3 text-amber-100"
-              >
-                <span className="font-storybook flex items-center gap-2 text-base font-black tracking-[0.16em] text-amber-200 group-hover:text-white">
-                  <Play className="h-4 w-4 fill-amber-300 text-amber-300" />
-                  继续游戏
-                </span>
-                <span className="mt-0.5 text-[11px] font-bold text-amber-200/75">
-                  {normalizedName} · {savedModeLabel} · FY{fiscalYear} 第 {displayTurn}/{savedState.maxTurns} 月 · 现金{' '}
-                  {savedState.metrics.cash}万
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenModeModal}
-                className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-6 py-3 text-amber-100/95"
-              >
-                <RotateCcw className="h-4 w-4 text-amber-300" />
-                <span className="font-storybook text-sm font-black tracking-[0.14em] group-hover:text-white">
-                  开启新局
-                </span>
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={handleOpenModeModal}
-              className="victorian-primary-btn flex-1 px-8 py-3.5 text-base tracking-[0.2em]"
-            >
-              <Sparkles className="h-5 w-5" />
-              踏上征程 · 开始新局
-            </button>
-          )}
-
+        {/* Start Menu Actions: 5 个固定等宽等高按键均匀排列 */}
+        <div className="mt-5 grid w-full max-w-4xl grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {/* 1. 新游戏 */}
           <button
             type="button"
-            onClick={onOpenGallery}
-            className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-5 py-3 text-amber-100/95"
+            onClick={handleOpenModeModal}
+            className="victorian-primary-btn flex h-[60px] w-full flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center"
           >
-            <BookMarked className="h-4 w-4 text-amber-300" />
-            <span className="font-storybook text-sm font-black tracking-[0.12em] group-hover:text-white">
-              内容收藏
+            <span className="font-storybook flex items-center justify-center gap-1.5 text-sm font-black tracking-[0.12em]">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              新游戏
             </span>
-            <span className="rounded-full border border-amber-300/60 bg-black/35 px-2 py-0.5 text-[10px] font-black text-amber-200">
-              结局 {unlockedEndingCount}/{totalEndingCount} · 成就{' '}
-              {unlockedAchievementCount}/{totalAchievementCount}
+            <span className="mt-0.5 max-w-full truncate text-[10px] font-bold opacity-90">
+              开启全新征程
             </span>
           </button>
 
+          {/* 2. 继续游戏 */}
+          <button
+            type="button"
+            disabled={!hasProgress}
+            onClick={() => hasProgress && onContinue(normalizedName)}
+            title={
+              hasProgress
+                ? `${normalizedName} · ${savedModeLabel} · FY${fiscalYear} 第 ${displayTurn}/${savedState.maxTurns} 月 · 现金 ${savedState.metrics.cash}万`
+                : '暂无进行中的存档'
+            }
+            className={`octo-menu-btn group flex h-[60px] w-full flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center ${
+              hasProgress
+                ? 'text-amber-100'
+                : 'cursor-not-allowed opacity-45 grayscale'
+            }`}
+          >
+            <span className="font-storybook flex items-center justify-center gap-1.5 text-sm font-black tracking-[0.12em] text-amber-200 group-hover:text-white">
+              <Play className="h-3.5 w-3.5 shrink-0 fill-amber-300 text-amber-300" />
+              继续游戏
+            </span>
+            <span className="mt-0.5 max-w-full truncate text-[10px] font-bold text-amber-200/75">
+              {hasProgress
+                ? `FY${fiscalYear} 第${displayTurn}月 · ${savedState.metrics.cash}万`
+                : '暂无存档'}
+            </span>
+          </button>
+
+          {/* 3. 内容收藏 */}
+          <button
+            type="button"
+            onClick={onOpenGallery}
+            className="octo-menu-btn group flex h-[60px] w-full flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center text-amber-100/95"
+          >
+            <span className="font-storybook flex items-center justify-center gap-1.5 text-sm font-black tracking-[0.12em] group-hover:text-white">
+              <BookMarked className="h-4 w-4 shrink-0 text-amber-300" />
+              内容收藏
+            </span>
+            <span className="mt-0.5 max-w-full truncate text-[10px] font-bold text-amber-200/80">
+              结局 {unlockedEndingCount}/{totalEndingCount} · 成就 {unlockedAchievementCount}/{totalAchievementCount}
+            </span>
+          </button>
+
+          {/* 4. 排行榜 */}
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            className="octo-menu-btn group flex h-[60px] w-full flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center text-amber-100/95"
+          >
+            <span className="font-storybook flex items-center justify-center gap-1.5 text-sm font-black tracking-[0.12em] group-hover:text-white">
+              <Trophy className="h-4 w-4 shrink-0 text-amber-300" />
+              排行榜
+            </span>
+            <span className="mt-0.5 max-w-full truncate text-[10px] font-bold text-amber-200/80">
+              四模式 TOP 10
+            </span>
+          </button>
+
+          {/* 5. 游戏说明 */}
           <button
             type="button"
             onClick={onOpenGuide}
-            className="octo-menu-btn group flex items-center justify-center gap-2 rounded-full px-6 py-3 text-amber-100/95"
+            className="octo-menu-btn group col-span-2 flex h-[60px] w-full flex-col items-center justify-center rounded-2xl px-2 py-1.5 text-center text-amber-100/95 sm:col-span-1"
           >
-            <BookOpen className="h-4 w-4 text-amber-300" />
-            <span className="font-storybook text-sm font-black tracking-[0.14em] group-hover:text-white">
+            <span className="font-storybook flex items-center justify-center gap-1.5 text-sm font-black tracking-[0.12em] group-hover:text-white">
+              <BookOpen className="h-4 w-4 shrink-0 text-amber-300" />
               游戏说明
+            </span>
+            <span className="mt-0.5 max-w-full truncate text-[10px] font-bold text-amber-200/80">
+              规则与玩法指南
             </span>
           </button>
         </div>

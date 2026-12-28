@@ -3,12 +3,16 @@ import {
   Award,
   BarChart3,
   BookMarked,
+  CheckCircle2,
   Crown,
   FileSpreadsheet,
+  Loader2,
   RotateCcw,
   Skull,
   Sparkles,
   TrendingUp,
+  Trophy,
+  Upload,
   Users,
 } from 'lucide-react';
 import {
@@ -29,6 +33,12 @@ import {
 import { evaluateFinalRun } from '../data/endings';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
+import {
+  getLeaderboardModeForState,
+  LEADERBOARD_MODE_MAP,
+  submitLeaderboardScore,
+  type LeaderboardMode,
+} from '../engine/leaderboardApi';
 import { roundMoney } from '../engine/monthlySimulator';
 import type {
   EndingType,
@@ -46,6 +56,10 @@ interface EndingModalProps {
   unlockedEndingCount?: number;
   totalEndingCount?: number;
   onOpenGallery?: () => void;
+  onOpenLeaderboard?: (
+    mode: LeaderboardMode,
+    highlightEntryId?: number | null,
+  ) => void;
   onRequestNewGame?: () => void;
 }
 
@@ -114,9 +128,22 @@ export function EndingModal({
   unlockedEndingCount = 0,
   totalEndingCount = 15,
   onOpenGallery,
+  onOpenLeaderboard,
   onRequestNewGame,
 }: EndingModalProps) {
   const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
+  const [submitCompanyName, setSubmitCompanyName] = useState<string>(
+    () => state.companyName || 'Aethereal',
+  );
+  const [submitStatus, setSubmitStatus] = useState<
+    'IDLE' | 'SUBMITTING' | 'DONE' | 'ERROR'
+  >('IDLE');
+  const [submitResult, setSubmitResult] = useState<{
+    qualified: boolean;
+    rank: number | null;
+    entryId: number | null;
+  } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (
     !state.ending ||
@@ -215,6 +242,42 @@ export function EndingModal({
     activeHeadcount > 0 ? Math.round((traineeCount / activeHeadcount) * 100) : 0;
   const fdeCount = state.staff.filter((s) => s.role === 'FDE').length;
   const tierOrder: StaffTier[] = ['ACE', 'ELITE', 'STANDARD', 'JUNIOR', 'TRAINEE'];
+
+  const leaderboardMode = getLeaderboardModeForState(state);
+  const leaderboardModeMeta = LEADERBOARD_MODE_MAP[leaderboardMode];
+
+  const handleUploadScore = async () => {
+    if (!evalReport || state.usedDebug || submitStatus === 'SUBMITTING' || submitStatus === 'DONE') {
+      return;
+    }
+    audioEngine.playSfx('click');
+    setSubmitStatus('SUBMITTING');
+    setSubmitError(null);
+    try {
+      const cleanedName =
+        submitCompanyName.trim().slice(0, 24) || state.companyName || 'Aethereal';
+      const res = await submitLeaderboardScore({
+        mode: leaderboardMode,
+        companyName: cleanedName,
+        finalAssets: evalReport.finalLiquidAssets,
+        opGrade: evalReport.operation.grade,
+        mgmtGrade: evalReport.management.grade,
+        endingTitle: evalReport.ending.title,
+      });
+      setSubmitResult({
+        qualified: res.qualified,
+        rank: res.rank,
+        entryId: res.entryId,
+      });
+      setSubmitStatus('DONE');
+      audioEngine.playSfx('stamp');
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : '上传战绩失败，请稍后重试。',
+      );
+      setSubmitStatus('ERROR');
+    }
+  };
 
   const handleRestart = () => {
     audioEngine.playSfx('click');
@@ -896,6 +959,90 @@ export function EndingModal({
             </div>
           </div>
 
+          {/* Online Leaderboard Upload Card (24-Month Victory Only) */}
+          {!isFailure && evalReport && (
+            <div className="rounded-2xl border-2 border-[#322318] bg-gradient-to-r from-[#FFF8E6] via-[#FAF3E0] to-[#F5EAD2] p-4 shadow-[3px_3px_0px_#322318]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-[#B45309]" />
+                  <h3 className="font-storybook text-sm font-black text-[#322318] sm:text-base">
+                    线上排行榜 · 上传本局战绩（{leaderboardModeMeta.icon} {leaderboardModeMeta.label} TOP 10）
+                  </h3>
+                </div>
+                <span className="rounded-full border border-[#322318]/40 bg-white/85 px-2.5 py-0.5 text-[11px] font-black text-[#5C4532]">
+                  最终现金资产：{evalReport.finalLiquidAssets} 万 · 经营 {evalReport.operation.grade} / 管理 {evalReport.management.grade}
+                </span>
+              </div>
+
+              {state.usedDebug ? (
+                <p className="mt-2.5 rounded-xl border border-[#9B2C2C]/40 bg-[#FDF2EE] px-3 py-2 text-xs font-bold text-[#9B2C2C]">
+                  ⚠️ 本局使用过后台调试器修改数据，为保证榜单公平，无法上传至线上排行榜。
+                </p>
+              ) : submitStatus === 'DONE' && submitResult ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border-2 border-[#2E6B5E] bg-[#E7F4EE] px-3.5 py-2.5 text-xs font-black text-[#1D4E3E]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {submitResult.qualified && submitResult.rank
+                      ? `恭喜上榜！当前位列【${leaderboardModeMeta.label}】第 ${submitResult.rank} 名！`
+                      : `战绩已核验！本次未能进入【${leaderboardModeMeta.label}】前 10 名，欢迎再战！`}
+                  </span>
+                  {onOpenLeaderboard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSfx('tab');
+                        onOpenLeaderboard(leaderboardMode, submitResult.entryId);
+                      }}
+                      className="rounded-full border border-[#1D4E3E] bg-white px-3 py-1 text-[11px] font-black text-[#1D4E3E] hover:bg-[#FAF3E0]"
+                    >
+                      查看【{leaderboardModeMeta.label}】榜单 →
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                  <div className="flex flex-1 items-center gap-2 rounded-xl border-2 border-[#322318]/60 bg-white px-3 py-1.5">
+                    <span className="shrink-0 text-xs font-black text-[#6E5641]">
+                      上榜公司名
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={24}
+                      value={submitCompanyName}
+                      onChange={(e) => setSubmitCompanyName(e.target.value)}
+                      placeholder={state.companyName || 'Aethereal'}
+                      className="min-w-0 flex-1 bg-transparent text-xs font-black text-[#322318] outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleUploadScore()}
+                    disabled={submitStatus === 'SUBMITTING'}
+                    className="victorian-primary-btn inline-flex items-center justify-center gap-1.5 px-5 py-2 text-xs disabled:opacity-60"
+                  >
+                    {submitStatus === 'SUBMITTING' ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        上传中...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-3.5 w-3.5" />
+                        上传战绩冲击 TOP 10
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {submitError && (
+                <p className="mt-2 text-xs font-bold text-[#9B2C2C]">
+                  上传失败：{submitError}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Restart & Gallery CTA */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             {isNewlyUnlocked && (
@@ -906,6 +1053,22 @@ export function EndingModal({
                   : '新结局已收录至图鉴！'}
                 （{unlockedEndingCount}/{totalEndingCount}）
               </span>
+            )}
+            {onOpenLeaderboard && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('tab');
+                  onOpenLeaderboard(
+                    leaderboardMode,
+                    submitResult?.entryId ?? null,
+                  );
+                }}
+                className="comic-btn inline-flex items-center gap-2 rounded-full bg-[#FEF3C7] px-5 py-3 text-sm font-black text-[#322318] hover:bg-[#FDE68A]"
+              >
+                <Trophy className="h-4 w-4 text-[#B45309]" />
+                线上排行榜
+              </button>
             )}
             {onOpenGallery && (
               <button

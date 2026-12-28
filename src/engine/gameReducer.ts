@@ -508,6 +508,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       turn: nextTurn,
       metrics: nextMetrics,
       auditRisks: nextRisks,
+      usedDebug: true,
       companyScaleTier: scale.tier,
       maxHeadcount: scale.maxHeadcount,
       maxActiveProjects: scale.maxActiveProjects,
