@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react';
 import {
+  ArrowDownUp,
   ArrowRight,
   Eye,
   GraduationCap,
@@ -22,8 +24,27 @@ import {
   HR_REROLL_COST,
   type GameAction,
 } from '../engine/gameReducer';
-import type { GameState, Staff } from '../types/game';
+import { getStaffEffectivePower } from '../engine/monthlySimulator';
+import type { GameState, Staff, StaffRole } from '../types/game';
 import { ComicStamp, StaffComicAvatar } from './ComicVisuals';
+
+type RosterSortKey =
+  | 'DEFAULT'
+  | 'POWER_DESC'
+  | 'SALARY_ASC'
+  | 'SALARY_DESC'
+  | 'IDLE_FIRST';
+
+const ROSTER_ROLE_ORDER: ('ALL' | StaffRole)[] = [
+  'ALL',
+  'PMO',
+  'BD',
+  'FIN',
+  'DEV',
+  'SI_ENG',
+  'SEC',
+  'FDE',
+];
 
 interface HrPhaseProps {
   state: GameState;
@@ -31,6 +52,10 @@ interface HrPhaseProps {
 }
 
 export function HrPhase({ state, dispatch }: HrPhaseProps) {
+  const [rosterRoleTab, setRosterRoleTab] = useState<'ALL' | StaffRole>('ALL');
+  const [rosterSort, setRosterSort] = useState<RosterSortKey>('DEFAULT');
+  const [idleOnly, setIdleOnly] = useState(false);
+
   const {
     hrCandidates,
     hrRerolledThisTurn,
@@ -41,6 +66,34 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
     activeProjects,
     turn,
   } = state;
+
+  const filteredSortedStaff = useMemo(() => {
+    let list = staff;
+    if (rosterRoleTab !== 'ALL') {
+      list = list.filter((s) => s.role === rosterRoleTab);
+    }
+    if (idleOnly) {
+      list = list.filter((s) => s.assignedProjectId === null);
+    }
+    if (rosterSort === 'DEFAULT') return list;
+    return [...list].sort((a, b) => {
+      if (rosterSort === 'POWER_DESC') {
+        const diff = getStaffEffectivePower(b) - getStaffEffectivePower(a);
+        return diff !== 0 ? diff : b.efficiency - a.efficiency;
+      }
+      if (rosterSort === 'SALARY_ASC') {
+        return a.monthlySalary - b.monthlySalary;
+      }
+      if (rosterSort === 'SALARY_DESC') {
+        return b.monthlySalary - a.monthlySalary;
+      }
+      // IDLE_FIRST
+      const aIdle = a.assignedProjectId === null ? 0 : 1;
+      const bIdle = b.assignedProjectId === null ? 0 : 1;
+      if (aIdle !== bIdle) return aIdle - bIdle;
+      return getStaffEffectivePower(b) - getStaffEffectivePower(a);
+    });
+  }, [staff, rosterRoleTab, rosterSort, idleOnly]);
 
   const totalMonthlyPayroll = staff.reduce((sum, s) => sum + s.monthlySalary, 0);
   const projectNameById = new Map(activeProjects.map((p) => [p.id, p.name]));
@@ -157,8 +210,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
 
                   {/* Card Front */}
                   <div
-                    className={`flip-face flip-face-back comic-box flex flex-col justify-between rounded-2xl p-3.5 ${
-                      isFde ? 'fde-gold-card' : 'bg-[#FAF3E0]'
+                    className={`flip-face flip-face-back comic-box card-foil-tilt flex flex-col justify-between rounded-2xl p-3.5 ${
+                      isFde ? 'fde-gold-card fde-aura-card' : 'bg-[#FAF3E0]'
                     }`}
                   >
                     <div>
@@ -357,27 +410,101 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
           💡 能力上限：普通员工初始上限 <strong>130</strong> · FDE 上限 <strong>150</strong> · <strong>财务招采</strong>可压降外包成本与提升竞标资信（空闲人员不再触发被动增减值或自动清隐患）
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {staff.map((m) => {
-            const meta = STAFF_ROLE_META[m.role];
-            const tierMeta = STAFF_TIER_META[m.tier];
-            const isFde = m.role === 'FDE';
-            const severance = calculateSeveranceCost(
-              m,
-              turn,
-              state.unlockedTechIds,
-            );
-            const projName = m.assignedProjectId
-              ? projectNameById.get(m.assignedProjectId)
-              : null;
-            const trainReady = isFdeUnlockReady(m);
+        {/* 工种筛选 + 排序工具栏 */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#322318]/20 bg-[#FAF3E0]/90 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {ROSTER_ROLE_ORDER.map((roleKey) => {
+              const count =
+                roleKey === 'ALL'
+                  ? staff.length
+                  : staff.filter((s) => s.role === roleKey).length;
+              if (roleKey !== 'ALL' && count === 0) return null;
+              const active = rosterRoleTab === roleKey;
+              return (
+                <button
+                  key={roleKey}
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('tab');
+                    setRosterRoleTab(roleKey);
+                  }}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black transition ${
+                    active
+                      ? 'border-[#322318] bg-[#322318] text-amber-200'
+                      : 'border-[#322318]/30 bg-white/85 text-[#5C4532] hover:bg-[#EFE2C6]'
+                  }`}
+                >
+                  {roleKey === 'ALL'
+                    ? `全部 (${count})`
+                    : `${STAFF_ROLE_META[roleKey].label} (${count})`}
+                </button>
+              );
+            })}
+          </div>
 
-            return (
-              <div
-                key={m.id}
-                className={`comic-box-sm flex flex-col justify-between rounded-xl p-3 ${
-                  isFde ? 'fde-gold-card' : meta.cardBg
-                }`}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playSfx('tab');
+                setIdleOnly((v) => !v);
+              }}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black transition ${
+                idleOnly
+                  ? 'border-[#1F5447] bg-[#1F5447] text-white'
+                  : 'border-[#322318]/30 bg-white/85 text-[#5C4532] hover:bg-[#EFE2C6]'
+              }`}
+            >
+              {idleOnly ? '✓ 仅看空闲' : '仅看空闲'}
+            </button>
+
+            <div className="flex items-center gap-1 rounded-full border border-[#322318]/30 bg-white/90 px-2 py-0.5 text-[11px] font-black text-[#322318]">
+              <ArrowDownUp className="h-3 w-3 text-[#8A5A2B]" />
+              <select
+                value={rosterSort}
+                onChange={(e) => {
+                  audioEngine.playSfx('tab');
+                  setRosterSort(e.target.value as RosterSortKey);
+                }}
+                aria-label="员工排序方式"
+                className="bg-transparent text-[11px] font-black text-[#322318] outline-none"
+              >
+                <option value="DEFAULT">默认排序</option>
+                <option value="POWER_DESC">战力高→低</option>
+                <option value="IDLE_FIRST">空闲优先</option>
+                <option value="SALARY_ASC">月薪低→高</option>
+                <option value="SALARY_DESC">月薪高→低</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredSortedStaff.length === 0 ? (
+            <div className="col-span-full rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] py-6 text-center text-xs font-bold text-[#664F3B]">
+              当前筛选条件下暂无符合的员工，试试切换回【全部】或取消【仅看空闲】。
+            </div>
+          ) : (
+            filteredSortedStaff.map((m) => {
+              const meta = STAFF_ROLE_META[m.role];
+              const tierMeta = STAFF_TIER_META[m.tier];
+              const isFde = m.role === 'FDE';
+              const severance = calculateSeveranceCost(
+                m,
+                turn,
+                state.unlockedTechIds,
+              );
+              const projName = m.assignedProjectId
+                ? projectNameById.get(m.assignedProjectId)
+                : null;
+              const trainReady = isFdeUnlockReady(m);
+
+              return (
+                <div
+                  key={m.id}
+                  className={`comic-box-sm card-foil-tilt flex flex-col justify-between rounded-xl p-3 ${
+                    isFde ? 'fde-gold-card fde-aura-card' : meta.cardBg
+                  }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -569,12 +696,13 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   </button>
                 </div>
               </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
 
-      <div className="flex justify-end">
+      <div className="mobile-sticky-cta">
         <button
           type="button"
           onClick={() => {

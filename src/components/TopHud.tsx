@@ -1,26 +1,86 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BatteryCharging,
   BookOpen,
   Bug,
+  ChevronDown,
+  FileWarning,
   Heart,
   Home,
   ShieldCheck,
   Sparkles,
   Target,
+  TrendingUp,
   Volume2,
   VolumeX,
   Wallet,
+  X,
 } from 'lucide-react';
+import { COMPANY_SCALE_TIERS } from '../data/buffItems';
 import {
   BGM_MOOD_META,
+  audioEngine,
   type AudioPrefs,
   type BgmMood,
 } from '../engine/audioEngine';
-import { getBranchNodes } from '../data/techTree';
+import { getBranchNodes, getTechModifiers } from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
-import type { GameState, TurnPhase } from '../types/game';
+import {
+  estimateMonthlyProgress,
+  getBudgetTierMonthlyCost,
+  isOutsourcedProject,
+  roundMoney,
+} from '../engine/monthlySimulator';
+import type { AuditRisk, GameState, TurnPhase } from '../types/game';
+
+type MetricKey =
+  | 'cash'
+  | 'kpi'
+  | 'compliance'
+  | 'morale'
+  | 'reputation'
+  | 'bossHp';
+
+interface MetricDeltaBadge {
+  delta: number;
+  seq: number;
+}
+
+function classifyVagueRiskSource(risk: AuditRisk): {
+  category: string;
+  vagueNote: string;
+} {
+  const s = `${risk.source} ${risk.title}`;
+  if (/抠门|压缩|减配|AI|外包|项目|验收|分包|回款|垫资/.test(s)) {
+    return {
+      category: '项目交付台账',
+      vagueNote: '涉及在建/过往项目的成本归集或交付文档瑕疵，细节待审计抽检核实',
+    };
+  }
+  if (/招待|吃饭|商务|KTV|马场|发票|报销|礼品|公款|赌/.test(s)) {
+    return {
+      category: '费用与票据凭证',
+      vagueNote: '存在异常费用列支或原始凭据链条不完整，抽查命中将触发核减',
+    };
+  }
+  if (/安全|数据|网安|漏洞|隐私|合规/.test(s)) {
+    return {
+      category: '安全与数据合规',
+      vagueNote: '系统权限或数据合规留痕存在缺口，专项核查时可能被通报整改',
+    };
+  }
+  if (/事件|突发|领导|友商|甲方|劳工|税务|廉政/.test(s)) {
+    return {
+      category: '突发风控遗留',
+      vagueNote: '前期突发事件处置留下的未闭环事项，尚在监管观察窗口期内',
+    };
+  }
+  return {
+    category: '常规内控台账',
+    vagueNote: '内部台账存在待补齐说明条目，将于季度/年度审计时翻牌判定',
+  };
+}
 
 interface TopHudProps {
   state: GameState;
@@ -77,6 +137,16 @@ export function TopHud({
   const [debugAuthOpen, setDebugAuthOpen] = useState(false);
   const [debugPasswordInput, setDebugPasswordInput] = useState('');
   const [debugPasswordError, setDebugPasswordError] = useState('');
+  const [cashForecastOpen, setCashForecastOpen] = useState(false);
+  const [riskDrawerOpen, setRiskDrawerOpen] = useState(false);
+  const [metricDeltas, setMetricDeltas] = useState<
+    Partial<Record<MetricKey, MetricDeltaBadge>>
+  >({});
+  const prevMetricsRef = useRef<{
+    turn: number;
+    values: Record<MetricKey, number>;
+  } | null>(null);
+  const deltaSeqRef = useRef(0);
   const {
     metrics,
     turn,
@@ -86,6 +156,213 @@ export function TopHud({
     negativeCashStreak,
     lowComplianceStreak = 0,
   } = state;
+
+  // 监测 6 大数值变动并触发飘字与卡片闪烁反馈
+  useEffect(() => {
+    const current: Record<MetricKey, number> = {
+      cash: metrics.cash,
+      kpi: metrics.kpi,
+      compliance: metrics.compliance,
+      morale: metrics.morale,
+      reputation: metrics.reputation,
+      bossHp: metrics.bossHp,
+    };
+    const prev = prevMetricsRef.current;
+    prevMetricsRef.current = { turn, values: current };
+    if (!prev) return;
+    // 新局重置（回合回退到 1）时不弹飘字
+    if (turn === 1 && prev.turn > 1) {
+      setMetricDeltas({});
+      return;
+    }
+
+    const changedKeys: MetricKey[] = [];
+    const nextBadges: Partial<Record<MetricKey, MetricDeltaBadge>> = {};
+    (Object.keys(current) as MetricKey[]).forEach((k) => {
+      const diff = roundMoney(current[k] - prev.values[k]);
+      if (diff !== 0) {
+        deltaSeqRef.current += 1;
+        nextBadges[k] = { delta: diff, seq: deltaSeqRef.current };
+        changedKeys.push(k);
+      }
+    });
+    if (changedKeys.length === 0) return;
+
+    setMetricDeltas((old) => ({ ...old, ...nextBadges }));
+    const capturedSeqs = Object.fromEntries(
+      changedKeys.map((k) => [k, nextBadges[k]!.seq]),
+    );
+    const timer = window.setTimeout(() => {
+      setMetricDeltas((old) => {
+        const copy = { ...old };
+        let modified = false;
+        for (const k of changedKeys) {
+          if (copy[k]?.seq === capturedSeqs[k]) {
+            delete copy[k];
+            modified = true;
+          }
+        }
+        return modified ? copy : old;
+      });
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [
+    metrics.cash,
+    metrics.kpi,
+    metrics.compliance,
+    metrics.morale,
+    metrics.reputation,
+    metrics.bossHp,
+    turn,
+  ]);
+
+  // 未来 3 个月现金流预测（含固定房租/薪酬、在途应收与在建项目预计回款）
+  const cashForecast = useMemo(() => {
+    const techMods = getTechModifiers(state.unlockedTechIds);
+    const tierRent = COMPANY_SCALE_TIERS[state.companyScaleTier].monthlyRent;
+    const seatOverhead = roundMoney(state.staff.length * 0.6);
+    const basePayroll = roundMoney(
+      state.staff.reduce((sum, s) => sum + s.monthlySalary, 0),
+    );
+    const corruptExtra =
+      techMods.corruptStaffPayrollSurcharge > 0
+        ? roundMoney(basePayroll * techMods.corruptStaffPayrollSurcharge)
+        : 0;
+    const fixedMonthlyOut = roundMoney(
+      tierRent + seatOverhead + basePayroll + corruptExtra,
+    );
+
+    const staffMap = new Map(state.staff.map((s) => [s.id, s]));
+    const projectPlans = state.activeProjects.map((proj) => {
+      const assigned = proj.assignedStaffIds
+        .map((id) => staffMap.get(id))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+      const est = estimateMonthlyProgress(
+        proj,
+        assigned,
+        metrics.morale,
+        state.unlockedTechIds,
+      );
+      const isOutMgmt = proj.deliveryMode === 'OUTSOURCED_MGMT';
+      const isOutStaff = proj.category === 'OUTSOURCING';
+      const monthsToFinish =
+        !isOutStaff && est.estimatedGain > 0
+          ? Math.ceil(Math.max(1, 100 - proj.progress) / est.estimatedGain)
+          : null;
+      const tierCost = getBudgetTierMonthlyCost(proj, state.unlockedTechIds);
+      const rawNet = isOutMgmt
+        ? roundMoney(proj.totalBudget * proj.profitMarginRate)
+        : proj.totalBudget;
+      const expectedFinishInflow = proj.earlyPaidAmount
+        ? 0
+        : proj.clientType === 'GOVERNMENT'
+          ? roundMoney(rawNet * 0.9)
+          : rawNet;
+      return {
+        proj,
+        est,
+        isOutStaff,
+        isOutMgmt,
+        monthsToFinish,
+        tierCost,
+        expectedFinishInflow,
+      };
+    });
+
+    const startTurn = Math.min(turn, maxTurns);
+    const months: {
+      offset: number;
+      targetTurn: number;
+      receivablesIn: number;
+      projectIn: number;
+      fixedOut: number;
+      projectTierDelta: number;
+      netFlow: number;
+      endCash: number;
+      finishingNames: string[];
+    }[] = [];
+
+    let runningCash = metrics.cash;
+    for (let m = 1; m <= 3; m++) {
+      const targetTurn = startTurn + m - 1;
+      if (targetTurn > maxTurns) break;
+
+      const receivablesIn = roundMoney(
+        (state.pendingReceivables ?? [])
+          .filter((r) =>
+            m === 1 ? r.dueTurn <= targetTurn : r.dueTurn === targetTurn,
+          )
+          .reduce((s, r) => s + r.amount, 0),
+      );
+
+      let projectIn = 0;
+      let projectTierDelta = 0;
+      const finishingNames: string[] = [];
+
+      for (const plan of projectPlans) {
+        if (plan.isOutStaff) {
+          if (
+            plan.est.estimatedGain > 0 &&
+            plan.proj.elapsedMonths + m <= plan.proj.durationMonths
+          ) {
+            const monthlyNet = plan.isOutMgmt
+              ? roundMoney(
+                  plan.proj.monthlyPayout * plan.proj.profitMarginRate,
+                )
+              : plan.proj.monthlyPayout;
+            projectIn = roundMoney(projectIn + monthlyNet);
+          }
+        } else {
+          if (plan.monthsToFinish !== null && m <= plan.monthsToFinish) {
+            if (!isOutsourcedProject(plan.proj)) {
+              projectTierDelta = roundMoney(projectTierDelta - plan.tierCost);
+            }
+          }
+          if (plan.monthsToFinish === m) {
+            projectIn = roundMoney(projectIn + plan.expectedFinishInflow);
+            finishingNames.push(plan.proj.name);
+          }
+        }
+      }
+
+      const netFlow = roundMoney(
+        receivablesIn + projectIn + projectTierDelta - fixedMonthlyOut,
+      );
+      runningCash = roundMoney(runningCash + netFlow);
+      months.push({
+        offset: m,
+        targetTurn,
+        receivablesIn,
+        projectIn,
+        fixedOut: fixedMonthlyOut,
+        projectTierDelta,
+        netFlow,
+        endCash: runningCash,
+        finishingNames,
+      });
+    }
+
+    return {
+      tierRent,
+      seatOverhead,
+      basePayroll,
+      corruptExtra,
+      fixedMonthlyOut,
+      months,
+    };
+  }, [
+    state.unlockedTechIds,
+    state.companyScaleTier,
+    state.staff,
+    state.activeProjects,
+    state.pendingReceivables,
+    metrics.morale,
+    metrics.cash,
+    turn,
+    maxTurns,
+  ]);
+
+  const nextAuditTurn = Math.min(maxTurns, Math.ceil(Math.min(turn, maxTurns) / 3) * 3);
 
   const displayTurn = Math.min(turn, maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
@@ -155,22 +432,35 @@ export function TopHud({
               </span>
             </div>
 
-            {/* Unclosed Audit Risks Pill */}
-            <div
-              className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${
+            {/* Unclosed Audit Risks Pill (Clickable Drawer Trigger) */}
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playSfx('tab');
+                setRiskDrawerOpen((v) => !v);
+                setCashForecastOpen(false);
+              }}
+              className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-black transition hover:brightness-110 ${
+                riskDrawerOpen ? 'ring-2 ring-amber-300' : ''
+              } ${
                 auditRisks.length >= 4
                   ? 'border-red-400 bg-red-950/85 text-red-200'
                   : auditRisks.length > 0
                     ? 'border-amber-400/75 bg-amber-950/75 text-amber-200'
                     : 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
               }`}
-              title="后台台账隐患队列将在季度/年度审计时翻牌清算；零隐患通过奖励合规 +5。"
+              title="点击展开台账隐患抽屉（查看来源与风险等级）"
             >
               <AlertTriangle className="h-3 w-3 shrink-0" />
               <span className="tabular-nums">
                 <span className="hidden sm:inline">未闭环</span>隐患：{auditRisks.length} 条
               </span>
-            </div>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${
+                  riskDrawerOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
           </div>
 
           {/* Minimal Circular Brass Icons: Guide, Sound, Home (+ discreet Admin Debug) */}
@@ -225,22 +515,52 @@ export function TopHud({
           </div>
         </div>
 
-        {/* Row 2: Compact 6 Metrics (Mobile 3×2 / Desktop 6×1) — Liquid Bars with Inline value/max */}
+        {/* Row 2: Compact 6 Metrics (Mobile 3×2 / Desktop 6×1) — Liquid Bars with Inline value/max & Float Deltas */}
         <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-          {/* 1. Cash */}
-          <div
-            className={`octo-metric-card flex flex-col justify-between rounded-lg px-2 py-1 ${
+          {/* 1. Cash (Clickable for 3-Month Cash Forecast) */}
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playSfx('tab');
+              setCashForecastOpen((v) => !v);
+              setRiskDrawerOpen(false);
+            }}
+            className={`octo-metric-card relative flex flex-col justify-between rounded-lg px-2 py-1 text-left transition hover:border-amber-300 ${
+              cashForecastOpen ? 'ring-2 ring-amber-300' : ''
+            } ${
               metrics.cash < 0
                 ? 'border-red-400 ring-1 ring-red-500'
                 : metrics.cash < 40
                   ? 'border-amber-400'
                   : ''
+            } ${
+              metricDeltas.cash
+                ? metricDeltas.cash.delta > 0
+                  ? 'metric-flash-up'
+                  : 'metric-flash-down'
+                : ''
             }`}
+            title="点击展开未来 3 个月现金流预测"
           >
+            {metricDeltas.cash && (
+              <span
+                key={metricDeltas.cash.seq}
+                className={`metric-float-delta ${
+                  metricDeltas.cash.delta > 0
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-red-600 text-white'
+                }`}
+              >
+                {metricDeltas.cash.delta > 0
+                  ? `+${metricDeltas.cash.delta}万`
+                  : `${metricDeltas.cash.delta}万`}
+              </span>
+            )}
             <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-[#EBD8B5]">
               <span className="flex shrink-0 items-center gap-0.5">
                 <Wallet className="h-3 w-3 text-emerald-400" />
                 账面现金
+                <TrendingUp className="ml-0.5 h-2.5 w-2.5 text-amber-300/80" />
               </span>
               {negativeCashStreak > 0 && (
                 <span className="shrink-0 rounded bg-red-600 px-1 text-[9px] font-black text-white">
@@ -268,7 +588,7 @@ export function TopHud({
                 </span>
               )}
             </div>
-          </div>
+          </button>
 
           {/* 2. KPI (Liquid Bar with value/max inside + <60 danger hint) */}
           <LiquidGaugeMetric
@@ -277,6 +597,7 @@ export function TopHud({
             shortLabel="考核"
             value={metrics.kpi}
             max={100}
+            deltaBadge={metricDeltas.kpi}
             gradient={
               metrics.kpi < 60
                 ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
@@ -294,6 +615,7 @@ export function TopHud({
             shortLabel="合规"
             value={metrics.compliance}
             max={100}
+            deltaBadge={metricDeltas.compliance}
             gradient={
               metrics.compliance < 20 || lowComplianceStreak > 0
                 ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #FCA5A5 55%, #991B1B 100%)'
@@ -323,6 +645,7 @@ export function TopHud({
             shortLabel="士气"
             value={metrics.morale}
             max={100}
+            deltaBadge={metricDeltas.morale}
             gradient={
               metrics.morale >= 90
                 ? 'linear-gradient(90deg, #166534 0%, #34D399 45%, #6EE7B7 55%, #166534 100%)'
@@ -348,6 +671,7 @@ export function TopHud({
             shortLabel="口碑"
             value={metrics.reputation}
             max={100}
+            deltaBadge={metricDeltas.reputation}
             gradient="linear-gradient(90deg, #9A630F 0%, #E5A93C 45%, #FDE68A 55%, #9A630F 100%)"
           />
 
@@ -358,6 +682,7 @@ export function TopHud({
             shortLabel="精力"
             value={metrics.bossHp}
             max={metrics.maxBossHp}
+            deltaBadge={metricDeltas.bossHp}
             gradient={
               metrics.bossHp <= 25
                 ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
@@ -447,6 +772,211 @@ export function TopHud({
             );
           })}
         </div>
+
+        {/* 未来 3 个月现金流预测抽屉 */}
+        {cashForecastOpen && (
+          <div className="animate-pop-in mt-2 rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#322318]/20 pb-2">
+              <div className="flex items-center gap-1.5 font-black text-[#322318]">
+                <TrendingUp className="h-4 w-4 text-[#B45309]" />
+                <span>未来 3 个月现金流预测（不含突发事件与新投标垫资）</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-bold text-[#664F3B]">
+                <span className="tabular-nums">
+                  月固定开销：-{cashForecast.fixedMonthlyOut}万（薪资{' '}
+                  {cashForecast.basePayroll}
+                  {cashForecast.corruptExtra > 0
+                    ? `+${cashForecast.corruptExtra}`
+                    : ''}
+                  万 + 房租工位{' '}
+                  {roundMoney(cashForecast.tierRent + cashForecast.seatOverhead)}
+                  万）
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCashForecastOpen(false)}
+                  className="rounded-full p-0.5 text-[#664F3B] hover:bg-[#EBDCC0] hover:text-[#322318]"
+                  aria-label="关闭现金流预测"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+              {cashForecast.months.map((m) => {
+                const danger = m.endCash < 0;
+                const low = !danger && m.endCash < 40;
+                return (
+                  <div
+                    key={m.targetTurn}
+                    className={`rounded-xl border-2 p-2.5 ${
+                      danger
+                        ? 'border-[#9B2C2C] bg-[#FDF2EE]'
+                        : low
+                          ? 'border-[#B45309] bg-[#FEF7E6]'
+                          : 'border-[#322318]/35 bg-white/90'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-black">
+                      <span>
+                        第 {m.targetTurn} 月
+                        <span className="ml-1 text-[10px] font-bold text-[#7A614A]">
+                          {m.offset === 1 ? '（本月结算）' : `（+${m.offset - 1}月）`}
+                        </span>
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] tabular-nums ${
+                          m.netFlow >= 0
+                            ? 'bg-[#D7EBE2] text-[#1D4E3E]'
+                            : 'bg-[#FDE2E2] text-[#9B2C2C]'
+                        }`}
+                      >
+                        净流 {m.netFlow >= 0 ? `+${m.netFlow}` : m.netFlow}万
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 space-y-0.5 text-[11px] font-bold text-[#5C4532] tabular-nums">
+                      <div className="flex justify-between">
+                        <span>固定薪酬与房租</span>
+                        <span className="text-[#9B2C2C]">-{m.fixedOut}万</span>
+                      </div>
+                      {m.receivablesIn > 0 && (
+                        <div className="flex justify-between">
+                          <span>在途应收回款</span>
+                          <span className="text-[#1F5447]">
+                            +{m.receivablesIn}万
+                          </span>
+                        </div>
+                      )}
+                      {m.projectIn > 0 && (
+                        <div className="flex justify-between">
+                          <span>预计项目回款</span>
+                          <span className="text-[#1F5447]">
+                            +{m.projectIn}万
+                          </span>
+                        </div>
+                      )}
+                      {m.projectTierDelta !== 0 && (
+                        <div className="flex justify-between">
+                          <span>预算档位净影响</span>
+                          <span
+                            className={
+                              m.projectTierDelta > 0
+                                ? 'text-[#1F5447]'
+                                : 'text-[#9B2C2C]'
+                            }
+                          >
+                            {m.projectTierDelta > 0
+                              ? `+${m.projectTierDelta}万`
+                              : `${m.projectTierDelta}万`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between border-t border-dashed border-[#322318]/20 pt-1.5 font-black tabular-nums">
+                      <span className="text-[10px] text-[#664F3B]">
+                        预计月末结余
+                      </span>
+                      <span
+                        className={`text-sm ${
+                          danger
+                            ? 'text-[#9B2C2C]'
+                            : low
+                              ? 'text-[#B45309]'
+                              : 'text-[#1F5447]'
+                        }`}
+                      >
+                        {m.endCash}万 {danger ? '⚠️负债' : ''}
+                      </span>
+                    </div>
+
+                    {m.finishingNames.length > 0 && (
+                      <div className="mt-1 truncate text-[10px] font-bold text-[#2E6B5E]">
+                        🎯 预计结项：{m.finishingNames.join('、')}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 台账隐患详情抽屉（保留悬念，仅展示风险等级与模糊来源） */}
+        {riskDrawerOpen && (
+          <div className="animate-pop-in mt-2 rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#322318]/20 pb-2">
+              <div className="flex items-center gap-1.5 font-black text-[#322318]">
+                <FileWarning className="h-4 w-4 text-[#9B2C2C]" />
+                <span>
+                  未闭环台账隐患抽屉（共 {auditRisks.length} 条 · 下次审计：第{' '}
+                  {nextAuditTurn} 月末）
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRiskDrawerOpen(false)}
+                className="rounded-full p-0.5 text-[#664F3B] hover:bg-[#EBDCC0] hover:text-[#322318]"
+                aria-label="关闭隐患抽屉"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {auditRisks.length === 0 ? (
+              <div className="mt-2 rounded-lg border border-dashed border-[#4F7768]/60 bg-[#EAF4EE] px-3 py-2.5 text-center text-xs font-bold text-[#1F5447]">
+                ✨ 当前台账干干净净！若保持 0 隐患通过第 {nextAuditTurn} 月末季度/年度抽查，将额外奖励{' '}
+                <strong>+5 审计合规值</strong>。
+              </div>
+            ) : (
+              <div className="mt-2 max-h-52 space-y-1.5 overflow-y-auto pr-1">
+                {auditRisks.map((risk, idx) => {
+                  const vague = classifyVagueRiskSource(risk);
+                  const sevStyle =
+                    risk.severity === 'HIGH'
+                      ? 'border-[#9B2C2C] bg-[#FDE2E2] text-[#8C1D18]'
+                      : risk.severity === 'MEDIUM'
+                        ? 'border-[#B45309] bg-[#FEF3DC] text-[#8A440B]'
+                        : 'border-[#64748B] bg-[#F1F5F9] text-[#334155]';
+                  const sevLabel =
+                    risk.severity === 'HIGH'
+                      ? '高危'
+                      : risk.severity === 'MEDIUM'
+                        ? '中危'
+                        : '低危';
+                  return (
+                    <div
+                      key={risk.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#322318]/25 bg-white/90 px-2.5 py-1.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="text-[10px] font-black text-[#7A614A] tabular-nums">
+                          #{String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-black ${sevStyle}`}
+                        >
+                          {sevLabel}
+                        </span>
+                        <span className="shrink-0 rounded bg-[#EFE2C6] px-1.5 py-0.5 text-[10px] font-black text-[#5C3A16]">
+                          {vague.category}
+                        </span>
+                        <span className="truncate text-[11px] font-bold text-[#5C4532]">
+                          {vague.vagueNote}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-[10px] font-bold text-[#7A614A] tabular-nums">
+                        第 {risk.createdTurn} 月留痕
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Admin Password Prompt for Debugger */}
         {debugAuthOpen && !debugAuthorized && (
@@ -554,6 +1084,7 @@ function LiquidGaugeMetric({
   shortLabel,
   value,
   max,
+  deltaBadge,
   gradient,
   thresholdMark,
   hint,
@@ -564,6 +1095,7 @@ function LiquidGaugeMetric({
   shortLabel: string;
   value: number;
   max: number;
+  deltaBadge?: MetricDeltaBadge;
   gradient: string;
   thresholdMark?: number;
   hint?: string;
@@ -571,7 +1103,27 @@ function LiquidGaugeMetric({
 }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
   return (
-    <div className="octo-metric-card flex flex-col justify-between rounded-lg px-2 py-1">
+    <div
+      className={`octo-metric-card relative flex flex-col justify-between rounded-lg px-2 py-1 ${
+        deltaBadge
+          ? deltaBadge.delta > 0
+            ? 'metric-flash-up'
+            : 'metric-flash-down'
+          : ''
+      }`}
+    >
+      {deltaBadge && (
+        <span
+          key={deltaBadge.seq}
+          className={`metric-float-delta ${
+            deltaBadge.delta > 0
+              ? 'bg-emerald-500 text-white'
+              : 'bg-red-600 text-white'
+          }`}
+        >
+          {deltaBadge.delta > 0 ? `+${deltaBadge.delta}` : deltaBadge.delta}
+        </span>
+      )}
       <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-[#EBD8B5]">
         <span className="flex min-w-0 items-center gap-0.5 truncate">
           {icon}

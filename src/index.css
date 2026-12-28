@@ -600,3 +600,309 @@
     0 0 8px rgba(255, 255, 255, 0.18);
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ============================================================
+   阶段切换：复古卷轴展开转场（~320ms）
+   ============================================================ */
+@keyframes phaseScrollUnfold {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes phaseRibbonSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scaleX(0.88);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scaleX(0.96);
+    max-height: 0;
+    margin-bottom: 0;
+  }
+}
+
+.phase-scroll-in {
+  animation: phaseScrollUnfold 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.phase-ribbon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+  max-height: 36px;
+  overflow: hidden;
+  pointer-events: none;
+  animation: phaseRibbonSlide 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.phase-ribbon-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 18px;
+  border-radius: 9999px;
+  border: 1.5px solid #c59449;
+  background: linear-gradient(90deg, #2a1c12, #46301f, #2a1c12);
+  color: #f7e4bc;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  box-shadow: 0 3px 10px rgba(50, 35, 24, 0.28);
+}
+
+/* ============================================================
+   顶部数值变化：飘字 + 闪烁反馈
+   ============================================================ */
+@keyframes metricFloatRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1.08);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -22px) scale(0.94);
+  }
+}
+
+@keyframes metricCardFlashUp {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 14px 2px rgba(52, 211, 153, 0.65);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes metricCardFlashDown {
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 14px 2px rgba(248, 113, 113, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+  }
+}
+
+.metric-float-delta {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  z-index: 40;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  border: 1.5px solid #24170e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  animation: metricFloatRise 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.metric-flash-up {
+  animation: metricCardFlashUp 0.85s ease-out;
+}
+
+.metric-flash-down {
+  animation: metricCardFlashDown 0.85s ease-out;
+}
+
+/* ============================================================
+   卡牌质感：悬停 3D 微倾 + 金边反光 + 稀有度光晕粒子
+   ============================================================ */
+@keyframes goldShimmerSweep {
+  0% {
+    transform: translateX(-130%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(230%) skewX(-22deg);
+  }
+}
+
+@keyframes rarityAuraPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 0 #322318,
+      0 0 12px rgba(234, 179, 8, 0.32),
+      inset 0 0 0 1px rgba(254, 240, 138, 0.65);
+  }
+  50% {
+    box-shadow:
+      0 4px 0 #322318,
+      0 0 22px rgba(245, 158, 11, 0.58),
+      inset 0 0 0 1.5px rgba(254, 240, 138, 0.92);
+  }
+}
+
+@keyframes megaAuraPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 0 #322318,
+      0 0 14px rgba(180, 83, 9, 0.34),
+      inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 4px 0 #322318,
+      0 0 24px rgba(217, 119, 6, 0.58),
+      inset 0 0 0 1.5px rgba(251, 191, 36, 0.85);
+  }
+}
+
+.card-foil-tilt {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease,
+    border-color 0.24s ease;
+}
+
+.card-foil-tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    112deg,
+    transparent 35%,
+    rgba(255, 248, 220, 0.42) 48%,
+    rgba(245, 197, 82, 0.25) 52%,
+    transparent 65%
+  );
+  transform: translateX(-130%) skewX(-22deg);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 6;
+}
+
+.card-foil-tilt:hover {
+  transform: perspective(900px) rotateX(2.2deg) rotateY(-2.2deg) translateY(-3px);
+  box-shadow:
+    5px 7px 0 #322318,
+    0 10px 22px rgba(50, 35, 24, 0.18);
+}
+
+.card-foil-tilt:hover::after {
+  opacity: 1;
+  animation: goldShimmerSweep 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fde-aura-card {
+  position: relative;
+  overflow: hidden;
+  animation: rarityAuraPulse 3.2s ease-in-out infinite;
+}
+
+.fde-aura-card::before {
+  content: "✦   ✧   ✦";
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: rgba(180, 83, 9, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mega-aura-card {
+  position: relative;
+  overflow: hidden;
+  animation: megaAuraPulse 3.4s ease-in-out infinite;
+}
+
+/* ============================================================
+   手机端底部固定主按钮 + 字体可读性增强
+   ============================================================ */
+.mobile-sticky-cta {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 639px) {
+  .mobile-sticky-cta {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    justify-content: center;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(
+      180deg,
+      rgba(244, 236, 220, 0) 0%,
+      rgba(42, 28, 18, 0.94) 26%,
+      rgba(31, 20, 13, 0.98) 100%
+    );
+    border-top: 1.5px solid rgba(197, 148, 73, 0.55);
+    backdrop-filter: blur(8px);
+  }
+
+  .mobile-sticky-cta > .victorian-primary-btn {
+    width: 100%;
+    max-width: 440px;
+    justify-content: center;
+    padding-top: 11px;
+    padding-bottom: 11px;
+    font-size: 14px;
+  }
+
+  /* 手机端防止超小文字难以阅读 */
+  .storybook-panel p,
+  .comic-box-sm p {
+    font-size: max(0.75rem, 12px);
+    line-height: 1.48;
+  }
+}
+
+/* 统一数字等宽与手账面板层次 */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phase-scroll-in,
+  .phase-ribbon,
+  .fde-aura-card,
+  .mega-aura-card,
+  .liquid-gauge-fill {
+    animation: none !important;
+  }
+  .card-foil-tilt:hover {
+    transform: translateY(-2px);
+  }
+}

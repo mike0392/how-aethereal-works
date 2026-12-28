@@ -11,7 +11,7 @@ import { MID_MONTH_TEMPLATES, type MidMonthTemplate } from './midMonthEvents';
 import { getTechModifiers } from './techTree';
 export { MID_MONTH_TEMPLATES } from './midMonthEvents';
 
-const img = (id: string) => `/images/events/${id}.jpg`;
+const img = (id: string) => `/images/events/${id}.webp`;
 
 /**
  * 主事件池（47 张三选一漫画突发事件）：

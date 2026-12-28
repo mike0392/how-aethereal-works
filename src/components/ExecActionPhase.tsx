@@ -45,7 +45,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '亲自下场救火',
     costBadge: '-30 HP',
     effectText: '指定一个非外包在建项目进度 +10%，且本月无视岗位硬门槛卡壳！',
-    sketchSrc: '/images/actions/firefight.jpg',
+    sketchSrc: '/images/actions/firefight.webp',
     sketchSubtitle: '深夜亲自改代码 · 抢险救火',
     icon: Flame,
     accentBg: 'bg-[#FDF0E3]',
@@ -55,7 +55,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '市场寻才挖角',
     costBadge: '-15 HP',
     effectText: '下回合招聘增至 3 张牌，并提升 FDE 金卡出现概率（不保证必出）。',
-    sketchSrc: '/images/actions/headhunt.jpg',
+    sketchSrc: '/images/actions/headhunt.webp',
     sketchSubtitle: '手冲咖啡厅 · 慧眼寻才',
     icon: UserSearch,
     accentBg: 'bg-[#FBF3DC]',
@@ -66,7 +66,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     costBadge: '-25 HP · -5万',
     effectText:
       '得【供应商折扣券】并降梦游；8% 升级狂欢（共花10万、合规-1~5，下月免梦游且外包-5%）。',
-    sketchSrc: '/images/actions/biz_reception.jpg',
+    sketchSrc: '/images/actions/biz_reception.webp',
     sketchSubtitle: '觥筹交错 · 生态商务接待',
     icon: Utensils,
     accentBg: 'bg-[#EEF5F1]',
@@ -76,7 +76,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '出去化缘',
     costBadge: '-15 HP',
     effectText: '按口碑化缘现金（最高 50 万），口碑 -2 或考核 -3。',
-    sketchSrc: '/images/actions/beg_funds.jpg',
+    sketchSrc: '/images/actions/beg_funds.webp',
     sketchSubtitle: '奔走集团与园区 · 化缘救急',
     icon: HandCoins,
     accentBg: 'bg-[#EEF4F7]',
@@ -86,7 +86,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '投身活动 · 企业宣传',
     costBadge: '-20 HP',
     effectText: '市场口碑 +3~6。',
-    sketchSrc: '/images/actions/pr_promotion.jpg',
+    sketchSrc: '/images/actions/pr_promotion.webp',
     sketchSubtitle: '科技峰会演讲 · 品牌出圈',
     icon: Megaphone,
     accentBg: 'bg-[#F5EEF8]',
@@ -96,7 +96,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '闭关休息 / 摸鱼回血',
     costBadge: '0 HP',
     effectText: '精力 +50 HP；15% 触发团建（-2万、士气 +10）。',
-    sketchSrc: '/images/actions/rest_recover.jpg',
+    sketchSrc: '/images/actions/rest_recover.webp',
     sketchSubtitle: '偷得浮生半日闲 · 泡茶回血',
     icon: Coffee,
     accentBg: 'bg-[#EDF5EF]',
@@ -106,7 +106,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '和母公司开会疏通关系',
     costBadge: '-30 HP',
     effectText: '合规 +10、考核 +5；10% 获母公司注资（最高 50 万）。',
-    sketchSrc: '/images/actions/hq_meeting.jpg',
+    sketchSrc: '/images/actions/hq_meeting.webp',
     sketchSubtitle: '集团总部会议室 · 汇报疏通',
     icon: Building2,
     accentBg: 'bg-[#EDF2F7]',
@@ -116,7 +116,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '挪用公款进入公海赌博',
     costBadge: '-10 HP · 合规-5 · 需现金>50万',
     effectText: '0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 亏 50 万。',
-    sketchSrc: '/images/actions/embezzle_lottery.jpg',
+    sketchSrc: '/images/actions/embezzle_lottery.webp',
     sketchSubtitle: '公海豪华赌船 · 孤注一掷',
     icon: Dices,
     accentBg: 'bg-[#FDF0EE]',
@@ -126,7 +126,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     title: '锻炼身体 · 体能升级',
     costBadge: '-30 HP',
     effectText: '精力上限永久 +5，下月行动次数增至 3 次。',
-    sketchSrc: '/images/actions/workout.jpg',
+    sketchSrc: '/images/actions/workout.webp',
     sketchSubtitle: '维多利亚公园晨跑 · 力量突破',
     icon: Activity,
     accentBg: 'bg-[#EAF4EA]',
@@ -276,17 +276,19 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playSfx('flip');
-              dispatch({ type: 'END_MONTH' });
-            }}
-            className="victorian-primary-btn px-6 py-2.5 text-sm sm:text-base"
-          >
-            结束第 {turn} 月，生成月度结算
-            <ArrowRight className="h-5 w-5" />
-          </button>
+          <div className="mobile-sticky-cta">
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playSfx('flip');
+                dispatch({ type: 'END_MONTH' });
+              }}
+              className="victorian-primary-btn px-6 py-2.5 text-sm sm:text-base"
+            >
+              结束第 {turn} 月，生成月度结算
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {bossHospitalizedThisTurn && (
@@ -304,7 +306,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
           <div className="flex flex-col gap-4 lg:col-span-5">
             <div className="comic-box-sm rounded-2xl bg-[#F5EAD2] p-3.5">
               <SketchArtwork
-                src={previewCard ? previewCard.sketchSrc : '/images/actions/default.jpg'}
+                src={previewCard ? previewCard.sketchSrc : '/images/actions/default.webp'}
                 sceneKey={previewCard ? previewCard.id : 'exec_default'}
                 title={previewCard ? previewCard.title : '总经理办公桌'}
                 subtitle={

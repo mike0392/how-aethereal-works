@@ -270,13 +270,15 @@ export function AchievementPopupModal({
           {/* Medium Hand-Drawn Illustration + Medal Overlay */}
           <div className="relative overflow-hidden rounded-2xl border-2 border-[#322318] bg-[#21150D] shadow-[4px_4px_0px_#322318]">
             <img
+              loading="lazy"
+              decoding="async"
               src={achievement.artwork}
               alt={achievement.title}
               onError={(e) => {
                 const el = e.currentTarget;
                 if (!el.dataset.fb) {
                   el.dataset.fb = '1';
-                  el.src = '/images/actions/default.jpg';
+                  el.src = '/images/actions/default.webp';
                 }
               }}
               className="aspect-[16/9] max-h-60 w-full object-cover"

@@ -385,6 +385,8 @@ export function EndingGalleryModal({
                         {unlocked ? (
                           <>
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={entry.artwork}
                               alt={entry.title}
                               className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
@@ -410,6 +412,8 @@ export function EndingGalleryModal({
                         ) : (
                           <div className="relative flex h-full w-full flex-col items-center justify-center p-4 text-center">
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={entry.artwork}
                               alt="未解锁剪影"
                               className="absolute inset-0 h-full w-full object-cover opacity-20 blur-md grayscale brightness-50 scale-105"
@@ -521,7 +525,7 @@ export function EndingGalleryModal({
                   <video
                     ref={videoRef}
                     src="/videos/How_Aethereal_Works_Trailer.mp4"
-                    poster="/images/title-bg.jpg"
+                    poster="/images/title-bg.webp"
                     playsInline
                     preload="metadata"
                     {...({
@@ -715,13 +719,15 @@ export function EndingGalleryModal({
                         {/* Artwork Banner + Medal */}
                         <div className="relative aspect-[16/9] w-full overflow-hidden border-b-2 border-[#322318] bg-[#21150D]">
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={ach.artwork}
                             alt={unlocked ? ach.title : '未解锁成就插画'}
                             onError={(e) => {
                               const el = e.currentTarget;
                               if (!el.dataset.fb) {
                                 el.dataset.fb = '1';
-                                el.src = '/images/actions/default.jpg';
+                                el.src = '/images/actions/default.webp';
                               }
                             }}
                             className={`h-full w-full object-cover transition duration-500 ${
@@ -851,6 +857,8 @@ export function EndingGalleryModal({
 
             <div className="relative bg-[#1C120B]">
               <img
+                loading="lazy"
+                decoding="async"
                 src={selectedAchievement.artwork}
                 alt={selectedAchievement.title}
                 className="max-h-[52vh] w-full object-contain"
@@ -923,6 +931,8 @@ export function EndingGalleryModal({
 
             <div className="bg-[#1C120B]">
               <img
+                loading="lazy"
+                decoding="async"
                 src={selectedEntry.artwork}
                 alt={selectedEntry.title}
                 className="max-h-[55vh] w-full object-contain"

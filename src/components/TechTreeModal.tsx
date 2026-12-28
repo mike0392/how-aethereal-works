@@ -332,6 +332,8 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                     <div>
                       <div className="relative overflow-hidden rounded-xl border-2 border-[#322318] bg-[#1C120B]">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={meta.artwork}
                           alt={meta.name}
                           className="aspect-[16/9] w-full object-cover"
@@ -438,6 +440,8 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               >
                 <div className="flex items-center gap-3">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={branchMeta.artwork}
                     alt={branchMeta.name}
                     className="h-14 w-24 shrink-0 rounded-lg border border-amber-200/50 object-cover shadow"
@@ -532,18 +536,20 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                     ? `当前研发中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月）`
                     : '提示：每次仅可研发 1 项天赋，且必须手动点击开启。'}
                 </span>
-                <button
-                  type="button"
-                  disabled={!canProceedFromPhase}
-                  onClick={() => {
-                    audioEngine.playSfx('click');
-                    onConfirmPhase?.();
-                  }}
-                  className="victorian-primary-btn px-7 py-2.5 text-sm disabled:opacity-50"
-                >
-                  {proceedButtonLabel}
-                  <ArrowRight className="h-5 w-5" />
-                </button>
+                <div className="mobile-sticky-cta">
+                  <button
+                    type="button"
+                    disabled={!canProceedFromPhase}
+                    onClick={() => {
+                      audioEngine.playSfx('click');
+                      onConfirmPhase?.();
+                    }}
+                    className="victorian-primary-btn px-7 py-2.5 text-sm disabled:opacity-50"
+                  >
+                    {proceedButtonLabel}
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
             )}
           </>

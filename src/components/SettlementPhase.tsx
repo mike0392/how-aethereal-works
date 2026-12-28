@@ -158,7 +158,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
               </div>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="mobile-sticky-cta pt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1188,30 +1188,32 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                   前往人力模块拍板
                 </button>
               )}
-              <button
-                type="button"
-                disabled={!canConfirmSettlement}
-                onClick={() => {
-                  audioEngine.playSfx('click');
-                  dispatch({ type: 'CONFIRM_SETTLEMENT' });
-                }}
-                className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
-              >
-                {hasFinalEnding
-                  ? isFailureEnding
-                    ? '查看出局终章清算报告'
-                    : '完成 24 月收官，揭晓终局大结算'
-                  : state.gameMode === 'TALENT' &&
-                      !(
-                        state.selectedTechBranch &&
-                        getBranchNodes(state.selectedTechBranch).every((n) =>
-                          state.unlockedTechIds.includes(n.id),
+              <div className="mobile-sticky-cta">
+                <button
+                  type="button"
+                  disabled={!canConfirmSettlement}
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    dispatch({ type: 'CONFIRM_SETTLEMENT' });
+                  }}
+                  className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
+                >
+                  {hasFinalEnding
+                    ? isFailureEnding
+                      ? '查看出局终章清算报告'
+                      : '完成 24 月收官，揭晓终局大结算'
+                    : state.gameMode === 'TALENT' &&
+                        !(
+                          state.selectedTechBranch &&
+                          getBranchNodes(state.selectedTechBranch).every((n) =>
+                            state.unlockedTechIds.includes(n.id),
+                          )
                         )
-                      )
-                    ? '确认月结，进入【阶段 2：运营天赋确认】'
-                    : '确认月结，进入【阶段 2：人事调配】'}
-                <ArrowRight className="h-5 w-5" />
-              </button>
+                      ? '确认月结，进入【阶段 2：运营天赋确认】'
+                      : '确认月结，进入【阶段 2：人事调配】'}
+                  <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1411,7 +1413,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
               </div>
               <div className="relative z-10 space-y-3.5 bg-[#FAF3E0] p-5">
                 <SketchArtwork
-                  src="/images/actions/lottery_win.jpg"
+                  src="/images/actions/lottery_win.webp"
                   sceneKey="lottery_win"
                   title="六合彩头奖"
                   subtitle="头奖得主挥金告别办公室"

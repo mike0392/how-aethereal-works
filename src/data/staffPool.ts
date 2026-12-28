@@ -45,7 +45,7 @@ const FEMALE_EN_NAMES = [
 ];
 
 interface AvatarEntry {
-  id: number; // 1..36 对应 public/images/portraits/char_XX.jpg
+  id: number; // 1..36 对应 public/images/portraits/char_XX.webp
   gender: Gender;
   isExpat: boolean;
   roles: StaffRole[];

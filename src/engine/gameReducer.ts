@@ -2162,8 +2162,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 ? `饭局喝到兴起，核心供应商老板非拉着你转战跑马地马场 VIP 包厢！账单飙升到 10 万，合作方拍胸脯保证下个月全力兜底、绝不梦游，并给外包单再让利 ${outPct}%！`
                 : `酒过三巡，生态伙伴硬拉着你转场高端 KTV 包房嗨歌到凌晨！账单飙至 10 万，酒桌上兄弟情拉满：下月完全杜绝伙伴梦游，外包成本再降 ${outPct}%！`,
               image: isHorse
-                ? '/images/actions/horse_racing.jpg'
-                : '/images/actions/ktv_party.jpg',
+                ? '/images/actions/horse_racing.webp'
+                : '/images/actions/ktv_party.webp',
               effectsLine: mods.vendorUpgradeNoPenalty
                 ? `现金 -10万 ｜ 维港赌神免扣合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`
                 : `现金 -10万 ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
@@ -2353,7 +2353,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             specialModal = {
               title: '🎰 世纪神迹！公海赌船 100 倍超级大满贯！',
               description: `整艘公海豪华赌船今晚为你沸腾！你颤抖着把 ${jackpot.toLocaleString()} 万赢利悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
-              image: '/images/actions/lottery_win.jpg',
+              image: '/images/actions/lottery_win.webp',
               effectsLine: `账面现金 +${jackpot}万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
             };
           } else if (roll < p2) {

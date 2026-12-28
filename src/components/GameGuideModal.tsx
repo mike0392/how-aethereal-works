@@ -379,6 +379,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                     >
                       <div className="flex items-center gap-2.5">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={meta.artwork}
                           alt={meta.name}
                           className="h-10 w-18 rounded border border-amber-200/45 object-cover"

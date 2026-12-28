@@ -1,18 +1,82 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
-import { AchievementPopupModal } from './components/AchievementPopupModal';
-import { EndingGalleryModal } from './components/EndingGalleryModal';
-import { EndingModal } from './components/EndingModal';
-import { EventPhase } from './components/EventPhase';
-import { ExecActionPhase } from './components/ExecActionPhase';
-import { GameGuideModal } from './components/GameGuideModal';
-import { HrPhase } from './components/HrPhase';
-import { LeaderboardModal } from './components/LeaderboardModal';
-import { ProjectPhase } from './components/ProjectPhase';
-import { SettlementPhase } from './components/SettlementPhase';
-import { TechTreeModal } from './components/TechTreeModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
+
+// 按需加载：弹窗与各阶段面板拆分为独立分包，首屏只加载标题页
+const loadSettlement = () => import('./components/SettlementPhase');
+const loadHr = () => import('./components/HrPhase');
+const loadProject = () => import('./components/ProjectPhase');
+const loadEvent = () => import('./components/EventPhase');
+const loadExec = () => import('./components/ExecActionPhase');
+const loadTechTree = () => import('./components/TechTreeModal');
+
+const SettlementPhase = lazy(() =>
+  loadSettlement().then((m) => ({ default: m.SettlementPhase })),
+);
+const HrPhase = lazy(() => loadHr().then((m) => ({ default: m.HrPhase })));
+const ProjectPhase = lazy(() =>
+  loadProject().then((m) => ({ default: m.ProjectPhase })),
+);
+const EventPhase = lazy(() =>
+  loadEvent().then((m) => ({ default: m.EventPhase })),
+);
+const ExecActionPhase = lazy(() =>
+  loadExec().then((m) => ({ default: m.ExecActionPhase })),
+);
+const TechTreeModal = lazy(() =>
+  loadTechTree().then((m) => ({ default: m.TechTreeModal })),
+);
+const AchievementPopupModal = lazy(() =>
+  import('./components/AchievementPopupModal').then((m) => ({
+    default: m.AchievementPopupModal,
+  })),
+);
+const EndingGalleryModal = lazy(() =>
+  import('./components/EndingGalleryModal').then((m) => ({
+    default: m.EndingGalleryModal,
+  })),
+);
+const EndingModal = lazy(() =>
+  import('./components/EndingModal').then((m) => ({ default: m.EndingModal })),
+);
+const GameGuideModal = lazy(() =>
+  import('./components/GameGuideModal').then((m) => ({
+    default: m.GameGuideModal,
+  })),
+);
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({
+    default: m.LeaderboardModal,
+  })),
+);
+
+const PHASE_BANNER: Record<string, string> = {
+  SETTLEMENT: '月结复盘',
+  TALENT: '运营天赋',
+  HR: '人事调配',
+  PROJECTS: '项目运筹',
+  EVENT: '突发事件',
+  EXEC_ACTION: '领导行动',
+};
+
+function PhaseFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center">
+      <div className="flex items-center gap-2 rounded-full border-2 border-[#322318] bg-[#FAF3E0] px-5 py-2 text-sm font-black text-[#5C4532] shadow-[3px_3px_0_#322318]">
+        <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#C59449] border-t-transparent" />
+        翻开下一页手账…
+      </div>
+    </div>
+  );
+}
 import {
   ALL_ACHIEVEMENTS,
   clearAchievementStore,
@@ -199,6 +263,24 @@ export function App() {
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
 
+  // 进入游戏后利用空闲时间预取全部阶段分包，保证后续切换无等待
+  useEffect(() => {
+    if (showTitle) return;
+    const prefetch = () => {
+      void loadSettlement();
+      void loadHr();
+      void loadProject();
+      void loadEvent();
+      void loadExec();
+      if (state.gameMode === 'TALENT') void loadTechTree();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+    };
+    if (w.requestIdleCallback) w.requestIdleCallback(prefetch);
+    else window.setTimeout(prefetch, 1200);
+  }, [showTitle, state.gameMode]);
+
   const hasSavedProgress =
     state.turn > 1 ||
     state.phase !== 'SETTLEMENT' ||
@@ -273,30 +355,38 @@ export function App() {
           onToggleBgm={handleToggleBgm}
           onToggleSfx={handleToggleSfx}
         />
-        <GameGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
-        <EndingGalleryModal
-          open={galleryOpen}
-          onClose={() => setGalleryOpen(false)}
-          galleryStore={galleryStore}
-          onResetGallery={() => setGalleryStore(clearEndingGallery())}
-          achievementStore={achievementStore}
-          onResetAchievements={() => {
-            setAchievementQueue([]);
-            setAchievementStore(clearAchievementStore());
-          }}
-        />
-        <LeaderboardModal
-          open={leaderboardOpen}
-          onClose={() => setLeaderboardOpen(false)}
-          initialMode={leaderboardMode}
-          highlightEntryId={leaderboardHighlightId}
-        />
+        <Suspense fallback={null}>
+          {guideOpen && (
+            <GameGuideModal open onClose={() => setGuideOpen(false)} />
+          )}
+          {galleryOpen && (
+            <EndingGalleryModal
+              open
+              onClose={() => setGalleryOpen(false)}
+              galleryStore={galleryStore}
+              onResetGallery={() => setGalleryStore(clearEndingGallery())}
+              achievementStore={achievementStore}
+              onResetAchievements={() => {
+                setAchievementQueue([]);
+                setAchievementStore(clearAchievementStore());
+              }}
+            />
+          )}
+          {leaderboardOpen && (
+            <LeaderboardModal
+              open
+              onClose={() => setLeaderboardOpen(false)}
+              initialMode={leaderboardMode}
+              highlightEntryId={leaderboardHighlightId}
+            />
+          )}
+        </Suspense>
       </>
     );
   }
 
   return (
-    <div className="victorian-watermark min-h-screen pb-14 text-[#322318]">
+    <div className="victorian-watermark min-h-screen pb-24 text-[#322318] sm:pb-14">
       <TopHud
         state={state}
         dispatch={dispatch}
@@ -319,85 +409,110 @@ export function App() {
       />
 
       <main className="mx-auto max-w-7xl px-3 pt-5 sm:px-5">
-        {state.phase === 'SETTLEMENT' && (
-          <SettlementPhase state={state} dispatch={dispatch} />
+        {/* 阶段切换：卷轴展开转场（key 变化触发重播） */}
+        <div key={`${state.turn}-${state.phase}`} className="phase-scroll-in">
+          <div className="phase-ribbon" aria-hidden="true">
+            <span className="phase-ribbon-inner font-storybook">
+              第 {Math.min(state.turn, state.maxTurns)} 月 ·{' '}
+              {PHASE_BANNER[state.phase] ?? ''}
+            </span>
+          </div>
+          <Suspense fallback={<PhaseFallback />}>
+            {state.phase === 'SETTLEMENT' && (
+              <SettlementPhase state={state} dispatch={dispatch} />
+            )}
+            {state.phase === 'TALENT' && state.gameMode === 'TALENT' && (
+              <TechTreeModal
+                open
+                inlinePhase
+                onClose={() => {}}
+                onConfirmPhase={() => dispatch({ type: 'FINISH_TALENT_PHASE' })}
+                state={state}
+                dispatch={dispatch}
+              />
+            )}
+            {state.phase === 'HR' && (
+              <HrPhase state={state} dispatch={dispatch} />
+            )}
+            {state.phase === 'PROJECTS' && (
+              <ProjectPhase state={state} dispatch={dispatch} />
+            )}
+            {state.phase === 'EVENT' && (
+              <EventPhase state={state} dispatch={dispatch} />
+            )}
+            {state.phase === 'EXEC_ACTION' && (
+              <ExecActionPhase state={state} dispatch={dispatch} />
+            )}
+          </Suspense>
+        </div>
+      </main>
+
+      <Suspense fallback={null}>
+        {guideOpen && (
+          <GameGuideModal open onClose={() => setGuideOpen(false)} />
         )}
-        {state.phase === 'TALENT' && state.gameMode === 'TALENT' && (
+        {state.gameMode === 'TALENT' && techTreeOpen && (
           <TechTreeModal
             open
-            inlinePhase
-            onClose={() => {}}
-            onConfirmPhase={() => dispatch({ type: 'FINISH_TALENT_PHASE' })}
+            onClose={() => setTechTreeOpen(false)}
             state={state}
             dispatch={dispatch}
           />
         )}
-        {state.phase === 'HR' && <HrPhase state={state} dispatch={dispatch} />}
-        {state.phase === 'PROJECTS' && (
-          <ProjectPhase state={state} dispatch={dispatch} />
+        {state.ending && (
+          <EndingModal
+            state={state}
+            dispatch={dispatch}
+            isNewlyUnlocked={isNewlyUnlockedEnding}
+            newlyUnlockedCount={newlyUnlockedCount}
+            unlockedEndingCount={unlockedEndingCount}
+            totalEndingCount={totalEndingCount}
+            onOpenGallery={() => setGalleryOpen(true)}
+            onOpenLeaderboard={(mode, highlightId) => {
+              setLeaderboardMode(mode);
+              setLeaderboardHighlightId(highlightId ?? null);
+              setLeaderboardOpen(true);
+            }}
+            onRequestNewGame={() => {
+              setOpenModeSelectOnTitle(true);
+              setShowTitle(true);
+            }}
+          />
         )}
-        {state.phase === 'EVENT' && (
-          <EventPhase state={state} dispatch={dispatch} />
+        {galleryOpen && (
+          <EndingGalleryModal
+            open
+            onClose={() => setGalleryOpen(false)}
+            galleryStore={galleryStore}
+            onResetGallery={() => setGalleryStore(clearEndingGallery())}
+            achievementStore={achievementStore}
+            onResetAchievements={() => {
+              setAchievementQueue([]);
+              setAchievementStore(clearAchievementStore());
+            }}
+          />
         )}
-        {state.phase === 'EXEC_ACTION' && (
-          <ExecActionPhase state={state} dispatch={dispatch} />
+        {leaderboardOpen && (
+          <LeaderboardModal
+            open
+            onClose={() => setLeaderboardOpen(false)}
+            initialMode={leaderboardMode}
+            highlightEntryId={leaderboardHighlightId}
+          />
         )}
-      </main>
-
-      <GameGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
-      {state.gameMode === 'TALENT' && (
-        <TechTreeModal
-          open={techTreeOpen}
-          onClose={() => setTechTreeOpen(false)}
-          state={state}
-          dispatch={dispatch}
-        />
-      )}
-      <EndingModal
-        state={state}
-        dispatch={dispatch}
-        isNewlyUnlocked={isNewlyUnlockedEnding}
-        newlyUnlockedCount={newlyUnlockedCount}
-        unlockedEndingCount={unlockedEndingCount}
-        totalEndingCount={totalEndingCount}
-        onOpenGallery={() => setGalleryOpen(true)}
-        onOpenLeaderboard={(mode, highlightId) => {
-          setLeaderboardMode(mode);
-          setLeaderboardHighlightId(highlightId ?? null);
-          setLeaderboardOpen(true);
-        }}
-        onRequestNewGame={() => {
-          setOpenModeSelectOnTitle(true);
-          setShowTitle(true);
-        }}
-      />
-      <EndingGalleryModal
-        open={galleryOpen}
-        onClose={() => setGalleryOpen(false)}
-        galleryStore={galleryStore}
-        onResetGallery={() => setGalleryStore(clearEndingGallery())}
-        achievementStore={achievementStore}
-        onResetAchievements={() => {
-          setAchievementQueue([]);
-          setAchievementStore(clearAchievementStore());
-        }}
-      />
-      <LeaderboardModal
-        open={leaderboardOpen}
-        onClose={() => setLeaderboardOpen(false)}
-        initialMode={leaderboardMode}
-        highlightEntryId={leaderboardHighlightId}
-      />
-      <AchievementPopupModal
-        achievement={achievementQueue[0] ?? null}
-        remainingInQueue={Math.max(0, achievementQueue.length - 1)}
-        unlockedCountAfter={Math.min(
-          totalAchievementCount,
-          unlockedAchievementCount + 1,
+        {achievementQueue.length > 0 && (
+          <AchievementPopupModal
+            achievement={achievementQueue[0] ?? null}
+            remainingInQueue={Math.max(0, achievementQueue.length - 1)}
+            unlockedCountAfter={Math.min(
+              totalAchievementCount,
+              unlockedAchievementCount + 1,
+            )}
+            totalCount={totalAchievementCount}
+            onConfirm={handleConfirmAchievement}
+          />
         )}
-        totalCount={totalAchievementCount}
-        onConfirm={handleConfirmAchievement}
-      />
+      </Suspense>
 
       {/* 第 12 个月 / 第 24 个月来临时：年终考核提醒弹窗事件 */}
       {showYearEndWarning && (

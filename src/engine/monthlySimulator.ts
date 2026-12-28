@@ -2443,8 +2443,8 @@ export function simulateMonth(state: GameState): {
   if (scaleResult.tier > state.companyScaleTier) {
     const sketchImage =
       scaleResult.tier === 2
-        ? '/images/actions/expansion_tier2.jpg'
-        : '/images/actions/expansion_tier3.jpg';
+        ? '/images/actions/expansion_tier2.webp'
+        : '/images/actions/expansion_tier3.webp';
     companyScaleUpgradedTo = {
       tier: scaleResult.tier,
       label: scaleResult.label,

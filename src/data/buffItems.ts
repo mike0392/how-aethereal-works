@@ -353,7 +353,7 @@ export const COMPANY_SCALE_TIERS: Record<
     monthlyRent: 8,
     eventMoneyMultiplier: 1.0,
     requirementText: '初始编制 10 人 · 同时在建 5 项目 · 每月抽翻 3 标书 · 月房租 8 万',
-    upgradeSketch: '/images/actions/expansion_tier2.jpg',
+    upgradeSketch: '/images/actions/expansion_tier2.webp',
   },
   2: {
     tier: 2,
@@ -365,7 +365,7 @@ export const COMPANY_SCALE_TIERS: Record<
     eventMoneyMultiplier: 1.4,
     requirementText:
       '累计交付 ≥ 6 个项目，且（账面现金 > 300万 或 累计营收 > 600万）→ 15人 / 7项目 / 翻4牌（月房租 15万）',
-    upgradeSketch: '/images/actions/expansion_tier2.jpg',
+    upgradeSketch: '/images/actions/expansion_tier2.webp',
   },
   3: {
     tier: 3,
@@ -377,7 +377,7 @@ export const COMPANY_SCALE_TIERS: Record<
     eventMoneyMultiplier: 1.8,
     requirementText:
       '累计交付 ≥ 10 个项目，且（账面现金 > 600万 或 累计营收 > 1500万）→ 20人 / 9项目 / 翻5牌（月房租 24万）',
-    upgradeSketch: '/images/actions/expansion_tier3.jpg',
+    upgradeSketch: '/images/actions/expansion_tier3.webp',
   },
 };
 

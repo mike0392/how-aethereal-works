@@ -115,7 +115,7 @@ export interface Staff {
   assignedProjectId: string | null;
   fdeTrainingRemaining: number; // 0 表示未在培养
   hiredTurn: number;
-  avatarIndex: number; // 1..36 对应 public/images/portraits/char_XX.jpg
+  avatarIndex: number; // 1..36 对应 public/images/portraits/char_XX.webp
   isStarter?: boolean;
 
   // 管培生转正进度（参加完 3 个验收项目后在月报人力模块手动确认是否转正）
@@ -337,7 +337,7 @@ export interface EventCard {
   npcName: string;
   npcRole: string;
   npcAvatar: NpcAvatarType;
-  sketchImage: string; // /images/events/{id}.jpg 独立素描插画
+  sketchImage: string; // /images/events/{id}.webp 独立素描插画
   dialogue: string;
   contextNote: string;
   requiredCategory?: ProjectCategory;

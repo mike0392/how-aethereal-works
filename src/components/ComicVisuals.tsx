@@ -62,34 +62,34 @@ export function ScrollDivider({ label }: { label?: string }) {
 }
 
 const ROLE_PORTRAIT_FALLBACK: Record<StaffRole, string> = {
-  BD: '/images/portraits/char_02.jpg',
-  DEV: '/images/portraits/char_04.jpg',
-  SI_ENG: '/images/portraits/char_05.jpg',
-  SEC: '/images/portraits/char_15.jpg',
-  PMO: '/images/portraits/char_01.jpg',
-  FIN: '/images/portraits/char_03.jpg',
-  FDE: '/images/portraits/char_18.jpg',
+  BD: '/images/portraits/char_02.webp',
+  DEV: '/images/portraits/char_04.webp',
+  SI_ENG: '/images/portraits/char_05.webp',
+  SEC: '/images/portraits/char_15.webp',
+  PMO: '/images/portraits/char_01.webp',
+  FIN: '/images/portraits/char_03.webp',
+  FDE: '/images/portraits/char_18.webp',
 };
 
 /** 12 类事件 NPC 头像映射到 36 个高清手绘角色池 */
 const NPC_PORTRAIT_MAP: Record<NpcAvatarType, string> = {
-  leader: '/images/portraits/char_25.jpg',
-  partner: '/images/portraits/char_26.jpg',
-  auditor: '/images/portraits/char_19.jpg',
-  client: '/images/portraits/char_27.jpg',
-  engineer: '/images/portraits/char_11.jpg',
-  vendor: '/images/portraits/char_29.jpg',
-  hr: '/images/portraits/char_30.jpg',
-  sec: '/images/portraits/char_22.jpg',
-  icac: '/images/portraits/char_19.jpg',
-  labour: '/images/portraits/char_20.jpg',
-  itib: '/images/portraits/char_21.jpg',
-  ird: '/images/portraits/char_23.jpg',
+  leader: '/images/portraits/char_25.webp',
+  partner: '/images/portraits/char_26.webp',
+  auditor: '/images/portraits/char_19.webp',
+  client: '/images/portraits/char_27.webp',
+  engineer: '/images/portraits/char_11.webp',
+  vendor: '/images/portraits/char_29.webp',
+  hr: '/images/portraits/char_30.webp',
+  sec: '/images/portraits/char_22.webp',
+  icac: '/images/portraits/char_19.webp',
+  labour: '/images/portraits/char_20.webp',
+  itib: '/images/portraits/char_21.webp',
+  ird: '/images/portraits/char_23.webp',
 };
 
 export function getStaffPortraitSrc(role: StaffRole, avatarIndex?: number): string {
   if (avatarIndex && avatarIndex >= 1 && avatarIndex <= 36) {
-    return `/images/portraits/char_${String(avatarIndex).padStart(2, '0')}.jpg`;
+    return `/images/portraits/char_${String(avatarIndex).padStart(2, '0')}.webp`;
   }
   return ROLE_PORTRAIT_FALLBACK[role];
 }
@@ -120,6 +120,8 @@ export function StaffComicAvatar({
       }`}
     >
       <img
+        loading="lazy"
+        decoding="async"
         src={imgSrc}
         alt={role}
         onError={() => {
@@ -146,7 +148,7 @@ export function NpcComicAvatar({
   type: NpcAvatarType;
   size?: number;
 }) {
-  const primarySrc = NPC_PORTRAIT_MAP[type] ?? '/images/portraits/char_25.jpg';
+  const primarySrc = NPC_PORTRAIT_MAP[type] ?? '/images/portraits/char_25.webp';
   const [imgSrc, setImgSrc] = useState(primarySrc);
 
   useEffect(() => {
@@ -159,11 +161,13 @@ export function NpcComicAvatar({
       className="octo-portrait-frame relative shrink-0 overflow-hidden rounded-xl bg-[#2A1E15]"
     >
       <img
+        loading="lazy"
+        decoding="async"
         src={imgSrc}
         alt={type}
         onError={() => {
-          if (imgSrc !== '/images/portraits/char_25.jpg') {
-            setImgSrc('/images/portraits/char_25.jpg');
+          if (imgSrc !== '/images/portraits/char_25.webp') {
+            setImgSrc('/images/portraits/char_25.webp');
           }
         }}
         className="h-full w-full object-cover object-top"

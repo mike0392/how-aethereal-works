@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownUp,
   ArrowRight,
   Briefcase,
+  CalendarClock,
   Check,
   Eraser,
   Eye,
@@ -39,6 +41,7 @@ import {
   evaluateProjectRoleSlots,
   getBudgetTierMonthlyCost,
   getProjectEstimatedProfit,
+  getStaffEffectivePower,
   isOutsourcedProject,
   isStaffLockingProject,
   roundMoney,
@@ -71,6 +74,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
   const [toolboxOpen, setToolboxOpen] = useState(false);
   // 每个在建项目独立维护“按工种筛选页签”（默认 ALL）
   const [roleTabs, setRoleTabs] = useState<Record<string, 'ALL' | StaffRole>>({});
+  const [idleSort, setIdleSort] = useState<'FIT_FIRST' | 'POWER_DESC' | 'SALARY_ASC'>('FIT_FIRST');
 
   const {
     projectOpportunities,
@@ -414,7 +418,9 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               return (
                 <div
                   key={opp.id}
-                  className={`comic-box-sm animate-pop-in flex flex-col justify-between overflow-hidden rounded-2xl ${catMeta.lightBg}`}
+                  className={`comic-box-sm card-foil-tilt animate-pop-in flex flex-col justify-between overflow-hidden rounded-2xl ${catMeta.lightBg} ${
+                    opp.scaleTier === 'MEGA' ? 'mega-aura-card' : ''
+                  }`}
                 >
                   <div>
                     <div
@@ -664,11 +670,31 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               🎛️ 阶段 3B：在建项目资源调配台（{activeProjects.length}/{maxActiveProjects}）
             </h2>
           </div>
-          <div className="text-xs font-bold text-[#664F3B]">
-            空闲可调配人力：
-            <span className="ml-1 rounded-full border border-[#322318] bg-[#D7EBE2] px-2.5 py-0.5 font-black text-[#1D4E3E]">
-              {availableStaff.length} 人空闲
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#664F3B]">
+            <span>
+              空闲可调配人力：
+              <span className="ml-1 rounded-full border border-[#322318] bg-[#D7EBE2] px-2.5 py-0.5 font-black text-[#1D4E3E] tabular-nums">
+                {availableStaff.length} 人空闲
+              </span>
             </span>
+            <div className="flex items-center gap-1 rounded-full border border-[#322318]/35 bg-[#FAF3E0] px-2.5 py-0.5 text-[11px] font-black text-[#322318]">
+              <ArrowDownUp className="h-3 w-3 text-[#8A5A2B]" />
+              <select
+                value={idleSort}
+                onChange={(e) => {
+                  audioEngine.playSfx('tab');
+                  setIdleSort(
+                    e.target.value as 'FIT_FIRST' | 'POWER_DESC' | 'SALARY_ASC',
+                  );
+                }}
+                aria-label="闲置员工排序"
+                className="bg-transparent text-[11px] font-black text-[#322318] outline-none"
+              >
+                <option value="FIT_FIRST">对口优先+战力</option>
+                <option value="POWER_DESC">战力高→低</option>
+                <option value="SALARY_ASC">月薪低→高</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -724,10 +750,41 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               );
 
               const activeTab = getProjectRoleTab(proj.id);
-              const filteredAvailable =
+              const filteredAvailable = (
                 activeTab === 'ALL'
                   ? availableStaff
-                  : availableStaff.filter((s) => s.role === activeTab);
+                  : availableStaff.filter((s) => s.role === activeTab)
+              )
+                .slice()
+                .sort((a, b) => {
+                  if (idleSort === 'SALARY_ASC') {
+                    return a.monthlySalary - b.monthlySalary;
+                  }
+                  if (idleSort === 'FIT_FIRST') {
+                    const aFit = proj.requiredRoles.includes(a.role) ? 0 : 1;
+                    const bFit = proj.requiredRoles.includes(b.role) ? 0 : 1;
+                    if (aFit !== bFit) return aFit - bFit;
+                  }
+                  const diff =
+                    getStaffEffectivePower(b) - getStaffEffectivePower(a);
+                  return diff !== 0 ? diff : b.efficiency - a.efficiency;
+                });
+
+              // 预计完工月与逾期预警计算
+              const monthsToFinish =
+                est.estimatedGain <= 0
+                  ? null
+                  : isOutsourcing
+                    ? Math.max(1, proj.durationMonths - proj.elapsedMonths)
+                    : Math.ceil(
+                        Math.max(1, 100 - proj.progress) / est.estimatedGain,
+                      );
+              const estFinishTurn =
+                monthsToFinish !== null ? state.turn + monthsToFinish - 1 : null;
+              const estOverdueMonths =
+                monthsToFinish !== null
+                  ? proj.elapsedMonths + monthsToFinish - proj.durationMonths
+                  : 0;
 
               const roleSlots = evaluateProjectRoleSlots(proj, assignedStaff);
               const missingRoleCount = roleSlots.filter((s) => !s.satisfied).length;
@@ -770,7 +827,9 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               return (
                 <div
                   key={proj.id}
-                  className="comic-box-sm overflow-hidden rounded-2xl bg-[#FAF3E0]"
+                  className={`comic-box-sm overflow-hidden rounded-2xl bg-[#FAF3E0] ${
+                    proj.scaleTier === 'MEGA' ? 'mega-aura-card' : ''
+                  }`}
                 >
                   {/* Header */}
                   <div
@@ -842,11 +901,39 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                   <div className="border-b border-[#322318]/20 bg-white/90 px-4 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span>当前进度：{proj.progress}%</span>
-                        <span className="rounded-full bg-[#D7EBE2] px-2.5 py-0.5 text-[#1D4E3E]">
+                        <span className="tabular-nums">当前进度：{proj.progress}%</span>
+                        <span className="rounded-full bg-[#D7EBE2] px-2.5 py-0.5 text-[#1D4E3E] tabular-nums">
                           预计本月推进 +{est.estimatedGain}% →{' '}
                           {Math.min(100, proj.progress + est.estimatedGain)}%
                         </span>
+                        {/* 预计完工月 / 逾期预警 */}
+                        {monthsToFinish === null ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#9B2C2C]/45 bg-[#FDF2EE] px-2.5 py-0.5 text-[11px] font-black text-[#9B2C2C]">
+                            <CalendarClock className="h-3 w-3" />
+                            进度停滞 · 无法预计完工
+                          </span>
+                        ) : estOverdueMonths > 0 ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#9B2C2C] bg-[#9B2C2C] px-2.5 py-0.5 text-[11px] font-black text-white tabular-nums">
+                            <CalendarClock className="h-3 w-3" />
+                            预计第 {estFinishTurn} 月完工 · 将逾期 {estOverdueMonths} 月
+                            {proj.isLargeOrder ? '（罚款预警）' : ''}
+                          </span>
+                        ) : estFinishTurn! > state.maxTurns ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#B45309] bg-[#FEF3DC] px-2.5 py-0.5 text-[11px] font-black text-[#8A440B] tabular-nums">
+                            <CalendarClock className="h-3 w-3" />
+                            预计第 {estFinishTurn} 月完工（跨过24月终局）
+                          </span>
+                        ) : monthsToFinish === 1 ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#1F5447] bg-[#1F5447] px-2.5 py-0.5 text-[11px] font-black text-white tabular-nums">
+                            <CalendarClock className="h-3 w-3" />
+                            预计本月（第 {estFinishTurn} 月）验收
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#2E6B5E]/40 bg-[#EAF4EE] px-2.5 py-0.5 text-[11px] font-black text-[#1F5447] tabular-nums">
+                            <CalendarClock className="h-3 w-3" />
+                            预计第 {estFinishTurn} 月完工（按期）
+                          </span>
+                        )}
                         {proj.isLargeOrder && (
                           <span className="rounded-full bg-[#FDF2EE] px-2 py-0.5 text-[11px] font-black text-[#9B2C2C]">
                             {scaleMeta.overdueFineNote}
@@ -1421,7 +1508,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
         )}
       </div>
 
-      <div className="flex justify-end">
+      <div className="mobile-sticky-cta">
         <button
           type="button"
           onClick={() => {

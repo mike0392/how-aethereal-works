@@ -299,18 +299,20 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                disabled={!draftEventOptionId}
-                onClick={() => {
-                  audioEngine.playSfx('stamp');
-                  dispatch({ type: 'CONFIRM_EVENT_OPTION' });
-                }}
-                className="victorian-primary-btn px-7 py-2.5 text-sm"
-              >
-                <Sparkles className="h-4 w-4" />
-                确认事件处置并盖章生效
-              </button>
+              <div className="mobile-sticky-cta">
+                <button
+                  type="button"
+                  disabled={!draftEventOptionId}
+                  onClick={() => {
+                    audioEngine.playSfx('stamp');
+                    dispatch({ type: 'CONFIRM_EVENT_OPTION' });
+                  }}
+                  className="victorian-primary-btn px-7 py-2.5 text-sm"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  确认事件处置并盖章生效
+                </button>
+              </div>
             </div>
           )}
 
@@ -329,17 +331,19 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                     已执行：{lastEventResult.optionLabel}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    audioEngine.playSfx('click');
-                    dispatch({ type: 'FINISH_EVENT_PHASE' });
-                  }}
-                  className="victorian-primary-btn px-6 py-2 text-sm"
-                >
-                  进入【阶段 5：领导行动】
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="mobile-sticky-cta">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSfx('click');
+                      dispatch({ type: 'FINISH_EVENT_PHASE' });
+                    }}
+                    className="victorian-primary-btn px-6 py-2 text-sm"
+                  >
+                    进入【阶段 5：领导行动】
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {lastEventResult.summaryLines.map((line, i) => (

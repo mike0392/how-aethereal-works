@@ -153,7 +153,9 @@ export function TitleScreen({
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="title-stage-16x9 animate-stage-breathe">
           <img
-            src="/images/title-bg.jpg"
+            loading="eager"
+            decoding="async"
+            src="/images/title-bg.webp"
             alt="《何以美好》HOW AETHEREAL WORKS 七人职场群像主视觉"
             className="h-full w-full object-fill opacity-95"
           />
@@ -675,6 +677,8 @@ export function TitleScreen({
                       {/* Bespoke Illustrated Portrait Banner */}
                       <div className="relative aspect-[16/9] w-full overflow-hidden border-b-2 border-[#322318] bg-[#1C120B]">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={meta.artwork}
                           alt={meta.name}
                           className="h-full w-full object-cover transition duration-500 hover:scale-105"

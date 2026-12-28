@@ -76,7 +76,7 @@ const FAILURE_ENTRIES: EndingGalleryEntry[] = [
     title: '年度考核未达标 · 就地免职',
     subtitle: '年终考核淘汰结局 · 绩效红线失守',
     stamp: '考核免职',
-    artwork: '/images/endings/end_kpi_dismissed.jpg',
+    artwork: '/images/endings/end_kpi_dismissed.webp',
     headline: '《集团人事快报：因财年末内部考核未及 60 分，子公司总经理即刻调离！》',
     epilogue:
       '细雨打在会议室落地窗上，投影幕布上那条刺眼的考核红线格外醒目。你抱着装满手账与工牌的纸箱走出董事会——商业战场之外，内部考核这根指挥棒同样不容小觑。',
@@ -89,7 +89,7 @@ const FAILURE_ENTRIES: EndingGalleryEntry[] = [
     title: '审计合规熔断 · 停业调查',
     subtitle: '合规红线淘汰结局 · 内控全面失守',
     stamp: '审计熔断',
-    artwork: '/images/endings/end_audit_meltdown.jpg',
+    artwork: '/images/endings/end_audit_meltdown.webp',
     headline: '《重磅通报！内控合规值跌破 20 红线，全司业务紧急封存核查！》',
     epilogue:
       '深夜的办公区灯火通明，一道道猩红封条贴上了机柜与档案室大门。长期堆积的隐患与踩线操作终于在今晚集中引爆，所有雄心壮志被迫按下暂停键。',
@@ -102,7 +102,7 @@ const FAILURE_ENTRIES: EndingGalleryEntry[] = [
     title: '资金链断裂 · 宣告破产',
     subtitle: '连续亏损淘汰结局 · 现金流枯竭',
     stamp: '资金断裂',
-    artwork: '/images/endings/end_bankrupt.jpg',
+    artwork: '/images/endings/end_bankrupt.webp',
     headline: '《突发！何以美好 IT 子公司现金连续三月赤字，正式启动清算！》',
     epilogue:
       '夕阳洒进空荡荡的维港写字楼，熄灭的显示器旁堆着未拆封的催租函与工资结算单。你最后一次合上公司账本——也许下一次重来，稳住现金流才是活下去的第一铁律。',
