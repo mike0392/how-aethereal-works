@@ -9,7 +9,6 @@ import {
   Film,
   Lock,
   Play,
-  RotateCcw,
   Skull,
   Sparkles,
   Trophy,
@@ -40,9 +39,7 @@ interface EndingGalleryModalProps {
   open: boolean;
   onClose: () => void;
   galleryStore: EndingGalleryStore;
-  onResetGallery: () => void;
   achievementStore: AchievementStore;
-  onResetAchievements: () => void;
 }
 
 type CollectionMainTab = 'ENDINGS' | 'VIDEOS' | 'ACHIEVEMENTS';
@@ -62,9 +59,7 @@ export function EndingGalleryModal({
   open,
   onClose,
   galleryStore,
-  onResetGallery,
   achievementStore,
-  onResetAchievements,
 }: EndingGalleryModalProps) {
   const [mainTab, setMainTab] = useState<CollectionMainTab>('ENDINGS');
   const [filter, setFilter] = useState<GalleryFilter>('ALL');
@@ -127,15 +122,6 @@ export function EndingGalleryModal({
     }
   };
 
-  const handleRestartVideo = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.pause();
-    v.currentTime = 0;
-    setVideoProgress(0);
-    setVideoPlaying(false);
-  };
-
   if (!open) return null;
 
   const totalCount = ALL_ENDING_GALLERY_ENTRIES.length;
@@ -152,18 +138,6 @@ export function EndingGalleryModal({
     if (achFilter === 'LOCKED') return !achievementStore[a.id];
     return a.category === achFilter;
   });
-
-  const handleResetAchievements = () => {
-    if (
-      window.confirm(
-        '确定清空本机全部成就勋章收集记录吗？（不会影响当前游戏进度存档或结局图鉴）',
-      )
-    ) {
-      audioEngine.playSfx('click');
-      onResetAchievements();
-      setSelectedAchievement(null);
-    }
-  };
 
   const filteredEntries =
     filter === 'ALL'
@@ -195,18 +169,6 @@ export function EndingGalleryModal({
         .length,
     },
   ];
-
-  const handleReset = () => {
-    if (
-      window.confirm(
-        '确定清空本机全部结局图鉴收集记录吗？（不会影响当前游戏进度存档）',
-      )
-    ) {
-      audioEngine.playSfx('click');
-      onResetGallery();
-      setSelectedEntry(null);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140B06]/82 p-3 backdrop-blur-xs sm:p-5">
@@ -346,16 +308,6 @@ export function EndingGalleryModal({
                     />
                   </div>
                 </div>
-                {unlockedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#9B2C2C]/50 bg-[#FDF2EE] px-2.5 py-1 text-[11px] font-black text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white transition cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    重置图鉴
-                  </button>
-                )}
               </div>
             </div>
 
@@ -565,16 +517,11 @@ export function EndingGalleryModal({
                     />
                   </video>
 
-                  {/* 默认居中的播放按钮与文字；开始播放后完全隐藏，再次点击画面即可中止播放 */}
+                  {/* 默认居中的纯播放按钮；开始播放后完全隐藏，再次点击画面即可中止播放 */}
                   {!videoPlaying && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/75 via-black/35 to-black/45 p-4 text-center">
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-gradient-to-t from-black/70 via-black/30 to-black/40 p-4 text-center">
                       <span className="flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-[#F2C96B] bg-[#322318]/90 text-[#F7DF9C] shadow-[0_0_30px_rgba(242,201,107,0.5)] transition group-hover:scale-110 group-hover:bg-[#D97724] group-hover:text-white sm:h-20 sm:w-20">
                         <Play className="ml-1 h-8 w-8 fill-current sm:h-9 sm:w-9" />
-                      </span>
-                      <span className="mt-3 rounded-full border border-amber-300/75 bg-[#1D120A]/88 px-4 py-1.5 font-storybook text-xs font-black tracking-widest text-amber-100 shadow-lg sm:px-5 sm:text-sm">
-                        {videoProgress > 0
-                          ? '点击继续放映宣传片'
-                          : '点击放映官方宣传片（45s）'}
                       </span>
                       {videoError && (
                         <span className="mt-2 rounded-full bg-red-950/90 px-3 py-1 text-[11px] font-bold text-rose-200">
@@ -592,22 +539,6 @@ export function EndingGalleryModal({
                         style={{ width: `${Math.min(100, videoProgress)}%` }}
                       />
                     </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5EAD2] px-5 py-3 text-xs font-bold text-[#5C4532]">
-                  <span>
-                    🎞️ 涵盖：维港暗流序幕 · 核心五阶段实机速剪 · 三大运营天赋觉醒 · 上市敲钟与隐藏结局预览
-                    {videoPlaying ? '（轻点视频画面可中止播放）' : ''}
-                  </span>
-                  {(videoPlaying || videoProgress > 0) && (
-                    <button
-                      type="button"
-                      onClick={handleRestartVideo}
-                      className="rounded-full border border-[#322318]/40 bg-white px-3 py-1 text-[11px] font-black text-[#322318] hover:bg-[#EADBC0] cursor-pointer"
-                    >
-                      重置到开头
-                    </button>
                   )}
                 </div>
               </div>
@@ -674,16 +605,6 @@ export function EndingGalleryModal({
                     />
                   </div>
                 </div>
-                {unlockedAchCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleResetAchievements}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#9B2C2C]/50 bg-[#FDF2EE] px-2.5 py-1 text-[11px] font-black text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white transition cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    重置成就
-                  </button>
-                )}
               </div>
             </div>
 
@@ -796,8 +717,8 @@ export function EndingGalleryModal({
                               {ach.condition}
                             </p>
                             {unlocked && (
-                              <p className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-relaxed text-[#664F3B]">
-                                “{ach.flavor}”
+                              <p className="mt-1.5 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-relaxed text-[#664F3B]">
+                                {ach.tier === 'PLATINUM' ? ach.flavor : `“${ach.flavor}”`}
                               </p>
                             )}
                           </div>
@@ -878,8 +799,10 @@ export function EndingGalleryModal({
                 <CheckCircle2 className="h-4 w-4 text-[#2E6B5E]" />
                 <span>达成条件：{selectedAchievement.condition}</span>
               </div>
-              <p className="rounded-xl border border-[#322318]/25 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#3D2B1F]">
-                “{selectedAchievement.flavor}”
+              <p className="whitespace-pre-line rounded-xl border border-[#322318]/25 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#3D2B1F]">
+                {selectedAchievement.tier === 'PLATINUM'
+                  ? selectedAchievement.flavor
+                  : `“${selectedAchievement.flavor}”`}
               </p>
               {(() => {
                 const rec = achievementStore[selectedAchievement.id]!;

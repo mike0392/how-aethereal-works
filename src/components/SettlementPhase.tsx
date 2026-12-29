@@ -24,7 +24,7 @@ import {
   STAFF_ROLE_META,
 } from '../data/buffItems';
 import { buildAnnualBonusOptions } from '../data/events';
-import { getBranchNodes } from '../data/techTree';
+import { getBranchNodes, getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import type { GameState } from '../types/game';
@@ -137,7 +137,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 <ul className="mt-1 space-y-0.5 text-[11px] font-bold text-[#4B3626]">
                   <li>• 现金连 3 月 &lt; 0 → 破产</li>
                   <li>• 合规连 2 月 &lt; 20 → 熔断</li>
-                  <li>• 第 12/24 月考核 &lt; 60 → 免职</li>
+                  <li>• 第 12/24 月考核 &lt; {getTechModifiers(state.unlockedTechIds).annualKpiTarget} → 免职</li>
                 </ul>
               </div>
               <div className="rounded-xl border-2 border-[#322318] bg-white/90 p-3">
@@ -380,7 +380,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
                     t.alert
-                      ? 'animate-pulse bg-[#9B2C2C] text-white'
+                      ? 'bg-[#9B2C2C] text-white'
                       : active
                         ? 'bg-[#322318] text-amber-200'
                         : 'bg-[#FAF3E0] text-[#5C4532]'
@@ -1183,12 +1183,26 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                     audioEngine.playSfx('tab');
                     setActiveTab('HR');
                   }}
-                  className="comic-btn rounded-full bg-[#9B2C2C] px-4 py-2 text-xs font-black text-white"
+                  className="comic-btn hidden rounded-full bg-[#9B2C2C] px-4 py-2 text-xs font-black text-white sm:inline-flex"
                 >
                   前往人力模块拍板
                 </button>
               )}
               <div className="mobile-sticky-cta">
+                {hrNeedsAttention && activeTab !== 'HR' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSfx('tab');
+                      setActiveTab('HR');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="victorian-primary-btn px-7 py-2.5 text-sm sm:hidden"
+                  >
+                    前往【人力模块】完成待拍板事项
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   disabled={!canConfirmSettlement}
@@ -1196,7 +1210,9 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
                     audioEngine.playSfx('click');
                     dispatch({ type: 'CONFIRM_SETTLEMENT' });
                   }}
-                  className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
+                  className={`victorian-primary-btn px-7 py-2.5 text-sm sm:text-base ${
+                    hrNeedsAttention && activeTab !== 'HR' ? 'hidden sm:inline-flex' : ''
+                  }`}
                 >
                   {hasFinalEnding
                     ? isFailureEnding

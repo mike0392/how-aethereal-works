@@ -103,7 +103,7 @@ const FAILURE_ENTRIES: EndingGalleryEntry[] = [
     subtitle: '连续亏损淘汰结局 · 现金流枯竭',
     stamp: '资金断裂',
     artwork: '/images/endings/end_bankrupt.webp',
-    headline: '《突发！何以美好 IT 子公司现金连续三月赤字，正式启动清算！》',
+    headline: '《突发！Aethereal IT 子公司现金连续三月赤字，正式启动清算！》',
     epilogue:
       '夕阳洒进空荡荡的维港写字楼，熄灭的显示器旁堆着未拆封的催租函与工资结算单。你最后一次合上公司账本——也许下一次重来，稳住现金流才是活下去的第一铁律。',
     unlockHint: '账面现金连续 3 个回合为负数时触发破产清算。',

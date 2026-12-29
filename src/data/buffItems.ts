@@ -23,7 +23,7 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
     badge: 'AI 提效',
     description: '接入大模型代码与方案辅助流水线，稳步提升本月项目推进速度。',
     effectSummary: '本月项目进度 +9%',
-    warningText: '⚠️ 20% 概率因数据脱敏不规范埋下合规隐患',
+    warningText: '⚠️ 18% 概率因数据脱敏不规范埋下合规隐患',
   },
   OVERTIME_ORDER: {
     id: 'OVERTIME_ORDER',

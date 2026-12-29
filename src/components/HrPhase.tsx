@@ -20,11 +20,13 @@ import { calculateSeveranceCost } from '../data/staffPool';
 import { getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import {
-  FDE_TRAINING_COST,
   HR_REROLL_COST,
   type GameAction,
 } from '../engine/gameReducer';
-import { getStaffEffectivePower } from '../engine/monthlySimulator';
+import {
+  getStaffEffectivePower,
+  isStarterStaff,
+} from '../engine/monthlySimulator';
 import type { GameState, Staff, StaffRole } from '../types/game';
 import { ComicStamp, StaffComicAvatar } from './ComicVisuals';
 
@@ -78,7 +80,9 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
     if (rosterSort === 'DEFAULT') return list;
     return [...list].sort((a, b) => {
       if (rosterSort === 'POWER_DESC') {
-        const diff = getStaffEffectivePower(b) - getStaffEffectivePower(a);
+        const diff =
+          getStaffEffectivePower(b, metrics.morale) -
+          getStaffEffectivePower(a, metrics.morale);
         return diff !== 0 ? diff : b.efficiency - a.efficiency;
       }
       if (rosterSort === 'SALARY_ASC') {
@@ -91,9 +95,12 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
       const aIdle = a.assignedProjectId === null ? 0 : 1;
       const bIdle = b.assignedProjectId === null ? 0 : 1;
       if (aIdle !== bIdle) return aIdle - bIdle;
-      return getStaffEffectivePower(b) - getStaffEffectivePower(a);
+      return (
+        getStaffEffectivePower(b, metrics.morale) -
+        getStaffEffectivePower(a, metrics.morale)
+      );
     });
-  }, [staff, rosterRoleTab, rosterSort, idleOnly]);
+  }, [staff, rosterRoleTab, rosterSort, idleOnly, metrics.morale]);
 
   const totalMonthlyPayroll = staff.reduce((sum, s) => sum + s.monthlySalary, 0);
   const projectNameById = new Map(activeProjects.map((p) => [p.id, p.name]));
@@ -186,7 +193,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
             const hasSeat = staff.length < maxHeadcount;
 
             return (
-              <div key={cand.id} className="flip-perspective h-[345px]">
+              <div key={cand.id} className="flip-perspective h-[395px] sm:h-[385px]">
                 <div className={`flip-inner ${cand.revealed ? 'is-flipped' : ''}`}>
                   {/* Card Back */}
                   <button
@@ -195,7 +202,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       audioEngine.playSfx('flip');
                       dispatch({ type: 'REVEAL_CANDIDATE', candidateId: cand.id });
                     }}
-                    className="flip-face card-back-pattern comic-box flex w-full flex-col items-center justify-center rounded-2xl p-5 text-center transition-transform hover:-translate-y-1"
+                    className="flip-face card-back-pattern comic-box flex h-full w-full flex-col items-center justify-center rounded-2xl p-5 text-center transition-[filter] hover:brightness-105"
                   >
                     <div className="rounded-xl border-2 border-[#C59449] bg-[#241810]/90 px-4 py-4">
                       <div className="font-storybook text-base font-black text-[#FAF3E0]">
@@ -210,11 +217,11 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
 
                   {/* Card Front */}
                   <div
-                    className={`flip-face flip-face-back comic-box card-foil-tilt flex flex-col justify-between rounded-2xl p-3.5 ${
+                    className={`flip-face flip-face-back comic-box flex h-full w-full flex-col justify-between rounded-2xl p-3.5 ${
                       isFde ? 'fde-gold-card fde-aura-card' : 'bg-[#FAF3E0]'
                     }`}
                   >
-                    <div>
+                    <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <StaffComicAvatar
@@ -298,7 +305,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
 
                       {isTrainee && (
                         <div className="mt-1.5 rounded-lg border border-[#4F7768] bg-[#EAF3EE] px-2 py-1 text-[10px] font-bold text-[#254B3E]">
-                          🎓 管培生：可顶硬门槛！参与 3 个验收项目后自动转正（能力 +35、月薪 +15%）
+                          🎓 管培生：可顶硬门槛！参与 3 个验收项目后可确认转正（能力 +35、月薪 +15%）
                         </div>
                       )}
 
@@ -319,7 +326,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       {cand.hasFdePotential && (
                         <div className="mt-1.5 flex items-center gap-1 rounded-lg border border-[#322318] bg-amber-200 px-2 py-1 text-[10px] font-black text-amber-950">
                           <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                          稀缺【FDE 潜力】：入职后可花 {FDE_TRAINING_COST}万 培养成 SSR 金卡！
+                          稀缺【FDE 潜力】：入职后可花 {fdeTrainCost}万 培养成 SSR 金卡！
                         </div>
                       )}
                     </div>
@@ -331,7 +338,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                         audioEngine.playSfx('coin');
                         dispatch({ type: 'HIRE_CANDIDATE', candidateId: cand.id });
                       }}
-                      className={`comic-btn mt-2 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-black ${
+                      className={`comic-btn mt-2 flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-black ${
                         cand.hired
                           ? 'bg-[#D7EBE2] text-[#225444]'
                           : isFde
@@ -543,12 +550,20 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                           >
                             {m.efficiency}
                           </span>
-                          {m.efficiency >= 150 && (
+                          {m.efficiency >= 150 && !(isStarterStaff(m) && metrics.morale > 0) && (
                             <span
                               className="ml-1 text-[9px] text-[#9B2C2C]"
                               title="能力值 ≥ 150 的大牛可能被外部公司高薪挖角（士气 ≥ 90 免疫）"
                             >
                               (易被挖角)
+                            </span>
+                          )}
+                          {isStarterStaff(m) && metrics.morale < 20 && (
+                            <span
+                              className="ml-1 text-[9px] font-black text-[#9B2C2C]"
+                              title="创始元老在士气归零前绝不离职，但士气 < 20 时输出效率减半"
+                            >
+                              (低士气×0.5)
                             </span>
                           )}
                           {m.status === 'TRAINING_FDE' ? ' (培养50%)' : ''}
@@ -585,7 +600,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                         ? ' · 效率 -30%'
                         : m.activeDebuff.type === 'SICK_LEAVE'
                           ? ' · 本月无法出勤'
-                          : ' · 每月士气 -1'}
+                          : ' · 每月士气 -2'}
                       ）
                     </div>
                   )}

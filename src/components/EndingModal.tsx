@@ -88,7 +88,7 @@ const FAILURE_META: Record<
   BANKRUPT: {
     title: '资金链断裂 · 宣告破产',
     subtitle: '连续亏损淘汰结局 · 现金流枯竭',
-    headline: '《突发！何以美好 IT 子公司现金连续三月赤字，正式启动清算！》',
+    headline: '《突发！Aethereal IT 子公司现金连续三月赤字，正式启动清算！》',
     stamp: '资金断裂',
     artwork: '/images/endings/end_bankrupt.webp',
     epilogue:
@@ -97,7 +97,7 @@ const FAILURE_META: Record<
   KPI_DISMISSED: {
     title: '年度考核未达标 · 就地免职',
     subtitle: '年终考核淘汰结局 · 绩效红线失守',
-    headline: '《集团人事快报：因财年末内部考核未及 60 分，子公司总经理即刻调离！》',
+    headline: '《集团人事快报：因财年末内部考核未达及格线，子公司总经理即刻调离！》',
     stamp: '考核免职',
     artwork: '/images/endings/end_kpi_dismissed.webp',
     epilogue:
@@ -160,7 +160,7 @@ export function EndingModal({
     ? {
         ...FAILURE_META[state.ending],
         headline: FAILURE_META[state.ending].headline.replace(
-          /何以美好/g,
+          /Aethereal|何以美好/g,
           state.companyName || 'Aethereal',
         ),
       }

@@ -130,7 +130,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '渠道暗箱返点',
     shortTag: '灰产 +25%',
     durationMonths: 1,
-    cost: 11,
+    cost: 9,
     prerequisites: ['DARK_L1'],
     effectSummary: '月结 50 个随机插曲中，所有【额外创收】灰产收益提升 +25%。',
     flavorText: '“熟人介绍的通道费和咨询费，走对门路价格还能再谈高两成。”',
@@ -156,7 +156,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '壳公司顶雷机制',
     shortTag: '爆雷罚金减半',
     durationMonths: 1,
-    cost: 16,
+    cost: 13,
     prerequisites: ['DARK_L2B'],
     effectSummary: '季度/年度审计翻牌爆雷时，现金罚款减免 50%，且爆雷不再扣除内部考核分！',
     flavorText: '“出了事全是临时外聘主体和离职前任干的，和本司业绩无关。”',
@@ -180,11 +180,11 @@ export const TECH_NODES: TechNodeConfig[] = [
     tier: 4,
     lane: 'RIGHT',
     name: '体外资金池套利',
-    shortTag: '月息 +3%',
+    shortTag: '月息+3% · 考核线降至40',
     durationMonths: 2,
-    cost: 21,
+    cost: 17,
     prerequisites: ['DARK_L3B'],
-    effectSummary: '每月末若账面现金 > 100 万，自动产生 3% 的灰色过桥理财收益（单月封顶 +25 万）。',
+    effectSummary: '每月末若账面现金 > 100 万，自动产生 3% 的灰色过桥理财收益（单月封顶 +25 万）；年度内部考核及格标准由 60 分降至 40 分！',
     flavorText: '“趴在账上的预付款绝不能闲着，放一轮短期拆借又是一笔快钱。”',
   },
   {
@@ -208,7 +208,7 @@ export const TECH_NODES: TechNodeConfig[] = [
     name: '灰产工业化体系',
     shortTag: '灰产+55% · 免扣考核',
     durationMonths: 2,
-    cost: 28,
+    cost: 22,
     prerequisites: ['DARK_L4B'],
     effectSummary: '月中插曲额外创收概率大增且收益再 +30%（累计 +55%）；所有项目合规未达标验收免扣考核分！',
     flavorText: '“当擦边收益形成稳定现金流，合规报告就只是打印店的一叠废纸。”',
@@ -563,6 +563,7 @@ export interface TechModifiers {
   corruptStaffPayrollSurcharge: number; // default 0 -> DARK_L4A 0.20（每月多付 20% 薪水）
   grayMarketProjectChance: number; // default 0 -> DARK_L4A 0.20（每月 20% 概率刷出黑灰产恶魔卡）
   shadowPoolInterestRate: number; // default 0 -> DARK_L4B 0.03
+  annualKpiTarget: number; // default 60 -> DARK_L4B 40
   bypassGovComplianceGate: boolean; // DARK_L5A
   extraBidWinRate: number; // default 0 -> DARK_L5A 18
   projectComplianceNoKpiPenalty: boolean; // DARK_L5B
@@ -646,6 +647,7 @@ export function getTechModifiers(unlockedTechIds?: TechId[]): TechModifiers {
     corruptStaffPayrollSurcharge: has('DARK_L4A') ? 0.15 : 0,
     grayMarketProjectChance: has('DARK_L4A') ? 0.4 : 0,
     shadowPoolInterestRate: has('DARK_L4B') ? 0.03 : 0,
+    annualKpiTarget: has('DARK_L4B') ? 40 : 60,
     bypassGovComplianceGate: has('DARK_L5A'),
     extraBidWinRate: has('DARK_L5A') ? 18 : 0,
     projectComplianceNoKpiPenalty: has('DARK_L5B'),

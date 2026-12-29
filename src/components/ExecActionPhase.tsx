@@ -63,9 +63,9 @@ const ACTION_CARDS: ActionCardMeta[] = [
   {
     id: 'BIZ_RECEPTION',
     title: '商务接待',
-    costBadge: '-25 HP · -5万',
+    costBadge: '0 HP · -5万',
     effectText:
-      '得【供应商折扣券】并降梦游；8% 升级狂欢（共花10万、合规-1~5，下月免梦游且外包-5%）。',
+      '不消耗精力！得【供应商折扣券】并降梦游；8% 升级狂欢（共花10万、合规-1~5，下月免梦游且外包-5%）。',
     sketchSrc: '/images/actions/biz_reception.webp',
     sketchSubtitle: '觥筹交错 · 生态商务接待',
     icon: Utensils,
@@ -95,7 +95,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
     id: 'REST_RECOVER',
     title: '闭关休息 / 摸鱼回血',
     costBadge: '0 HP',
-    effectText: '精力 +50 HP；15% 触发团建（-2万、士气 +10）。',
+    effectText: '精力 +50 HP，士气 +1~3；15% 触发团建（-2万、士气 +10）。',
     sketchSrc: '/images/actions/rest_recover.webp',
     sketchSubtitle: '偷得浮生半日闲 · 泡茶回血',
     icon: Coffee,
@@ -192,6 +192,59 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
     ? ACTION_CARDS.find((c) => c.id === previewActionId) ?? null
     : null;
 
+  const getActionDisplay = (card: ActionCardMeta) => {
+    const isUnlimited =
+      card.id === 'EMBEZZLE_LOTTERY' && techMods.unlimitedLotteryMode;
+    const isBlackjack =
+      card.id === 'EMBEZZLE_LOTTERY' && techMods.blackjackCasinoMode;
+    const title = isBlackjack ? '维港赌神 · 21 点豪赌对决' : card.title;
+    const costBadge =
+      card.id === 'FIREFIGHT'
+        ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · 可用${techMods.firefightMaxPerTurn}次` : ''}`
+        : card.id === 'HEADHUNT'
+          ? `-${hpCostOf(15)} HP`
+          : card.id === 'BIZ_RECEPTION'
+            ? '0 HP · -5万'
+            : card.id === 'BEG_FUNDS'
+              ? `-${hpCostOf(15)} HP`
+              : card.id === 'PR_PROMOTION'
+                ? `-${hpCostOf(20)} HP`
+                : card.id === 'HQ_MEETING'
+                  ? `-${hpCostOf(30)} HP`
+                  : card.id === 'EMBEZZLE_LOTTERY'
+                    ? isUnlimited
+                      ? `公海赌王 · 0 HP · 免行动点 · 合规-5 · ${state.lotteryUsesThisTurn}/10次`
+                      : isBlackjack
+                        ? `-${hpCostOf(10)} HP · 合规-5 · 21点小游戏 · 需现金>50万`
+                        : `-${hpCostOf(10)} HP · 合规-5 · 需现金>50万`
+                    : card.id === 'WORKOUT'
+                      ? `-${hpCostOf(30)} HP`
+                      : card.costBadge;
+
+    const effectText =
+      card.id === 'FIREFIGHT'
+        ? `指定一个非外包在建项目进度 +${techMods.firefightProgressBonus}%，且本月无视岗位硬门槛卡壳！`
+        : card.id === 'REST_RECOVER'
+          ? `恢复 +${techMods.restRecoverHp} HP，团队士气 +1~3；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！`
+          : card.id === 'BIZ_RECEPTION'
+            ? `不消耗精力！得【供应商折扣券】并降梦游；8% 升级狂欢（共花10万、${techMods.vendorUpgradeNoPenalty ? '维港赌神免扣合规' : '合规-1~5'}，下月免梦游且外包-${Math.round(techMods.vendorUpgradeOutsourceDiscount * 100)}%）。`
+            : card.id === 'PR_PROMOTION'
+              ? `市场口碑 +${3 + techMods.prExtraReputation}~${6 + techMods.prExtraReputation}。`
+              : card.id === 'HQ_MEETING'
+                ? `合规 +10、考核 +${5 + techMods.parentMeetingExtraKpi}；${Math.round(techMods.parentInjectChance * 100)}% 获母公司注资（最高 ${techMods.parentInjectCap} 万）。`
+                : card.id === 'WORKOUT'
+                  ? `精力上限永久 +${techMods.workoutMaxHpBonus}${techMods.workoutMoraleBonus > 0 ? `、士气 +${techMods.workoutMoraleBonus}` : ''}，下月行动次数增至 ${3 + techMods.extraExecActionsPerTurn} 次。`
+                  : card.id === 'EMBEZZLE_LOTTERY' && isUnlimited
+                    ? `【黑暗之路 · 公海赌王】可选单次押注 50/100/200 万，无视体力与行动点连抽（上限 10 次或直至负资产为止）！当前押注：${lotteryStake} 万。`
+                    : card.id === 'EMBEZZLE_LOTTERY' && isBlackjack
+                      ? '【维港赌神】开启一局 21 点对决：普通赢 +100万，以 21 点赢 +500万，平局无事发生，输赔 50万！'
+                      : card.effectText;
+
+    return { title, costBadge, effectText };
+  };
+
+  const previewDisplay = previewCard ? getActionDisplay(previewCard) : null;
+
   // 特殊弹窗（如 KTV / 跑马地赛马升级 / 六合彩百倍头奖）
   const specialLogs = execActionLogs.filter((l) => Boolean(l.specialModal));
   const activeSpecialLog: ExecActionLog | undefined =
@@ -272,7 +325,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               🧭 阶段 5：领导行动台（本月可用 {actionsLeft} / {execActionsLimitThisTurn} 次）
             </h1>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（考核 -10）
+              精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（医药费 1~3万，不扣考核）
             </p>
           </div>
 
@@ -295,7 +348,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
           <div className="mt-4 flex items-center gap-3 rounded-xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-4 text-sm font-black text-[#8C1D18]">
             <AlertTriangle className="h-6 w-6 shrink-0" />
             <div>
-              🚑 领导精力透支跌破 0 已紧急送医救治（内部考核 -10），本回合即使仍有剩余行动点也无法继续执行！请直接点击右上角结束本月，下月初出院恢复至 45 HP。
+              🚑 领导精力透支跌破 0 已紧急送医救治（已支付 1~3 万医药费，不扣考核），本回合即使仍有剩余行动点也无法继续执行！请直接点击结束本月，下月初出院恢复至 45 HP。
             </div>
           </div>
         )}
@@ -318,17 +371,17 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               <div className="mt-3 rounded-xl border border-[#322318]/30 bg-[#FAF3E0] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-storybook text-sm font-black text-[#322318]">
-                    {previewCard ? previewCard.title : '待命 · 总经理决策室'}
+                    {previewDisplay ? previewDisplay.title : '待命 · 总经理决策室'}
                   </span>
-                  {previewCard && (
+                  {previewDisplay && (
                     <span className="rounded-full bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
-                      {previewCard.costBadge}
+                      {previewDisplay.costBadge}
                     </span>
                   )}
                 </div>
                 <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#5C4532]">
-                  {previewCard
-                    ? previewCard.effectText
+                  {previewDisplay
+                    ? previewDisplay.effectText
                     : '将白手套指针移至右侧任意领导行动卡片上，即可在此预览对应的手绘情景素描与详细后果说明。'}
                 </p>
                 {previewCard?.id === 'BEG_FUNDS' && (
@@ -401,6 +454,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                 !isUnlimitedLottery &&
                 metrics.bossHp <= 0 &&
                 card.id !== 'REST_RECOVER' &&
+                card.id !== 'BIZ_RECEPTION' &&
                 !techMods.immuneBossHospitalize;
               const disabled = isUnlimitedLottery
                 ? bossHospitalizedThisTurn || alreadyUsed || needsCash
@@ -412,42 +466,11 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
 
               const isBlackjackAction =
                 card.id === 'EMBEZZLE_LOTTERY' && techMods.blackjackCasinoMode;
-              const dynamicTitle = isBlackjackAction
-                ? '维港赌神 · 21 点豪赌对决'
-                : card.title;
-              const dynamicCostBadge =
-                card.id === 'FIREFIGHT'
-                  ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · 可用${techMods.firefightMaxPerTurn}次` : ''}`
-                  : card.id === 'HEADHUNT'
-                    ? `-${hpCostOf(15)} HP`
-                    : card.id === 'BIZ_RECEPTION'
-                      ? `-${hpCostOf(25)} HP · -5万`
-                      : card.id === 'BEG_FUNDS'
-                        ? `-${hpCostOf(15)} HP`
-                        : card.id === 'PR_PROMOTION'
-                          ? `-${hpCostOf(20)} HP`
-                          : card.id === 'HQ_MEETING'
-                            ? `-${hpCostOf(30)} HP`
-                            : card.id === 'EMBEZZLE_LOTTERY'
-                              ? isUnlimitedLottery
-                                ? `公海赌王 · 0 HP · 免行动点 · 合规-5 · ${state.lotteryUsesThisTurn}/10次`
-                                : isBlackjackAction
-                                  ? `-${hpCostOf(10)} HP · 合规-5 · 21点小游戏 · 需现金>50万`
-                                  : `-${hpCostOf(10)} HP · 合规-5 · 需现金>50万`
-                              : card.id === 'WORKOUT'
-                                ? `-${hpCostOf(30)} HP`
-                                : card.costBadge;
-
-              const dynamicEffectText =
-                card.id === 'FIREFIGHT'
-                  ? `指定一个非外包在建项目进度 +${techMods.firefightProgressBonus}%，且本月无视岗位硬门槛卡壳！`
-                  : card.id === 'REST_RECOVER'
-                    ? `恢复 +${techMods.restRecoverHp} HP（不增加士气）；15% 概率转变成请员工吃团建大餐（花 2 万、士气 +10）！`
-                    : card.id === 'EMBEZZLE_LOTTERY' && isUnlimitedLottery
-                      ? `【黑暗之路 · 公海赌王】可选单次押注 50/100/200 万，无视体力与行动点连抽（上限 10 次或直至负资产为止）！当前押注：${lotteryStake} 万。`
-                      : card.id === 'EMBEZZLE_LOTTERY' && isBlackjackAction
-                        ? '【维港赌神】开启一局 21 点对决：普通赢 +100万，以 21 点赢 +500万，平局无事发生，输赔 50万！'
-                        : card.effectText;
+              const {
+                title: dynamicTitle,
+                costBadge: dynamicCostBadge,
+                effectText: dynamicEffectText,
+              } = getActionDisplay(card);
 
               return (
                 <div

@@ -157,6 +157,12 @@ export function TopHud({
     lowComplianceStreak = 0,
   } = state;
 
+  // 切换回合或阶段时自动收起顶部抽屉，避免遮挡新阶段内容
+  useEffect(() => {
+    setCashForecastOpen(false);
+    setRiskDrawerOpen(false);
+  }, [phase, turn]);
+
   // 监测 6 大数值变动并触发飘字与卡片闪烁反馈
   useEffect(() => {
     const current: Record<MetricKey, number> = {
@@ -363,6 +369,7 @@ export function TopHud({
   ]);
 
   const nextAuditTurn = Math.min(maxTurns, Math.ceil(Math.min(turn, maxTurns) / 3) * 3);
+  const kpiTarget = getTechModifiers(state.unlockedTechIds).annualKpiTarget;
 
   const displayTurn = Math.min(turn, maxTurns);
   const fiscalYear = Math.ceil(displayTurn / 12);
@@ -590,7 +597,7 @@ export function TopHud({
             </div>
           </button>
 
-          {/* 2. KPI (Liquid Bar with value/max inside + <60 danger hint) */}
+          {/* 2. KPI (Liquid Bar with value/max inside + dynamic annualKpiTarget danger hint) */}
           <LiquidGaugeMetric
             icon={<Target className="h-3 w-3 text-sky-300" />}
             label="内部考核分"
@@ -599,13 +606,13 @@ export function TopHud({
             max={100}
             deltaBadge={metricDeltas.kpi}
             gradient={
-              metrics.kpi < 60
+              metrics.kpi < kpiTarget
                 ? 'linear-gradient(90deg, #991B1B 0%, #EF4444 45%, #F87171 55%, #991B1B 100%)'
                 : 'linear-gradient(90deg, #2B5B84 0%, #5CA4D6 45%, #8CC8F0 55%, #2B5B84 100%)'
             }
-            thresholdMark={60}
-            hint={metrics.kpi < 60 ? '<60免职!' : '底线60'}
-            hintTone={metrics.kpi < 60 ? 'danger' : 'muted'}
+            thresholdMark={kpiTarget}
+            hint={metrics.kpi < kpiTarget ? `<${kpiTarget}免职!` : `底线${kpiTarget}`}
+            hintTone={metrics.kpi < kpiTarget ? 'danger' : 'muted'}
           />
 
           {/* 3. Compliance (Liquid Bar with value/max inside + <20 danger hint) */}
@@ -775,7 +782,7 @@ export function TopHud({
 
         {/* 未来 3 个月现金流预测抽屉 */}
         {cashForecastOpen && (
-          <div className="animate-pop-in mt-2 rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+          <div className="animate-pop-in mt-2 max-h-[65vh] overflow-y-auto rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#322318]/20 pb-2">
               <div className="flex items-center gap-1.5 font-black text-[#322318]">
                 <TrendingUp className="h-4 w-4 text-[#B45309]" />
@@ -906,7 +913,7 @@ export function TopHud({
 
         {/* 台账隐患详情抽屉（保留悬念，仅展示风险等级与模糊来源） */}
         {riskDrawerOpen && (
-          <div className="animate-pop-in mt-2 rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+          <div className="animate-pop-in mt-2 max-h-[65vh] overflow-y-auto rounded-xl border-2 border-[#C59449] bg-[#FAF3E0] p-3 text-xs text-[#322318] shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#322318]/20 pb-2">
               <div className="flex items-center gap-1.5 font-black text-[#322318]">
                 <FileWarning className="h-4 w-4 text-[#9B2C2C]" />

@@ -184,12 +184,20 @@ export function checkHardGateSatisfied(
   };
 }
 
-export function getStaffEffectivePower(member: Staff): number {
+export function isStarterStaff(
+  member: Pick<Staff, 'id' | 'isStarter'>,
+): boolean {
+  return Boolean(member.isStarter || member.id.startsWith('starter_'));
+}
+
+export function getStaffEffectivePower(member: Staff, morale = 100): number {
   if (member.activeDebuff?.type === 'SICK_LEAVE') return 0;
   let eff = member.efficiency;
   if (member.role === 'FDE') eff *= 1.3;
   if (member.status === 'TRAINING_FDE') eff *= 0.5;
   if (member.activeDebuff?.type === 'SLACKING') eff *= 0.7;
+  // 初始五位元老在士气 < 20 时不离职（直至归零），但输出效率减半
+  if (isStarterStaff(member) && morale < 20) eff *= 0.5;
   return eff;
 }
 
@@ -288,6 +296,7 @@ export function evaluateProjectRoleSlots(
 export function computeAutoFillStaffIds(
   project: Project,
   allStaff: Staff[],
+  morale = 100,
 ): string[] {
   const staffMap = new Map(allStaff.map((s) => [s.id, s]));
   const assignedStaff = project.assignedStaffIds
@@ -312,7 +321,8 @@ export function computeAutoFillStaffIds(
         !(locksStaff && s.status === 'TRAINING_FDE'),
     )
     .sort((a, b) => {
-      const diff = getStaffEffectivePower(b) - getStaffEffectivePower(a);
+      const diff =
+        getStaffEffectivePower(b, morale) - getStaffEffectivePower(a, morale);
       if (diff !== 0) return diff;
       return b.efficiency - a.efficiency;
     });
@@ -380,14 +390,11 @@ export function estimateMonthlyProgress(
   const basePerMonth = 100 / Math.max(1, project.durationMonths);
   const neededCount = Math.max(1, project.requiredRoles.length);
 
-  // 1) 计算每名出勤员工的有效战力（FDE ×1.3，培养中 ×0.5，摸鱼 ×0.7）
-  const staffPowers = workingStaff.map((member) => {
-    let eff = member.efficiency;
-    if (member.role === 'FDE') eff *= 1.3;
-    if (member.status === 'TRAINING_FDE') eff *= 0.5;
-    if (member.activeDebuff?.type === 'SLACKING') eff *= 0.7;
-    return { member, eff };
-  });
+  // 1) 计算每名出勤员工的有效战力（FDE ×1.3，培养中 ×0.5，摸鱼 ×0.7，创始元老低士气<20 ×0.5）
+  const staffPowers = workingStaff.map((member) => ({
+    member,
+    eff: getStaffEffectivePower(member, morale),
+  }));
 
   // 按战力从高到低排，确保最强对口员工优先填满核心槽位，绝不会被低战力新人稀释！
   staffPowers.sort((a, b) => b.eff - a.eff);
@@ -505,6 +512,11 @@ export function estimateMonthlyProgress(
   let progressHint: string | undefined;
   if (sickStaff.length > 0) {
     progressHint = `${sickStaff.map((s) => s.name).join('、')} 本月休病假无法出力`;
+  } else if (
+    morale < 20 &&
+    workingStaff.some((s) => isStarterStaff(s))
+  ) {
+    progressHint = '士气跌破 20，创始元老留守但输出效率减半';
   }
 
   if (!gate.satisfied) {
@@ -717,13 +729,13 @@ export function simulateMonth(state: GameState): {
     });
   }
 
-  // === Day 3: 上月送医出院恢复（送医当回合已立即扣考核 -10 并中止行动） ===
+  // === Day 3: 上月送医出院恢复（送医当回合已支付医药费并中止行动） ===
   let hospitalizedNotice: string | undefined;
   let bossHospitalizedThisTurn = false;
   if (state.bossHospitalizedThisTurn || state.bossHospitalizedNextTurn) {
     bossHp = Math.max(bossHp, Math.min(maxBossHp, 45));
     hospitalizedNotice =
-      '上月因精力透支跌破 0 被紧急送医（已扣内部考核 -10 并中止行动），本月初出院休整，精力恢复至 45 HP！';
+      '上月因精力透支跌破 0 被紧急送医（已支付医药费并中止当月行动），本月初出院休整，精力恢复至 45 HP！';
     dailyLogs.push({
       day: 3,
       title: '领导住院观察后顺利出院',
@@ -1936,9 +1948,10 @@ export function simulateMonth(state: GameState): {
 
   for (const s of staffList) {
     const tenure = settledTurn - s.hiredTurn;
+    const starterProtected = isStarterStaff(s) && morale > 0;
     if (tenure >= 3) {
-      // 0.1% 概率中六合彩头奖离职（无视士气 >= 90，无视锁定！）
-      if (!lotteryWinnerPopup && Math.random() < 0.001) {
+      // 0.1% 概率中六合彩头奖离职（无视士气 >= 90，无视锁定；初始五位元老士气归零前绝不离职）
+      if (!starterProtected && !lotteryWinnerPopup && Math.random() < 0.001) {
         departedIds.add(s.id);
         stats.lotteryWinnersCount += 1;
         lotteryWinnerPopup = {
@@ -2034,7 +2047,17 @@ export function simulateMonth(state: GameState): {
       Math.random() < 0.16
     ) {
       s.lastPoachAttemptYear = currentFiscalYear;
-      if (morale >= mods.moraleQuitShieldThreshold) {
+      if (starterProtected) {
+        hrEvents.push({
+          id: `hr_poach_block_starter_${s.id}_${settledTurn}`,
+          staffName: s.name,
+          role: s.role,
+          kind: 'POACH_BLOCKED_MORALE',
+          title: `🛡️ 高薪挖角未遂！创始元老 ${s.name} 坚守阵地`,
+          detail: `外部猎头开出高薪撬墙角，但创始元老 ${s.name} 与公司共进退（士气归零前绝不离职），果断回绝了 Offer！`,
+          tone: 'positive',
+        });
+      } else if (morale >= mods.moraleQuitShieldThreshold) {
         hrEvents.push({
           id: `hr_poach_block_${s.id}_${settledTurn}`,
           staffName: s.name,
@@ -2104,11 +2127,16 @@ export function simulateMonth(state: GameState): {
     }
   }
 
-  // === Day 25: 士气 < 20 触发离职潮 ===
+  // === Day 25: 士气 < 20 触发离职潮（初始五位元老在士气降到 0 之前不会离职） ===
   const attritionStaffNames: string[] = [];
   if (morale < 20 && staffList.length > 1) {
     const candidates = staffList
-      .filter((s) => s.status !== 'LOCKED_OUTSOURCING' && s.loyalty < 90)
+      .filter(
+        (s) =>
+          s.status !== 'LOCKED_OUTSOURCING' &&
+          !(isStarterStaff(s) && morale > 0) &&
+          (morale <= 0 || s.loyalty < 90),
+      )
       .sort((a, b) => a.loyalty - b.loyalty);
     const leaveCount = Math.min(candidates.length, morale < 10 ? 2 : 1);
     const leavers = candidates.slice(0, leaveCount);
@@ -2322,9 +2350,11 @@ export function simulateMonth(state: GameState): {
 
     let annualKpiPassed: boolean | undefined;
     let annualBonusCash: number | undefined;
+    const day30Mods = getTechModifiers(unlockedTechIds);
+    const kpiTarget = day30Mods.annualKpiTarget;
 
     if (isYearEnd) {
-      annualKpiPassed = kpi >= 60;
+      annualKpiPassed = kpi >= kpiTarget;
       if (annualKpiPassed && settledTurn < state.maxTurns) {
         annualBonusCash = kpi >= 80 ? 30 : 18;
         otherRevenue = roundMoney(otherRevenue + annualBonusCash);
@@ -2350,7 +2380,7 @@ export function simulateMonth(state: GameState): {
       totalComplianceDelta: totalCompDelta,
       totalCashDelta,
       totalKpiDelta,
-      annualKpiTarget: isYearEnd ? 60 : undefined,
+      annualKpiTarget: isYearEnd ? kpiTarget : undefined,
       annualKpiPassed,
       annualBonusCash,
       quarterKpiPenaltyNote,
@@ -2541,9 +2571,9 @@ export function simulateMonth(state: GameState): {
   } else if (nextNegativeCashStreak >= finalMods.bankruptStreakLimit) {
     ending = 'BANKRUPT';
     endingReason = `账面现金连续 ${finalMods.bankruptStreakLimit} 个回合为负（当前 ${cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
-  } else if (isYearEnd && kpi < 60) {
+  } else if (isYearEnd && kpi < finalMods.annualKpiTarget) {
     ending = 'KPI_DISMISSED';
-    endingReason = `第 ${currentFiscalYear} 财年末内部考核分仅 ${kpi}/100（未达及格线 60 分），董事会宣布考核不达标就地免职！`;
+    endingReason = `第 ${currentFiscalYear} 财年末内部考核分仅 ${kpi}/100（未达及格线 ${finalMods.annualKpiTarget} 分），董事会宣布考核不达标就地免职！`;
   }
 
   // 第 1 财年末（第 12 月）顺利过关后，第 2 财年开始时内部考核分重置为初始值 60 分（重新进入新年度考核）

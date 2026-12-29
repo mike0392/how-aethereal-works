@@ -105,7 +105,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '管理巅峰 × 运营巅峰 · 时代传奇结局',
     stamp: '上市敲钟',
     artwork: '/images/endings/end_ipo_bell.webp',
-    headline: '《奇迹！“何以美好”科技登陆主板，港交所铜锣响彻维港！》',
+    headline: '《奇迹！“Aethereal”科技登陆主板，港交所铜锣响彻维港！》',
     epilogue:
       '两年 24 个月，你带领团队从一间五人小办公室出发，以无懈可击的合规口碑与爆发式自研业绩征服资本市场。聚光灯下，你与核心骨干共同敲响上市铜锣——这一刻，所有通宵救火与夹缝求生都化作了金色传说！',
     badgeColor: '#B8860B',
@@ -116,7 +116,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '稳健管理 × 运营巅峰 · 巨擘崛起结局',
     stamp: '行业独角兽',
     artwork: '/images/endings/end_tech_titan.webp',
-    headline: '《营收狂飙！何以美好跃居大湾区头部数字化巨头》',
+    headline: '《营收狂飙！Aethereal 跃居大湾区头部数字化巨头》',
     epilogue:
       '凭借凶悍的拿单手腕与滚雪球般的现金储备，公司迅速扩编并垄断多个大型标杆工程。虽然内部偶有加班吐槽，但丰厚的回报让所有人甘之如饴，行业峰会第一排永远为你留着 C 位。',
     badgeColor: '#C57B27',
@@ -138,7 +138,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '管理巅峰 × 稳健运营 · 钦定王牌结局',
     stamp: '集团柱石',
     artwork: '/images/endings/end_group_pillar.webp',
-    headline: '《定海神针！何以美好正式升格为集团一级数字化总部》',
+    headline: '《定海神针！Aethereal 正式升格为集团一级数字化总部》',
     epilogue:
       '你用两年时间打造出一支高士气、零重大缺陷、交付极稳的铁军。集团董事会全票通过决议，授予你更高编制与战略话语权——从此再也不用看兄弟部门脸色接免费大屏了！',
     badgeColor: '#2E6B5E',
@@ -204,7 +204,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '隐藏结局 · 降本增效终极形态',
     stamp: '血汗工厂',
     artwork: '/images/endings/end_sweatshop.webp',
-    headline: '《震惊业界！满屋都是实习工牌，“何以美好”荣登年度最硬核实训基地！》',
+    headline: '《震惊业界！满屋都是实习工牌，“Aethereal”荣登年度最硬核实训基地！》',
     epilogue:
       '两年任期届满，推开维港写字楼玻璃门，映入眼帘的是清一色挂着管培生工牌、桌上堆满冻柠茶与泡面桶的年轻面孔——全公司超过一半都是廉价管培生！你端着保温杯微笑巡视：“年轻人嘛，多跟几个项目就是最好的福报！”虽被求职论坛匿名挂上避雷榜，但你的极致压成本神功已载入商学院反面教材史册！',
     badgeColor: '#8B2635',
@@ -216,7 +216,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '隐藏结局 · 两年豪赌十余次仍屹立不倒',
     stamp: '黑暗企业',
     artwork: '/images/endings/end_dark_enterprise.webp',
-    headline: '《维港传奇秘闻！白天写代码谈标书，深夜包船公海豪赌，“何以美好”竟成暗黑商界神话！》',
+    headline: '《维港传奇秘闻！白天写代码谈标书，深夜包船公海豪赌，“Aethereal”竟成暗黑商界神话！》',
     epilogue:
       '整整 24 个月，你不仅没有被审计熔断、也没有资金断裂，反而带着公司公章出入公海赌船超过十二次，硬生生在波涛汹涌的资本暗流中全身而退！如今维港夜色下，霓虹与轮盘金光交相辉映，人人都说你们表面是一家 IT 科技公司，背地里却是深不可测的暗黑企业帝国！',
     badgeColor: '#4A1822',
@@ -228,7 +228,7 @@ export const VICTORY_ENDINGS: Record<
     subtitle: '隐藏结局 · 累计离开 ≥10 人且期末在职 ≥10 人',
     stamp: '人来人往',
     artwork: '/images/endings/end_revolving_door.webp',
-    headline: '《维港职场奇观！“何以美好”两年送走十余位旧将，工位却越坐越满！》',
+    headline: '《维港职场奇观！“Aethereal”两年送走十余位旧将，工位却越坐越满！》',
     epilogue:
       '辞退、跳槽、被大厂高薪挖角、甚至中六合彩原地退休……两年间旋转玻璃门转得飞起，前前后后竟有十多位同事挥手告别！可神奇的是，每走一人总有新鲜血液顶上，结算时公司依然兵强马壮坐满十余人。猎头圈集体感叹：这家公司简直是行业黄埔军校！',
     badgeColor: '#3A5A78',
@@ -380,7 +380,7 @@ export function evaluateFinalRun(state: GameState): FinalEvaluationReport {
   const companyName = state.companyName?.trim() || 'Aethereal';
   const personalize = (meta: VictoryEndingMeta): VictoryEndingMeta => ({
     ...meta,
-    headline: meta.headline.replace(/何以美好/g, companyName),
+    headline: meta.headline.replace(/Aethereal|何以美好/g, companyName),
   });
 
   const personalizedEnding = personalize(VICTORY_ENDINGS[endingType]);

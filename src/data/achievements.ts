@@ -107,7 +107,7 @@ export const ACHIEVEMENT_TIER_META: Record<
     accentHex: '#C5871E',
   },
   PLATINUM: {
-    label: '白金殿堂皇冠',
+    label: '白金成就',
     shortLabel: '白金',
     ribbonBg: 'from-[#4338CA] via-[#FDE68A] to-[#0F766E]',
     badgeClass: 'border-[#322318] bg-gradient-to-r from-[#FEF3C7] via-[#FFFBEB] to-[#E0E7FF] text-[#322318]',
@@ -491,7 +491,7 @@ export const ALL_ACHIEVEMENTS: AchievementDef[] = [
     id: 'ACH_PLATINUM_AETHEREAL',
     title: '何以美好',
     condition: '完成其他所有成就',
-    flavor: '历经风霜、尝遍商战百味、走过所有辉煌与低谷——你以无双智慧与滚烫初心，亲手回答了“何以美好”！',
+    flavor: '循此苦旅，以达繁星。\nPer aspera ad astra',
     tier: 'PLATINUM',
     category: 'LEGEND',
     artwork: '/images/achievements/ach_platinum_aethereal.webp',

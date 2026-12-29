@@ -58,15 +58,6 @@ const LeaderboardModal = lazy(() =>
   })),
 );
 
-const PHASE_BANNER: Record<string, string> = {
-  SETTLEMENT: '月结复盘',
-  TALENT: '运营天赋',
-  HR: '人事调配',
-  PROJECTS: '项目运筹',
-  EVENT: '突发事件',
-  EXEC_ACTION: '领导行动',
-};
-
 function PhaseFallback() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center">
@@ -79,7 +70,6 @@ function PhaseFallback() {
 }
 import {
   ALL_ACHIEVEMENTS,
-  clearAchievementStore,
   countUnlockedAchievements,
   findNewlyEarnedAchievements,
   loadAchievementStore,
@@ -90,12 +80,12 @@ import {
 } from './data/achievements';
 import {
   ALL_ENDING_GALLERY_ENTRIES,
-  clearEndingGallery,
   countUnlockedEndings,
   loadEndingGallery,
   recordUnlockedEnding,
   type EndingGalleryStore,
 } from './data/endingGallery';
+import { getTechModifiers } from './data/techTree';
 import {
   audioEngine,
   selectMoodForState,
@@ -297,6 +287,8 @@ export function App() {
     audioEngine.setSfxEnabled(!audioPrefs.sfxEnabled);
   };
 
+  const annualKpiTarget = getTechModifiers(state.unlockedTechIds).annualKpiTarget;
+
   const showYearEndWarning =
     !showTitle &&
     !state.ending &&
@@ -364,12 +356,7 @@ export function App() {
               open
               onClose={() => setGalleryOpen(false)}
               galleryStore={galleryStore}
-              onResetGallery={() => setGalleryStore(clearEndingGallery())}
               achievementStore={achievementStore}
-              onResetAchievements={() => {
-                setAchievementQueue([]);
-                setAchievementStore(clearAchievementStore());
-              }}
             />
           )}
           {leaderboardOpen && (
@@ -411,12 +398,6 @@ export function App() {
       <main className="mx-auto max-w-7xl px-3 pt-5 sm:px-5">
         {/* 阶段切换：卷轴展开转场（key 变化触发重播） */}
         <div key={`${state.turn}-${state.phase}`} className="phase-scroll-in">
-          <div className="phase-ribbon" aria-hidden="true">
-            <span className="phase-ribbon-inner font-storybook">
-              第 {Math.min(state.turn, state.maxTurns)} 月 ·{' '}
-              {PHASE_BANNER[state.phase] ?? ''}
-            </span>
-          </div>
           <Suspense fallback={<PhaseFallback />}>
             {state.phase === 'SETTLEMENT' && (
               <SettlementPhase state={state} dispatch={dispatch} />
@@ -484,12 +465,7 @@ export function App() {
             open
             onClose={() => setGalleryOpen(false)}
             galleryStore={galleryStore}
-            onResetGallery={() => setGalleryStore(clearEndingGallery())}
             achievementStore={achievementStore}
-            onResetAchievements={() => {
-              setAchievementQueue([]);
-              setAchievementStore(clearAchievementStore());
-            }}
           />
         )}
         {leaderboardOpen && (
@@ -533,7 +509,8 @@ export function App() {
               <p className="text-sm font-bold leading-relaxed text-[#322318]">
                 本月（第 <strong className="text-[#9B2C2C]">{state.turn}</strong> 月）结束后，集团董事会将立刻开展{' '}
                 <strong>第 {Math.ceil(state.turn / 12)} 财年年终考核清算</strong>！届时公司内部考核分必须达到{' '}
-                <strong className="text-[#9B2C2C]">60 分以上</strong>，否则将被认定考核不达标、当场就地免职！
+                <strong className="text-[#9B2C2C]">{annualKpiTarget} 分以上</strong>
+                {annualKpiTarget < 60 ? '（已享【体外资金池套利】考核线降至 40）' : ''}，否则将被认定考核不达标、当场就地免职！
               </p>
 
               <div className="flex items-center justify-between rounded-2xl border-2 border-[#322318] bg-[#F5EAD2] px-4 py-3">
@@ -541,21 +518,21 @@ export function App() {
                   <div className="text-xs font-bold text-[#664F3B]">当前内部考核分</div>
                   <div
                     className={`mt-0.5 text-2xl font-black tabular-nums ${
-                      state.metrics.kpi >= 60 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
+                      state.metrics.kpi >= annualKpiTarget ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
                     }`}
                   >
                     {state.metrics.kpi} / 100
                   </div>
                 </div>
                 <div className="text-right text-xs font-black">
-                  {state.metrics.kpi >= 60 ? (
+                  {state.metrics.kpi >= annualKpiTarget ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-3 py-1 text-[#1F5447]">
                       ✓ 暂处及格线以上（仍谨防扣分）
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2EE] px-3 py-1 text-[#9B2C2C]">
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      尚差 {60 - state.metrics.kpi} 分！务必抢救考核分！
+                      尚差 {annualKpiTarget - state.metrics.kpi} 分！务必抢救考核分！
                     </span>
                   )}
                 </div>
@@ -568,7 +545,7 @@ export function App() {
               )}
 
               <div className="rounded-xl border border-[#322318]/25 bg-white/90 p-3 text-xs font-bold text-[#5C4532]">
-                💡 冲刺贴士：优先交付【内部考核单】、善用【书记的规劝】豁免合规考核扣减、避免精力跌破 0 送医（扣 10 考核）及审计爆雷扣分！
+                💡 冲刺贴士：优先交付【内部考核单】、与母公司开会疏通（+5 考核）、善用【书记的规劝】豁免合规考核扣减，避免审计爆雷扣分！
               </div>
 
               <div className="flex justify-end">

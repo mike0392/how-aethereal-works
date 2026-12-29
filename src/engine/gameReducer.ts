@@ -47,6 +47,7 @@ import {
   evaluateCompanyScale,
   getProjectEstimatedProfit,
   isOutsourcedProject,
+  isStarterStaff,
   recomputeFinancialStatement,
   roundMoney,
   simulateMonth,
@@ -365,9 +366,9 @@ function recomputeSettlementEnding(
   } else if (nextState.negativeCashStreak >= mods.bankruptStreakLimit) {
     ending = 'BANKRUPT';
     endingReason = `账面现金连续 ${mods.bankruptStreakLimit} 个回合为负（当前 ${nextState.metrics.cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
-  } else if (isYearEnd && yearEndKpi < 60) {
+  } else if (isYearEnd && yearEndKpi < mods.annualKpiTarget) {
     ending = 'KPI_DISMISSED';
-    endingReason = `第 ${fiscalYear} 财年末内部考核分仅 ${yearEndKpi}/100（未达及格线 60 分），董事会宣布考核不达标就地免职！`;
+    endingReason = `第 ${fiscalYear} 财年末内部考核分仅 ${yearEndKpi}/100（未达及格线 ${mods.annualKpiTarget} 分），董事会宣布考核不达标就地免职！`;
   } else if (settledTurn >= nextState.maxTurns) {
     const evalRes = evaluateFinalRun(nextState);
     ending = evalRes.ending.type;
@@ -572,8 +573,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const staffMember = nextStaff.find((s) => s.id === req.staffId);
       const nextRefusalCount = (staffMember?.raiseRefusalCount ?? 0) + 1;
       const techMods = getTechModifiers(state.unlockedTechIds);
-      // 士气 >= 90（英雄 L5A 为 75）时全员免疫离职（包括 FDE 两次拒加薪！）
-      if (nextMetrics.morale >= techMods.moraleQuitShieldThreshold) {
+      const starterStays =
+        Boolean(staffMember && isStarterStaff(staffMember)) &&
+        nextMetrics.morale > 0;
+      // 创始元老在士气归零前绝不离职；或士气 >= 90（英雄 L5A 为 75）时全员免疫离职
+      if (
+        starterStays ||
+        nextMetrics.morale >= techMods.moraleQuitShieldThreshold
+      ) {
         newStatus = 'REFUSED_STAYED';
         nextStaff = nextStaff.map((s) =>
           s.id === req.staffId
@@ -584,7 +591,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               }
             : s,
         );
-        outcomeNote = `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥${techMods.moraleQuitShieldThreshold}），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`;
+        outcomeNote = starterStays
+          ? `虽然婉拒加薪，但创始元老 ${req.staffName} 与公司共进退（士气归零前绝不离职），决定继续留守！（3 个月后再次评估）`
+          : `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥${techMods.moraleQuitShieldThreshold}），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`;
       } else {
         const mustQuit = nextRefusalCount >= 2;
         const quitRoll = mustQuit || Math.random() < 0.35; // 30-40% 离职率，第二次必离职
@@ -1297,7 +1306,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       );
       if (!opp || !opp.revealed || opp.decision !== 'PENDING') return state;
       if (state.activeProjects.length >= state.maxActiveProjects) return state;
-      if (state.metrics.cash < opp.upfrontCost) return state;
+      // 零垫资项目（含黑灰产恶魔卡片）即使当前账面为负也可直接承接
+      if (opp.upfrontCost > 0 && state.metrics.cash < opp.upfrontCost) {
+        return state;
+      }
       // 政府单硬性合规门槛：合规值必须在 50 以上（黑暗 L5A 可借壳无视！）
       const mods = getTechModifiers(state.unlockedTechIds);
       if (
@@ -1462,7 +1474,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.phase !== 'PROJECTS') return state;
       const proj = state.activeProjects.find((p) => p.id === action.projectId);
       if (!proj) return state;
-      const pickedIds = computeAutoFillStaffIds(proj, state.staff);
+      const pickedIds = computeAutoFillStaffIds(
+        proj,
+        state.staff,
+        state.metrics.morale,
+      );
       if (pickedIds.length === 0) return state;
       const pickedSet = new Set(pickedIds);
       return {
@@ -1951,21 +1967,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         summaryLines.push('⚠️ 后台台账似乎多了一条未闭环隐患…');
       }
 
-      const rawEventBossHp = state.metrics.bossHp + (effectiveEffects.bossHp ?? 0);
-      let nextHospitalizedThisTurn = state.bossHospitalizedThisTurn;
-      if (
-        rawEventBossHp < 0 &&
-        !state.bossHospitalizedThisTurn &&
-        !mods.immuneBossHospitalize
-      ) {
-        nextHospitalizedThisTurn = true;
-        nextMetrics.bossHp = 0;
-        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
-        summaryLines.push(
-          '🚑 领导精力跌破 0！立刻送医救治（内部考核 -10），本回合所有领导行动中止！',
-        );
-      }
-
       const nextStats = {
         ...state.stats,
         eventsResolvedCount: (state.stats.eventsResolvedCount ?? 0) + 1,
@@ -1977,6 +1978,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       } else if (effectiveEffects.cash && effectiveEffects.cash < 0) {
         nextStats.totalExpense = roundMoney(
           nextStats.totalExpense + Math.abs(effectiveEffects.cash),
+        );
+      }
+
+      const rawEventBossHp = state.metrics.bossHp + (effectiveEffects.bossHp ?? 0);
+      let nextHospitalizedThisTurn = state.bossHospitalizedThisTurn;
+      if (
+        rawEventBossHp < 0 &&
+        !state.bossHospitalizedThisTurn &&
+        !mods.immuneBossHospitalize
+      ) {
+        const medFee = 1 + Math.floor(Math.random() * 3);
+        nextHospitalizedThisTurn = true;
+        nextMetrics.bossHp = 0;
+        nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
+        nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
+        summaryLines.push(
+          `🚑 领导精力跌破 0！立刻送医救治（支付医药费 -${medFee}万，不扣考核），本回合所有领导行动中止！`,
         );
       }
 
@@ -2040,6 +2058,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         if (
           state.metrics.bossHp <= 0 &&
           action.actionId !== 'REST_RECOVER' &&
+          action.actionId !== 'BIZ_RECEPTION' &&
           !mods.immuneBossHospitalize
         ) {
           return state;
@@ -2118,13 +2137,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
         case 'BIZ_RECEPTION': {
           if (state.metrics.cash < 5) return state;
-          const cost = hpCost(25);
-          rawHpAfterAction = nextMetrics.bossHp - cost;
-          nextMetrics.bossHp = clampMetric(
-            rawHpAfterAction,
-            0,
-            nextMetrics.maxBossHp,
-          );
+          // 商务接待不再消耗领导 HP
 
           // 5%-10% 概率升级为 KTV 花天酒地或马场赛马（8% 触发）
           const escalated = Math.random() < 0.08;
@@ -2190,7 +2203,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
               invoiceWarn = '（⚠️ 餐费发票清单略显潦草，埋入 1 条低危隐患）';
             }
             logTitle = '商务接待';
-            logSummary = `消费 5万 & ${cost} HP：${
+            logSummary = `消费 5万（不扣精力）：${
               gainedCoupon
                 ? '获得【供应商友情折扣券】×1，'
                 : '（折扣券库存已满 3 张）'
@@ -2280,8 +2293,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             stampText = '惊喜团建';
             stampTone = 'green';
           } else {
+            const moraleGain = 1 + Math.floor(Math.random() * 3);
+            nextMetrics.morale = clampMetric(nextMetrics.morale + moraleGain);
             logTitle = '闭关休息 / 摸鱼回血';
-            logSummary = `偷得浮生半日闲，精力恢复 +${recovered} HP（团队士气无变动）！`;
+            logSummary = `偷得浮生半日闲，精力恢复 +${recovered} HP；老板休假大家压力也小了，团队士气 +${moraleGain}！`;
             stampText = '回血成功';
             stampTone = 'green';
           }
@@ -2408,14 +2423,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
       }
 
-      // 领导精力 < 0 时立刻送院（英雄终极科技 HERO_L6 永久免疫过劳送医！）
+      // 领导精力 < 0 时立刻送院（不再扣考核分，改支付 1-3 万元医药费；英雄终极科技 HERO_L6 永久免疫过劳送医！）
       let hospitalizedNow: boolean = false;
       if (rawHpAfterAction < 0 && !mods.immuneBossHospitalize) {
+        const medFee = 1 + Math.floor(Math.random() * 3);
         hospitalizedNow = true;
         nextMetrics.bossHp = 0;
-        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
-        logSummary +=
-          ' 🚑 精力透支跌破 0 已紧急送医！内部考核 -10，本回合剩余行动点即刻作废！';
+        nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
+        nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
+        logSummary += ` 🚑 精力透支跌破 0 已紧急送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点即刻作废！`;
         stampText = '过劳送医';
         stampTone = 'red';
       }
@@ -2521,7 +2537,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const triggeredHospitalize =
         rawHpAfterAction < 0 && !mods.immuneBossHospitalize;
       if (triggeredHospitalize) {
-        nextMetrics.kpi = clampMetric(nextMetrics.kpi - 10);
+        const medFee = 1 + Math.floor(Math.random() * 3);
+        nextMetrics.bossHp = 0;
+        nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
+        nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
+        newLog.summary += ` 🚑 精力透支送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点作废！`;
       }
 
       return checkImmediateFailure({

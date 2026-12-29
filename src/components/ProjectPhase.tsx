@@ -287,14 +287,14 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                     audioEngine.playSfx(isDemonCard ? 'alert' : 'flip');
                     dispatch({ type: 'REVEAL_PROJECT', opportunityId: opp.id });
                   }}
-                  className={`relative flex h-28 flex-col items-center justify-center rounded-xl border-2 p-2 text-center shadow-[3px_3px_0px_#322318] transition ${
+                  className={`relative flex h-28 w-full flex-col items-center justify-center rounded-xl border-2 p-2.5 text-center transition ${
                     isDemonCard
-                      ? 'border-[#DC2626] bg-gradient-to-br from-[#2B0A10] via-[#4A0E1B] to-[#1A0509] ring-2 ring-[#EF4444]/60'
-                      : 'card-back-project-pattern border-[#322318]'
+                      ? 'border-[#DC2626] bg-gradient-to-br from-[#2B0A10] via-[#4A0E1B] to-[#1A0509] shadow-[inset_0_0_0_2px_rgba(239,68,68,0.65),2px_2px_0px_#322318]'
+                      : 'card-back-project-pattern border-[#322318] shadow-[2px_2px_0px_#322318]'
                   } ${
                     disabledFlip
                       ? 'opacity-45 grayscale'
-                      : 'hover:-translate-y-1 hover:border-[#D97724]'
+                      : 'hover:brightness-110 hover:border-[#D97724]'
                   }`}
                 >
                   <span
@@ -334,7 +334,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
             return (
               <div
                 key={opp.id}
-                className={`relative flex h-28 flex-col justify-between rounded-xl border-2 border-[#322318] p-2.5 shadow-[2px_2px_0px_#322318] ${catMeta.lightBg}`}
+                className={`relative flex h-28 w-full flex-col justify-between rounded-xl border-2 border-[#322318] p-2.5 shadow-[2px_2px_0px_#322318] ${catMeta.lightBg}`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="rounded-full border border-[#322318] bg-white/90 px-1.5 py-0.5 text-[9px] font-black text-[#322318]">
@@ -412,7 +412,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
               const canAccept =
                 opp.decision === 'PENDING' &&
                 activeProjects.length < maxActiveProjects &&
-                metrics.cash >= opp.upfrontCost &&
+                (opp.upfrontCost <= 0 || metrics.cash >= opp.upfrontCost) &&
                 !blockedByGovCompliance;
 
               return (
@@ -545,27 +545,35 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                       </div>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black">
-                        {opp.kpiReward > 0 ? (
-                          <span className="rounded-full bg-[#DCE8F2] px-2 py-0.5 text-[#1F4A66]">
-                            考核 +{opp.kpiReward}
+                        {opp.isGrayMarket ? (
+                          <span className="rounded-full border border-[#DC2626] bg-[#2B0A10] px-2 py-0.5 text-[#FEF08A]">
+                            😈 现金直付 · 无延期 · 不增四维
                           </span>
                         ) : (
-                          <span className="rounded-full bg-[#EFE4CE] px-2 py-0.5 text-[#7A614A]">
-                            考核 +0（外部单）
-                          </span>
-                        )}
-                        <span className="rounded-full bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
-                          口碑 +{opp.reputationReward}
-                        </span>
-                        {opp.clientType === 'GOVERNMENT' && (
-                          <span className="rounded-full border border-[#3A5A78] bg-[#E8F0F7] px-2 py-0.5 text-[#22425D]">
-                            🔒 需合规≥50 · 次月锁人
-                          </span>
-                        )}
-                        {opp.clientType === 'ENTERPRISE' && (
-                          <span className="rounded-full border border-[#8A5A2B]/60 bg-[#FEF5E2] px-2 py-0.5 text-[#8A440B]">
-                            ⏳ 20%延期1-3月付款
-                          </span>
+                          <>
+                            {opp.kpiReward > 0 ? (
+                              <span className="rounded-full bg-[#DCE8F2] px-2 py-0.5 text-[#1F4A66]">
+                                考核 +{opp.kpiReward}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-[#EFE4CE] px-2 py-0.5 text-[#7A614A]">
+                                考核 +0
+                              </span>
+                            )}
+                            <span className="rounded-full bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
+                              口碑 +{opp.reputationReward}
+                            </span>
+                            {opp.clientType === 'GOVERNMENT' && (
+                              <span className="rounded-full border border-[#3A5A78] bg-[#E8F0F7] px-2 py-0.5 text-[#22425D]">
+                                🔒 需合规≥50 · 次月锁人 · 10%尾款3月付
+                              </span>
+                            )}
+                            {opp.clientType === 'ENTERPRISE' && (
+                              <span className="rounded-full border border-[#8A5A2B]/60 bg-[#FEF5E2] px-2 py-0.5 text-[#8A440B]">
+                                ⏳ 35%延期1-3月付款
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -627,7 +635,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                             ? '在建已满'
                             : blockedByGovCompliance
                               ? '合规不足(需≥50)'
-                              : metrics.cash < opp.upfrontCost
+                              : opp.upfrontCost > 0 && metrics.cash < opp.upfrontCost
                                 ? '垫资不足'
                               : opp.hasCompetitor
                                 ? `投标 (${bidInfo.finalRate}%${
@@ -766,7 +774,8 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                     if (aFit !== bFit) return aFit - bFit;
                   }
                   const diff =
-                    getStaffEffectivePower(b) - getStaffEffectivePower(a);
+                    getStaffEffectivePower(b, metrics.morale) -
+                    getStaffEffectivePower(a, metrics.morale);
                   return diff !== 0 ? diff : b.efficiency - a.efficiency;
                 });
 
@@ -788,7 +797,11 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
 
               const roleSlots = evaluateProjectRoleSlots(proj, assignedStaff);
               const missingRoleCount = roleSlots.filter((s) => !s.satisfied).length;
-              const autoFillIds = computeAutoFillStaffIds(proj, staff);
+              const autoFillIds = computeAutoFillStaffIds(
+                proj,
+                staff,
+                metrics.morale,
+              );
               const removableStaffCount = assignedStaff.filter(
                 (m) =>
                   !proj.lockedStaffIds.includes(m.id) &&

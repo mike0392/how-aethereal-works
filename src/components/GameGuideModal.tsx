@@ -120,7 +120,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   🎯 游戏目标与单回合五阶段流转
                 </h3>
                 <p className="leading-relaxed text-[#4B3626]">
-                  你将在 <strong>24 个月（2 个财年）</strong> 中执掌 IT 子公司《何以美好》，平衡现金流、集团内部考核、审计合规、团队士气与市场口碑。每个月严格按以下 5 步推进：
+                  你将在 <strong>24 个月（2 个财年）</strong> 中执掌一家 IT 子公司（默认名 <strong>Aethereal</strong>，开局可自定义），平衡现金流、集团内部考核、审计合规、团队士气与市场口碑。每个月严格按以下 5 步推进：
                 </p>
                 <ol className="mt-2.5 grid gap-2 sm:grid-cols-5">
                   {[
@@ -148,8 +148,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 <ul className="space-y-1.5 text-xs leading-relaxed text-[#54211D]">
                   <li>• <strong>资金链断裂破产</strong>：账面现金 <strong>连续 3 个回合 &lt; 0 万</strong>。</li>
                   <li>• <strong>审计熔断出局</strong>：审计合规值 <strong>连续 2 个回合不满 20 / 100</strong>，触发停业调查。</li>
-                  <li>• <strong>年度考核免职</strong>：每年 12 月末（第 12 / 24 月）内部考核分 <strong>&lt; 60 分</strong>即刻免职出局（第 24 月不达标亦不算通关）；第 1 财年过关后，第 2 财年开始时内部考核分重置为初始值 <strong>60 分</strong>。</li>
-                  <li>• <strong>过劳送医警告</strong>：领导精力 <strong>&lt; 0</strong> 时立刻送医救治，立即扣内部考核 <strong>-10</strong>，且本回合即使仍有剩余行动点也无法继续使用！</li>
+                  <li>• <strong>年度考核免职</strong>：每年 12 月末（第 12 / 24 月）内部考核分 <strong>&lt; 60 分</strong>（解锁暗黑商人【体外资金池套利】后降至 <strong>40 分</strong>）即刻免职出局（第 24 月不达标亦不算通关）；第 1 财年过关后，第 2 财年开始时内部考核分重置为初始值 <strong>60 分</strong>。</li>
+                  <li>• <strong>过劳送医警告</strong>：领导精力 <strong>&lt; 0</strong> 时立刻送医救治，支付 <strong>1–3 万元医药费</strong>（不扣考核分），且本回合即使仍有剩余行动点也无法继续使用！</li>
                 </ul>
               </section>
 
@@ -203,7 +203,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   • <strong>口碑解锁门槛</strong>：小单默认开放；中单需口碑 ≥ {PROJECT_SCALE_META.MEDIUM.unlockReputation}；大单需 ≥ {PROJECT_SCALE_META.LARGE.unlockReputation}；超级大单需 ≥ {PROJECT_SCALE_META.MEGA.unlockReputation}。部分系列二期/三期项目须先验收上一期后才会刷新！
                 </p>
                 <p>
-                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：仅【内部考核单】增加内部考核分（<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】均<strong>不增加考核分</strong>。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50、次月锁死人手，且<strong>完工先回款九成（余下一成 3 个月后支付）</strong>；<strong>企业单</strong>限制宽松但有 <strong>35% 概率延期 1–3 月回款</strong>。
+                  • <strong>内部单 vs 外部政府单 / 企业单</strong>：【内部考核单】验收大幅增加内部考核分（+10–15，<strong>单项目考核增量上限 15</strong>），外部【政府单】与【企业单】验收也可增加 <strong>+2–3 考核分</strong>（黑灰产恶魔卡不增任何四维）。<strong>所有项目合规未达标验收均会扣减合规值 5</strong>（并触发考核扣减，使用【书记的规劝】可完全豁免考核扣减）。<strong>政府单</strong>合同额更高（+28%），全规模必竞标（保底 30%）、要求合规 ≥ 50、次月锁死人手，且<strong>完工先回款九成（余下一成 3 个月后支付）</strong>；<strong>企业单</strong>限制宽松但有 <strong>35% 概率延期 1–3 月回款</strong>。
                 </p>
                 <p>
                   • <strong>进度与资金规则</strong>：<strong>自研项目</strong>核心岗位战力门槛更高（120/槽，外包管理 100/槽），利润率亦回归精打细算；项目配人时所属职业为所需职业的人员旁会标注 <strong>*</strong> 星号；跨岗顶班效率按 <strong>40%</strong> 算，满编后超编支援按 <strong>20%</strong> 边际增长（纯人力并发提速上限 1.7x）。自研「砸钱加速」花利润 10%（进度 +10%）；「抠门省钱」省利润 12%（进度 -10%，15% 隐患）。AI 提效与加班命令按项目规模浮动定价（小单 5 折 / 中单 7.5 折 / 大单原价）；<strong>人力外包类严禁使用道具</strong>；项目道具在锁定进下阶段前均可撤回。
@@ -239,7 +239,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                   )}
                 </div>
                 <p className="mt-2.5 text-xs text-[#5C4532]">
-                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力 110–130（月薪 = 效率 × 0.03 万），均在入职 9 个月后解锁 FDE 潜质。<strong>辞退初始五位创始元老将严重打击军心（士气暴跌 18–22 点）；空闲人员不再产生任何维度加减或自动清隐患。</strong>
+                  • 开局自带五名元老：<strong>Peter（项目管理）、CoCo（客户关系）、Leona（财务招采）、Rona（方案研发）、William（弱电工程）</strong>，能力 110–130（月薪 = 效率 × 0.03 万），均在入职 9 个月后解锁 FDE 潜质。<strong>初始五位元老在士气归零前绝不离职，但士气跌破 20 后输出效率减半；辞退创始元老将严重打击军心（士气暴跌 18–22 点）；空闲人员不再产生任何维度加减或自动清隐患。</strong>
                 </p>
               </section>
 
@@ -288,10 +288,10 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                 </h3>
                 <p>• <strong>亲自下场救火</strong>：-30 HP，指定项目进度 +10% 并无视本月硬门槛。</p>
                 <p>• <strong>市场寻才挖角</strong>：-15 HP，下月招聘增至 3 张并提高 FDE 出现率（不保证必出）。</p>
-                <p>• <strong>商务接待</strong>：-5万、-25 HP，得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、仅降 1–5 合规、不扣口碑，下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
+                <p>• <strong>商务接待</strong>：-5万（<strong>不消耗 HP</strong>），得折扣券并降梦游；小概率升级为 KTV/跑马地狂欢（共花 10万、仅降 1–5 合规、不扣口碑，下月 100% 免疫伙伴梦游且外包成本 -5%）。</p>
                 <p>• <strong>出去化缘</strong>：-15 HP，随口碑增长最多可化缘 50 万现金。</p>
                 <p>• <strong>企业宣传</strong>：-20 HP，提升 3–6 点市场口碑。</p>
-                <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong>（不增加士气；15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
+                <p>• <strong>休息回血</strong>：回 <strong>+50 HP</strong> 并额外恢复 <strong>1–3 团队士气</strong>（15% 概率变全员聚餐团建，花 2 万、士气 +10）。</p>
                 <p>• <strong>母公司开会疏通</strong>：-30 HP，合规 +10、考核 +5，10% 概率获得母公司注资（最高 50 万）。</p>
                 <p>• <strong>挪用公款进入公海赌博</strong>：需现金 &gt;50万，-10 HP、合规 -5（常规 0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 血本无归；超人领袖 L5B 升级 21 点对决，暗黑商人 L6 解锁 50/100/200 万十连抽）。</p>
                 <p>• <strong>锻炼身体</strong>：-30 HP，永久提升精力上限 +5 且下月领导行动增至 3 次！</p>

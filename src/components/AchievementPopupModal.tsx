@@ -201,6 +201,22 @@ interface AchievementPopupModalProps {
   onConfirm: (achievementId: AchievementDef['id']) => void;
 }
 
+const PLATINUM_STARS = Array.from({ length: 24 }, (_, i) => ({
+  left: `${(i * 17 + 4) % 94}%`,
+  top: `${42 + ((i * 23) % 52)}%`,
+  delay: `${((i * 0.31) % 4.5).toFixed(2)}s`,
+  size: i % 3 === 0 ? 15 : i % 2 === 0 ? 11 : 8,
+  glyph: i % 3 === 0 ? '✦' : '✧',
+}));
+
+const PLATINUM_CONFETTI = Array.from({ length: 28 }, (_, i) => ({
+  left: `${(i * 11 + 2) % 96}%`,
+  delay: `${((i * 0.14) % 2.4).toFixed(2)}s`,
+  color: ['#FFF8DC', '#F6D57A', '#E5A93C', '#FDE68A', '#D97724', '#FFFFFF'][
+    i % 6
+  ],
+}));
+
 export function AchievementPopupModal({
   achievement,
   remainingInQueue,
@@ -211,28 +227,94 @@ export function AchievementPopupModal({
   useEffect(() => {
     if (!achievement) return;
     audioEngine.playSfx('celebrate');
+    if (achievement.tier === 'PLATINUM' && typeof window !== 'undefined') {
+      // 白金大满贯专属交响凯旋和弦
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          const notes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = idx < 3 ? 'triangle' : 'sine';
+            const t0 = now + idx * 0.085;
+            osc.frequency.setValueAtTime(freq, t0);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(idx < 3 ? 0.11 : 0.075, t0 + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 2.5);
+          });
+          window.setTimeout(() => {
+            void ctx.close();
+          }, 3400);
+        }
+      } catch {
+        // 忽略受限环境下的 Web Audio 异常
+      }
+    }
   }, [achievement?.id]);
 
   if (!achievement) return null;
 
   const tierMeta = ACHIEVEMENT_TIER_META[achievement.tier];
   const isPlatinum = achievement.tier === 'PLATINUM';
+  const confettiList = isPlatinum ? PLATINUM_CONFETTI : SPARKLE_CONFETTI;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#120A05]/82 p-3 backdrop-blur-sm sm:p-5">
+    <div
+      className={`fixed inset-0 z-[70] flex items-center justify-center p-3 backdrop-blur-sm sm:p-5 ${
+        isPlatinum
+          ? 'bg-[radial-gradient(circle_at_center,rgba(82,52,14,0.86)_0%,rgba(12,8,4,0.94)_72%)]'
+          : 'bg-[#120A05]/82'
+      }`}
+    >
+      {/* 白金专属：背后缓慢旋转的万丈圣光 + 漫天上升金色繁星 */}
+      {isPlatinum && (
+        <>
+          <div className="platinum-sunburst" aria-hidden="true" />
+          <div
+            className="pointer-events-none fixed inset-0 overflow-hidden"
+            aria-hidden="true"
+          >
+            {PLATINUM_STARS.map((s, idx) => (
+              <span
+                key={idx}
+                className="platinum-star-particle text-[#FFF3C4] drop-shadow-[0_0_8px_rgba(246,213,122,0.95)]"
+                style={{
+                  left: s.left,
+                  top: s.top,
+                  animationDelay: s.delay,
+                  fontSize: `${s.size}px`,
+                }}
+              >
+                {s.glyph}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+
       <div
         className={`storybook-panel animate-pop-in relative w-full max-w-xl overflow-hidden ${
           isPlatinum
-            ? 'ring-4 ring-[#F2C96B] shadow-[0_0_50px_rgba(242,201,107,0.6)]'
+            ? 'platinum-modal-glow border-[#F6D57A]'
             : 'shadow-[8px_8px_0px_#1A1008]'
         }`}
       >
         {/* Falling Celebration Confetti Overlay */}
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-          {SPARKLE_CONFETTI.map((c, idx) => (
+          {confettiList.map((c, idx) => (
             <span
               key={idx}
-              className="confetti-piece h-3 w-2 rounded-xs opacity-85"
+              className="confetti-piece h-3 w-2 rounded-xs opacity-90"
               style={{
                 left: c.left,
                 animationDelay: c.delay,
@@ -251,11 +333,13 @@ export function AchievementPopupModal({
             <div>
               <div className="text-[10px] font-black tracking-[0.22em] text-amber-100/95 uppercase">
                 {isPlatinum
-                  ? 'PLATINUM HALL OF FAME · 全成就大满贯'
+                  ? 'PLATINUM ACHIEVEMENT'
                   : 'ACHIEVEMENT UNLOCKED · 达成新成就'}
               </div>
               <div className="font-storybook text-sm font-black tracking-wide sm:text-base">
-                {tierMeta.label} · {ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}
+                {isPlatinum
+                  ? `白金成就：${achievement.title}`
+                  : `${tierMeta.label} · ${ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}`}
               </div>
             </div>
           </div>
@@ -284,16 +368,21 @@ export function AchievementPopupModal({
               className="aspect-[16/9] max-h-60 w-full object-cover"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1A1008]/85 via-transparent to-[#1A1008]/20" />
+            {isPlatinum && (
+              <div className="platinum-art-sheen" aria-hidden="true" />
+            )}
 
-            {/* Tier Pill Top-Left */}
-            <div className="absolute left-3 top-3">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-black shadow-md ${tierMeta.badgeClass}`}
-              >
-                <Award className="h-3.5 w-3.5" />
-                {tierMeta.label}
-              </span>
-            </div>
+            {/* Tier Pill Top-Left (non-platinum only; platinum header already states 白金成就：何以美好) */}
+            {!isPlatinum && (
+              <div className="absolute left-3 top-3">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-black shadow-md ${tierMeta.badgeClass}`}
+                >
+                  <Award className="h-3.5 w-3.5" />
+                  {tierMeta.label}
+                </span>
+              </div>
+            )}
 
             {/* Ornate Medal Emblem Floating Bottom-Right */}
             <div className="absolute -bottom-2 right-3 drop-shadow-xl">
@@ -305,16 +394,24 @@ export function AchievementPopupModal({
               />
             </div>
 
-            {/* Achievement Title Over Bottom-Left */}
-            <div className="absolute bottom-3 left-3.5 right-28">
-              <h2 className="font-storybook text-xl font-black tracking-wide text-[#FFF8E6] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-2xl">
-                「{achievement.title}」
-              </h2>
-            </div>
+            {/* Achievement Title Over Bottom-Left (non-platinum only to avoid duplicating title) */}
+            {!isPlatinum && (
+              <div className="absolute bottom-3 left-3.5 right-28">
+                <h2 className="font-storybook text-xl font-black tracking-wide text-[#FFF8E6] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-2xl">
+                  「{achievement.title}」
+                </h2>
+              </div>
+            )}
           </div>
 
           {/* Unlock Condition Box */}
-          <div className="rounded-xl border-2 border-[#C59449] bg-[#F5EAD2] px-4 py-3">
+          <div
+            className={`rounded-xl border-2 px-4 py-3 ${
+              isPlatinum
+                ? 'border-[#D49B2A] bg-gradient-to-br from-[#FFFDF2] via-[#FDF3D7] to-[#F6E2B0] shadow-[inset_0_0_20px_rgba(246,213,122,0.35)]'
+                : 'border-[#C59449] bg-[#F5EAD2]'
+            }`}
+          >
             <div className="flex items-center gap-1.5 text-[11px] font-black text-[#8B4A1B]">
               <CheckCircle2 className="h-4 w-4 text-[#2E6B5E]" />
               达成条件
@@ -322,18 +419,28 @@ export function AchievementPopupModal({
             <div className="mt-1 text-sm font-black text-[#322318]">
               {achievement.condition}
             </div>
-            <p className="mt-1.5 border-t border-dashed border-[#322318]/20 pt-1.5 text-xs font-bold leading-relaxed text-[#5C4532]">
-              “{achievement.flavor}”
+            <p
+              className={`mt-1.5 border-t border-dashed border-[#322318]/20 pt-2 whitespace-pre-line leading-relaxed ${
+                isPlatinum
+                  ? 'font-storybook text-center text-sm font-black tracking-wider text-[#6B3E0B]'
+                  : 'text-xs font-bold text-[#5C4532]'
+              }`}
+            >
+              {isPlatinum ? achievement.flavor : `“${achievement.flavor}”`}
             </p>
           </div>
 
           {/* Confirm & Collect Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] font-black text-[#7A614A]">
-              {remainingInQueue > 0
-                ? `✨ 确认后将继续揭晓其余 ${remainingInQueue} 项新成就`
-                : '📌 确认后永久收录进【内容收藏 · 成就收藏】，后续不会重复弹出'}
-            </span>
+          <div
+            className={`flex flex-wrap items-center gap-3 pt-1 ${
+              remainingInQueue > 0 ? 'justify-between' : 'justify-end'
+            }`}
+          >
+            {remainingInQueue > 0 && (
+              <span className="text-[11px] font-black text-[#7A614A]">
+                ✨ 确认后将继续揭晓其余 {remainingInQueue} 项新成就
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {
