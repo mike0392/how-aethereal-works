@@ -93,8 +93,14 @@ export interface SubmitScoreResult {
   entries: LeaderboardEntry[];
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '');
+
+function leaderboardUrl(query = ''): string {
+  return `${API_BASE}/api/leaderboard${query}`;
+}
+
 export async function fetchAllLeaderboards(): Promise<AllLeaderboards> {
-  const res = await fetch('/api/leaderboard?mode=ALL', {
+  const res = await fetch(leaderboardUrl('?mode=ALL'), {
     method: 'GET',
     headers: { Accept: 'application/json' },
   });
@@ -103,7 +109,7 @@ export async function fetchAllLeaderboards(): Promise<AllLeaderboards> {
     | null;
   if (!res.ok || !data?.ok || !data.boards) {
     if (res.status === 404) {
-      throw new Error('当前为静态镜像站点，在线排行榜仅在主站可用');
+      throw new Error('尚未配置排行榜后端地址，请联系管理员配置 VITE_API_BASE');
     }
     throw new Error(data?.error || `获取排行榜失败 (${res.status})`);
   }
@@ -113,7 +119,7 @@ export async function fetchAllLeaderboards(): Promise<AllLeaderboards> {
 export async function submitLeaderboardScore(
   payload: SubmitScorePayload,
 ): Promise<SubmitScoreResult> {
-  const res = await fetch('/api/leaderboard', {
+  const res = await fetch(leaderboardUrl(), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -126,7 +132,7 @@ export async function submitLeaderboardScore(
     | null;
   if (!res.ok || !data?.ok) {
     if (res.status === 404) {
-      throw new Error('当前为静态镜像站点，暂不支持上传至在线排行榜');
+      throw new Error('尚未配置排行榜后端地址，暂不支持上传战绩');
     }
     throw new Error(data?.error || `上传战绩失败 (${res.status})`);
   }
