@@ -30,7 +30,7 @@ export const BGM_MOOD_META: Record<
 };
 
 const STORAGE_KEY = 'how_aethereal_audio_prefs_v1';
-const BGM_AUDIO_SRC = '/audio/BGM1.mp3';
+const BGM_AUDIO_SRC = 'audio/BGM1.mp3';
 
 export interface AudioPrefs {
   bgmEnabled: boolean;

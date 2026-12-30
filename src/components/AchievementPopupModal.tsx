@@ -362,7 +362,7 @@ export function AchievementPopupModal({
                 const el = e.currentTarget;
                 if (!el.dataset.fb) {
                   el.dataset.fb = '1';
-                  el.src = '/images/actions/default.webp';
+                  el.src = 'images/actions/default.webp';
                 }
               }}
               className="aspect-[16/9] max-h-60 w-full object-cover"

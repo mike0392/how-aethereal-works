@@ -102,6 +102,9 @@ export async function fetchAllLeaderboards(): Promise<AllLeaderboards> {
     | { ok?: boolean; boards?: AllLeaderboards; error?: string }
     | null;
   if (!res.ok || !data?.ok || !data.boards) {
+    if (res.status === 404) {
+      throw new Error('当前为静态镜像站点，在线排行榜仅在主站可用');
+    }
     throw new Error(data?.error || `获取排行榜失败 (${res.status})`);
   }
   return data.boards;
@@ -122,6 +125,9 @@ export async function submitLeaderboardScore(
     | (SubmitScoreResult & { error?: string })
     | null;
   if (!res.ok || !data?.ok) {
+    if (res.status === 404) {
+      throw new Error('当前为静态镜像站点，暂不支持上传至在线排行榜');
+    }
     throw new Error(data?.error || `上传战绩失败 (${res.status})`);
   }
   return data;

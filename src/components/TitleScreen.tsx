@@ -155,7 +155,7 @@ export function TitleScreen({
           <img
             loading="eager"
             decoding="async"
-            src="/images/title-bg.webp"
+            src="images/title-bg.webp"
             alt="《何以美好》HOW AETHEREAL WORKS 七人职场群像主视觉"
             className="h-full w-full object-fill opacity-95"
           />

@@ -1429,7 +1429,7 @@ export function SettlementPhase({ state, dispatch }: SettlementPhaseProps) {
               </div>
               <div className="relative z-10 space-y-3.5 bg-[#FAF3E0] p-5">
                 <SketchArtwork
-                  src="/images/actions/lottery_win.webp"
+                  src="images/actions/lottery_win.webp"
                   sceneKey="lottery_win"
                   title="六合彩头奖"
                   subtitle="头奖得主挥金告别办公室"

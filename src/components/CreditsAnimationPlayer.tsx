@@ -6,15 +6,15 @@ import { audioEngine } from '../engine/audioEngine';
  * 精选 9 张最具代表性的事件 / 成就 / 结局手绘原画（每张缓动展示约 5 秒，沉稳大气）
  */
 const CREDIT_SLIDES: string[] = [
-  '/images/events/evt_boss_changed.webp',
-  '/images/events/evt_hk_typhoon8.webp',
-  '/images/events/evt_hk_icac.webp',
-  '/images/achievements/ach_double_hundred.webp',
-  '/images/achievements/ach_six_fdes.webp',
-  '/images/achievements/ach_full_bonus.webp',
-  '/images/talents/talent_ops_master.webp',
-  '/images/endings/end_ipo_bell.webp',
-  '/images/achievements/ach_platinum_aethereal.webp',
+  'images/events/evt_boss_changed.webp',
+  'images/events/evt_hk_typhoon8.webp',
+  'images/events/evt_hk_icac.webp',
+  'images/achievements/ach_double_hundred.webp',
+  'images/achievements/ach_six_fdes.webp',
+  'images/achievements/ach_full_bonus.webp',
+  'images/talents/talent_ops_master.webp',
+  'images/endings/end_ipo_bell.webp',
+  'images/achievements/ach_platinum_aethereal.webp',
 ];
 
 const MIKE_ROLES: { role: string; name: string }[] = [

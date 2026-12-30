@@ -476,8 +476,8 @@ export function EndingGalleryModal({
                 >
                   <video
                     ref={videoRef}
-                    src="/videos/How_Aethereal_Works_Trailer.mp4"
-                    poster="/images/title-bg.webp"
+                    src="videos/How_Aethereal_Works_Trailer.mp4"
+                    poster="images/title-bg.webp"
                     playsInline
                     preload="metadata"
                     {...({
@@ -512,7 +512,7 @@ export function EndingGalleryModal({
                     className="h-full w-full object-contain"
                   >
                     <source
-                      src="/videos/How_Aethereal_Works_Trailer.mp4"
+                      src="videos/How_Aethereal_Works_Trailer.mp4"
                       type="video/mp4"
                     />
                   </video>
@@ -648,7 +648,7 @@ export function EndingGalleryModal({
                               const el = e.currentTarget;
                               if (!el.dataset.fb) {
                                 el.dataset.fb = '1';
-                                el.src = '/images/actions/default.webp';
+                                el.src = 'images/actions/default.webp';
                               }
                             }}
                             className={`h-full w-full object-cover transition duration-500 ${
