@@ -11,11 +11,6 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import {
-  COMPANY_SCALE_TIERS,
-  STAFF_ROLE_META,
-  STAFF_TIER_META,
-} from '../data/buffItems';
 import { calculateSeveranceCost } from '../data/staffPool';
 import { getTechModifiers } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
@@ -27,6 +22,15 @@ import {
   getStaffEffectivePower,
   isStarterStaff,
 } from '../engine/monthlySimulator';
+import { formatMoney, useLanguage } from '../i18n';
+import {
+  getCompanyScaleLocalized,
+  getFdeSkillLocalized,
+  getStaffRoleLocalized,
+  getStaffTierLocalized,
+  getStaffTraitLocalized,
+  localizeProjectDisplay,
+} from '../i18n/localize';
 import type { GameState, Staff, StaffRole } from '../types/game';
 import { ComicStamp, StaffComicAvatar } from './ComicVisuals';
 
@@ -54,6 +58,7 @@ interface HrPhaseProps {
 }
 
 export function HrPhase({ state, dispatch }: HrPhaseProps) {
+  const { lang, t } = useLanguage();
   const [rosterRoleTab, setRosterRoleTab] = useState<'ALL' | StaffRole>('ALL');
   const [rosterSort, setRosterSort] = useState<RosterSortKey>('DEFAULT');
   const [idleOnly, setIdleOnly] = useState(false);
@@ -103,7 +108,9 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
   }, [staff, rosterRoleTab, rosterSort, idleOnly, metrics.morale]);
 
   const totalMonthlyPayroll = staff.reduce((sum, s) => sum + s.monthlySalary, 0);
-  const projectNameById = new Map(activeProjects.map((p) => [p.id, p.name]));
+  const projectNameById = new Map(
+    activeProjects.map((p) => [p.id, localizeProjectDisplay(p, lang).name]),
+  );
   const hasUnrevealed = hrCandidates.some((c) => !c.revealed);
   const techMods = getTechModifiers(state.unlockedTechIds);
   const fdeTrainCost = techMods.fdeTrainingCost;
@@ -135,16 +142,25 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-storybook text-lg font-black tracking-wide text-[#322318] sm:text-xl">
-                🃏 阶段 2：人才招聘抽卡区（本月 {hrCandidates.length} 张牌）
+                {t(
+                  `🃏 阶段 2：人才招聘抽卡区（本月 ${hrCandidates.length} 张牌）`,
+                  `🃏 Phase 2: Talent Recruitment Deck (${hrCandidates.length} Cards This Month)`,
+                )}
               </h1>
               {headhuntBoostActive && (
                 <span className="fde-gold-card rounded-full border-2 border-[#322318] px-2.5 py-0.5 text-xs font-black text-[#322318]">
-                  ★ 寻才加成生效：增至 3 张牌 · 提升 FDE 出现概率（不保证必出）
+                  {t(
+                    '★ 寻才加成生效：增至 3 张牌 · 提升 FDE 出现概率（不保证必出）',
+                    '★ Headhunt Boost Active: 3 Cards · Higher FDE Odds (Not Guaranteed)',
+                  )}
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-[11px] font-bold text-[#664F3B]">
-              高阶猎头 {HR_REROLL_COST}万（3张精锐，过滤管培/摸鱼）· FDE 培养 {fdeTrainCost}万/{fdeTrainMonths}月
+              {t(
+                `高阶猎头 ${HR_REROLL_COST}万（3张精锐，过滤管培/摸鱼）· FDE 培养 ${fdeTrainCost}万/${fdeTrainMonths}月`,
+                `Exec Headhunt ${formatMoney(HR_REROLL_COST, 'en')} (3 Elite Cards, filters Trainees/Slackers) · FDE Training ${formatMoney(fdeTrainCost, 'en')}/${fdeTrainMonths} mo`,
+              )}
             </p>
           </div>
 
@@ -156,7 +172,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                 className="comic-btn flex items-center gap-1.5 rounded-full bg-[#FAF3E0] px-3.5 py-1.5 text-xs font-black text-[#322318] hover:bg-[#EFE2C6]"
               >
                 <Eye className="h-3.5 w-3.5" />
-                一键全翻
+                {t('一键全翻', 'Flip All')}
               </button>
             )}
             <button
@@ -170,8 +186,11 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
             >
               <RefreshCw className="h-3.5 w-3.5" />
               {hrRerolledThisTurn
-                ? '猎头专场已开启'
-                : `高阶猎头 (-${HR_REROLL_COST}万)`}
+                ? t('猎头专场已开启', 'Headhunt Active')
+                : t(
+                    `高阶猎头 (-${HR_REROLL_COST}万)`,
+                    `Exec Headhunt (-${formatMoney(HR_REROLL_COST, 'en')})`,
+                  )}
             </button>
           </div>
         </div>
@@ -185,8 +204,11 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
           }`}
         >
           {hrCandidates.map((cand) => {
-            const roleMeta = STAFF_ROLE_META[cand.role];
-            const tierMeta = STAFF_TIER_META[cand.tier];
+            const roleMeta = getStaffRoleLocalized(cand.role, lang);
+            const tierMeta = getStaffTierLocalized(cand.tier, lang);
+            const locFdeSkill = cand.fdeSkill
+              ? getFdeSkillLocalized(cand.fdeSkill, lang)
+              : null;
             const isFde = cand.role === 'FDE';
             const isTrainee = cand.tier === 'TRAINEE';
             const canAfford = metrics.cash >= cand.signingFee;
@@ -206,11 +228,11 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   >
                     <div className="rounded-xl border-2 border-[#C59449] bg-[#241810]/90 px-4 py-4">
                       <div className="font-storybook text-base font-black text-[#FAF3E0]">
-                        待拆封简历
+                        {t('待拆封简历', 'Sealed CV')}
                       </div>
                       <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#D97724] px-3.5 py-1 text-xs font-black text-white">
                         <Eye className="h-3.5 w-3.5" />
-                        点击翻牌
+                        {t('点击翻牌', 'Click to Flip')}
                       </div>
                     </div>
                   </button>
@@ -254,26 +276,32 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                         </div>
 
                         {cand.hired && (
-                          <ComicStamp text="已签约" tone="green" size="sm" animate />
+                          <ComicStamp text={t('已签约', 'HIRED')} tone="green" size="sm" animate />
                         )}
                       </div>
 
                       {/* Stats Grid */}
                       <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
                         <div className="rounded-lg border border-[#322318]/60 bg-white/90 py-1">
-                          <div className="text-[10px] font-bold text-[#7A614A]">月薪</div>
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            {t('月薪', 'Salary')}
+                          </div>
                           <div className="text-xs font-black text-[#322318]">
-                            {cand.monthlySalary}万
+                            {formatMoney(cand.monthlySalary, lang)}
                           </div>
                         </div>
                         <div className="rounded-lg border border-[#322318]/60 bg-white/90 py-1">
-                          <div className="text-[10px] font-bold text-[#7A614A]">签约费</div>
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            {t('签约费', 'Sign-On')}
+                          </div>
                           <div className="text-xs font-black text-[#9B2C2C]">
-                            {cand.signingFee}万
+                            {formatMoney(cand.signingFee, lang)}
                           </div>
                         </div>
                         <div className="rounded-lg border border-[#322318]/60 bg-white/90 py-1">
-                          <div className="text-[10px] font-bold text-[#7A614A]">交付效率</div>
+                          <div className="text-[10px] font-bold text-[#7A614A]">
+                            {t('交付效率', 'Efficiency')}
+                          </div>
                           <div
                             className={`text-xs font-black ${
                               cand.efficiency >= 150
@@ -289,36 +317,46 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       </div>
 
                       {/* Trait */}
-                      {cand.traits.map((t) => (
-                        <div
-                          key={t.name}
-                          className="mt-2 rounded-lg border border-[#322318]/45 bg-white/85 p-2"
-                        >
-                          <div className="text-[11px] font-black text-[#322318]">
-                            🏷️ 词条：{t.name}
+                      {cand.traits.map((trait) => {
+                        const locTrait = getStaffTraitLocalized(trait, lang);
+                        return (
+                          <div
+                            key={trait.name}
+                            className="mt-2 rounded-lg border border-[#322318]/45 bg-white/85 p-2"
+                          >
+                            <div className="text-[11px] font-black text-[#322318]">
+                              {t('🏷️ 词条：', '🏷️ Trait: ')}
+                              {locTrait.name}
+                            </div>
+                            <div className="mt-0.5 text-[10px] font-medium text-[#5C4532]">
+                              {locTrait.description}
+                            </div>
                           </div>
-                          <div className="mt-0.5 text-[10px] font-medium text-[#5C4532]">
-                            {t.description}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
 
                       {isTrainee && (
                         <div className="mt-1.5 rounded-lg border border-[#4F7768] bg-[#EAF3EE] px-2 py-1 text-[10px] font-bold text-[#254B3E]">
-                          🎓 管培生：可顶硬门槛！参与 3 个验收项目后可确认转正（能力 +35、月薪 +15%）
+                          {t(
+                            '🎓 管培生：可顶硬门槛！参与 3 个验收项目后可确认转正（能力 +35、月薪 +15%）',
+                            '🎓 Trainee: Covers hard gates! Complete 3 delivered projects to convert full-time (Eff +35, Salary +15%)',
+                          )}
                         </div>
                       )}
 
-                      {cand.fdeSkill && (
+                      {locFdeSkill && (
                         <div className="mt-1.5 rounded-lg border border-amber-900 bg-amber-100/95 px-2 py-1 text-[10px]">
                           <div className="flex items-center justify-between font-black text-amber-950">
-                            <span>✦ 专属被动：{cand.fdeSkill.name}</span>
+                            <span>
+                              {t('✦ 专属被动：', '✦ Passive: ')}
+                              {locFdeSkill.name}
+                            </span>
                             <span className="rounded-full bg-[#322318] px-1.5 py-0.5 text-[9px] text-amber-300">
-                              {cand.fdeSkill.badge}
+                              {locFdeSkill.badge}
                             </span>
                           </div>
                           <div className="mt-0.5 font-medium text-amber-950/90">
-                            {cand.fdeSkill.description}
+                            {locFdeSkill.description}
                           </div>
                         </div>
                       )}
@@ -326,7 +364,10 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       {cand.hasFdePotential && (
                         <div className="mt-1.5 flex items-center gap-1 rounded-lg border border-[#322318] bg-amber-200 px-2 py-1 text-[10px] font-black text-amber-950">
                           <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                          稀缺【FDE 潜力】：入职后可花 {fdeTrainCost}万 培养成 SSR 金卡！
+                          {t(
+                            `稀缺【FDE 潜力】：入职后可花 ${fdeTrainCost}万 培养成 SSR 金卡！`,
+                            `Rare [FDE Potential]: Spend ${formatMoney(fdeTrainCost, 'en')} after hiring to train into an SSR Gold Card!`,
+                          )}
                         </div>
                       )}
                     </div>
@@ -348,12 +389,18 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                     >
                       <UserPlus className="h-3.5 w-3.5" />
                       {cand.hired
-                        ? '已入职花名册'
+                        ? t('已入职花名册', 'Added to Roster')
                         : !hasSeat
-                          ? '工位已满'
+                          ? t('工位已满', 'Headcount Full')
                           : !canAfford
-                            ? `现金不足（需 ${cand.signingFee}万）`
-                            : `签约录用（付 ${cand.signingFee}万）`}
+                            ? t(
+                                `现金不足（需 ${cand.signingFee}万）`,
+                                `Insufficient Cash (Need ${formatMoney(cand.signingFee, 'en')})`,
+                              )
+                            : t(
+                                `签约录用（付 ${cand.signingFee}万）`,
+                                `Hire Candidate (${formatMoney(cand.signingFee, 'en')})`,
+                              )}
                     </button>
                   </div>
                 </div>
@@ -369,18 +416,27 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
           <div className="flex flex-wrap items-center gap-2">
             <Users className="h-5 w-5 text-[#322318]" />
             <h2 className="font-storybook text-base font-black tracking-wide text-[#322318]">
-              在职花名册（{staff.length} / {maxHeadcount} 工位）
+              {t(
+                `在职花名册（${staff.length} / ${maxHeadcount} 工位）`,
+                `Active Roster (${staff.length} / ${maxHeadcount} Seats)`,
+              )}
             </h2>
             <span className="rounded-full border border-[#8A5A2B] bg-[#F3E2BA] px-2.5 py-0.5 text-[11px] font-black text-[#5C3A16]">
-              🏛️ {COMPANY_SCALE_TIERS[state.companyScaleTier].label}
+              🏛️ {getCompanyScaleLocalized(state.companyScaleTier, lang).label}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
             <span className="rounded-full border border-[#322318] bg-[#FDF2EE] px-3 py-1 text-[#8C1D18]">
-              本月预计发薪：{totalMonthlyPayroll.toFixed(1)} 万
+              {t(
+                `本月预计发薪：${totalMonthlyPayroll.toFixed(1)} 万`,
+                `Est. Monthly Payroll: ${formatMoney(totalMonthlyPayroll, 'en')}`,
+              )}
             </span>
             <span className="text-[#664F3B]">
-              辞退赔1月薪（普通士气-3~5 / 元老-18~22）· 士气≥90防离职
+              {t(
+                '辞退赔1月薪（普通士气-3~5 / 元老-18~22）· 士气≥90防离职',
+                'Severance: 1 mo salary (Staff Morale -3–5 / Founders -18–22) · Morale ≥90 prevents quits',
+              )}
             </span>
           </div>
         </div>
@@ -388,7 +444,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
         {/* 3-Tier Scale Strip (10/15/20 staff & 5/7/9 projects & 3/4/5 flips) */}
         <div className="mt-3 grid gap-2 rounded-xl border border-[#C59449]/60 bg-[#EFE2C6]/80 p-2.5 text-[11px] sm:grid-cols-3">
           {([1, 2, 3] as const).map((tierNum) => {
-            const info = COMPANY_SCALE_TIERS[tierNum];
+            const info = getCompanyScaleLocalized(tierNum, lang);
             const reached = state.companyScaleTier >= tierNum;
             return (
               <div
@@ -402,11 +458,14 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                 <div className="flex items-center justify-between font-black">
                   <span>{info.label}</span>
                   <span>
-                    {info.maxHeadcount}人 / {info.maxActiveProjects}单 / 翻{info.projectFlipQuota}牌
+                    {t(
+                      `${info.maxHeadcount}人 / ${info.maxActiveProjects}单 / 翻${info.projectFlipQuota}牌`,
+                      `${info.maxHeadcount} Staff / ${info.maxActiveProjects} Deals / ${info.projectFlipQuota} Flips`,
+                    )}
                   </span>
                 </div>
                 <div className="mt-0.5 text-[10px] font-medium">
-                  {reached ? '✓ 已达成规模' : info.requirementText}
+                  {reached ? t('✓ 已达成规模', '✓ Tier Reached') : info.requirementText}
                 </div>
               </div>
             );
@@ -414,7 +473,17 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
         </div>
 
         <div className="mt-2 text-[11px] font-bold text-[#664F3B]">
-          💡 能力上限：普通员工初始上限 <strong>130</strong> · FDE 上限 <strong>150</strong> · <strong>财务招采</strong>可压降外包成本与提升竞标资信（空闲人员不再触发被动增减值或自动清隐患）
+          {lang === 'en' ? (
+            <>
+              💡 Efficiency Caps: Regular Staff initial cap <strong>130</strong> · FDE cap{' '}
+              <strong>150</strong> · <strong>Finance/Procurement</strong> lowers outsourcing costs &amp; boosts bid credibility (idle staff no longer trigger passive gains/losses or auto-clear risks)
+            </>
+          ) : (
+            <>
+              💡 能力上限：普通员工初始上限 <strong>130</strong> · FDE 上限 <strong>150</strong> ·{' '}
+              <strong>财务招采</strong>可压降外包成本与提升竞标资信（空闲人员不再触发被动增减值或自动清隐患）
+            </>
+          )}
         </div>
 
         {/* 工种筛选 + 排序工具栏 */}
@@ -442,8 +511,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   }`}
                 >
                   {roleKey === 'ALL'
-                    ? `全部 (${count})`
-                    : `${STAFF_ROLE_META[roleKey].label} (${count})`}
+                    ? t(`全部 (${count})`, `All (${count})`)
+                    : `${getStaffRoleLocalized(roleKey, lang).label} (${count})`}
                 </button>
               );
             })}
@@ -462,7 +531,7 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   : 'border-[#322318]/30 bg-white/85 text-[#5C4532] hover:bg-[#EFE2C6]'
               }`}
             >
-              {idleOnly ? '✓ 仅看空闲' : '仅看空闲'}
+              {idleOnly ? t('✓ 仅看空闲', '✓ Idle Only') : t('仅看空闲', 'Idle Only')}
             </button>
 
             <div className="flex items-center gap-1 rounded-full border border-[#322318]/30 bg-white/90 px-2 py-0.5 text-[11px] font-black text-[#322318]">
@@ -473,14 +542,14 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                   audioEngine.playSfx('tab');
                   setRosterSort(e.target.value as RosterSortKey);
                 }}
-                aria-label="员工排序方式"
+                aria-label={t('员工排序方式', 'Sort staff')}
                 className="bg-transparent text-[11px] font-black text-[#322318] outline-none"
               >
-                <option value="DEFAULT">默认排序</option>
-                <option value="POWER_DESC">战力高→低</option>
-                <option value="IDLE_FIRST">空闲优先</option>
-                <option value="SALARY_ASC">月薪低→高</option>
-                <option value="SALARY_DESC">月薪高→低</option>
+                <option value="DEFAULT">{t('默认排序', 'Default Order')}</option>
+                <option value="POWER_DESC">{t('战力高→低', 'Power High→Low')}</option>
+                <option value="IDLE_FIRST">{t('空闲优先', 'Idle First')}</option>
+                <option value="SALARY_ASC">{t('月薪低→高', 'Salary Low→High')}</option>
+                <option value="SALARY_DESC">{t('月薪高→低', 'Salary High→Low')}</option>
               </select>
             </div>
           </div>
@@ -489,12 +558,21 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredSortedStaff.length === 0 ? (
             <div className="col-span-full rounded-xl border-2 border-dashed border-[#C59449] bg-[#FAF3E0] py-6 text-center text-xs font-bold text-[#664F3B]">
-              当前筛选条件下暂无符合的员工，试试切换回【全部】或取消【仅看空闲】。
+              {t(
+                '当前筛选条件下暂无符合的员工，试试切换回【全部】或取消【仅看空闲】。',
+                'No staff match the current filter. Try switching back to [All] or turning off [Idle Only].',
+              )}
             </div>
           ) : (
             filteredSortedStaff.map((m) => {
-              const meta = STAFF_ROLE_META[m.role];
-              const tierMeta = STAFF_TIER_META[m.tier];
+              const meta = getStaffRoleLocalized(m.role, lang);
+              const tierMeta = getStaffTierLocalized(m.tier, lang);
+              const locTrait = m.traits[0]
+                ? getStaffTraitLocalized(m.traits[0], lang)
+                : null;
+              const locFdeSkill = m.fdeSkill
+                ? getFdeSkillLocalized(m.fdeSkill, lang)
+                : null;
               const isFde = m.role === 'FDE';
               const severance = calculateSeveranceCost(
                 m,
@@ -538,7 +616,8 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                           </span>
                         </div>
                         <div className="mt-0.5 text-[11px] font-bold text-[#5C4532]">
-                          {m.monthlySalary}万/月 · 效率{' '}
+                          {formatMoney(m.monthlySalary, lang)}
+                          {t('/月 · 效率 ', '/mo · Eff ')}
                           <span
                             className={
                               m.efficiency >= 150
@@ -553,20 +632,28 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                           {m.efficiency >= 150 && !(isStarterStaff(m) && metrics.morale > 0) && (
                             <span
                               className="ml-1 text-[9px] text-[#9B2C2C]"
-                              title="能力值 ≥ 150 的大牛可能被外部公司高薪挖角（士气 ≥ 90 免疫）"
+                              title={t(
+                                '能力值 ≥ 150 的大牛可能被外部公司高薪挖角（士气 ≥ 90 免疫）',
+                                'Top performers (Eff ≥ 150) risk getting poached by rivals (Morale ≥ 90 grants immunity)',
+                              )}
                             >
-                              (易被挖角)
+                              {t('(易被挖角)', '(Poach Risk)')}
                             </span>
                           )}
                           {isStarterStaff(m) && metrics.morale < 20 && (
                             <span
                               className="ml-1 text-[9px] font-black text-[#9B2C2C]"
-                              title="创始元老在士气归零前绝不离职，但士气 < 20 时输出效率减半"
+                              title={t(
+                                '创始元老在士气归零前绝不离职，但士气 < 20 时输出效率减半',
+                                'Founding veterans never quit while Morale > 0, but output halves when Morale < 20',
+                              )}
                             >
-                              (低士气×0.5)
+                              {t('(低士气×0.5)', '(Low Morale ×0.5)')}
                             </span>
                           )}
-                          {m.status === 'TRAINING_FDE' ? ' (培养50%)' : ''}
+                          {m.status === 'TRAINING_FDE'
+                            ? t(' (培养50%)', ' (Training 50%)')
+                            : ''}
                         </div>
                       </div>
                     </div>
@@ -583,62 +670,91 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       }`}
                     >
                       {m.status === 'IDLE'
-                        ? '空闲待命'
+                        ? t('空闲待命', 'Idle')
                         : m.status === 'LOCKED_OUTSOURCING'
-                          ? '政单锁死'
+                          ? t('政单锁死', 'Gov Locked')
                           : m.status === 'TRAINING_FDE'
-                            ? `FDE培养 剩${m.fdeTrainingRemaining}月`
-                            : '项目中'}
+                            ? t(
+                                `FDE培养 剩${m.fdeTrainingRemaining}月`,
+                                `FDE Training (${m.fdeTrainingRemaining}m left)`,
+                              )
+                            : t('项目中', 'Assigned')}
                     </span>
                   </div>
 
                   {/* Debuff Status Alert */}
                   {m.activeDebuff && (
                     <div className="mt-2 rounded-lg border border-[#9B2C2C] bg-[#FDF2EE] px-2 py-1 text-[10px] font-black text-[#8C1D18]">
-                      ⚠️ 状态：{m.activeDebuff.label}（剩 {m.activeDebuff.remainingMonths} 月
-                      {m.activeDebuff.type === 'SLACKING'
-                        ? ' · 效率 -30%'
-                        : m.activeDebuff.type === 'SICK_LEAVE'
-                          ? ' · 本月无法出勤'
-                          : ' · 每月士气 -2'}
-                      ）
+                      {lang === 'en'
+                        ? `⚠️ Status: ${
+                            m.activeDebuff.type === 'SLACKING'
+                              ? 'Slacking Off'
+                              : m.activeDebuff.type === 'SICK_LEAVE'
+                                ? 'Sick Leave'
+                                : 'Resentful'
+                          } (${m.activeDebuff.remainingMonths}m left${
+                            m.activeDebuff.type === 'SLACKING'
+                              ? ' · Eff -30%'
+                              : m.activeDebuff.type === 'SICK_LEAVE'
+                                ? ' · Unavailable this month'
+                                : ' · Morale -2/mo'
+                          })`
+                        : `⚠️ 状态：${m.activeDebuff.label}（剩 ${m.activeDebuff.remainingMonths} 月${
+                            m.activeDebuff.type === 'SLACKING'
+                              ? ' · 效率 -30%'
+                              : m.activeDebuff.type === 'SICK_LEAVE'
+                                ? ' · 本月无法出勤'
+                                : ' · 每月士气 -2'
+                          }）`}
                     </div>
                   )}
 
                   {/* Trainee Progress */}
                   {m.tier === 'TRAINEE' && (
                     <div className="mt-1.5 rounded-lg border border-[#4F7768]/60 bg-[#EAF3EE] px-2 py-1 text-[10px] font-bold text-[#225444]">
-                      🎓 管培生转正进度：{m.traineeCompletedProjects} / 3 个验收项目（满 3 单能力 +35、月薪 +15%）
+                      {t(
+                        `🎓 管培生转正进度：${m.traineeCompletedProjects} / 3 个验收项目（满 3 单能力 +35、月薪 +15%）`,
+                        `🎓 Trainee Conversion: ${m.traineeCompletedProjects} / 3 delivered projects (Eff +35, Salary +15% at 3)`,
+                      )}
                     </div>
                   )}
 
                   {projName && (
                     <div className="mt-1.5 truncate rounded-lg bg-white/80 px-2 py-1 text-[11px] font-bold text-[#4B3626]">
-                      📌 当前所在：《{projName}》
+                      {t(`📌 当前所在：《${projName}》`, `📌 Assigned to: ${projName}`)}
                     </div>
                   )}
 
-                  {m.traits[0] && (
+                  {locTrait && (
                     <div className="mt-1.5 text-[11px] font-medium text-[#5C4532]">
-                      <strong>{m.traits[0].name}：</strong>
-                      {m.traits[0].description}
+                      <strong>
+                        {locTrait.name}
+                        {t('：', ': ')}
+                      </strong>
+                      {locTrait.description}
                     </div>
                   )}
 
-                  {m.fdeSkill && (
+                  {locFdeSkill && (
                     <div className="mt-1.5 rounded-lg border border-amber-900/60 bg-white/85 px-2 py-1 text-[10px]">
                       <span className="font-black text-amber-900">
-                        ✦ 专属被动【{m.fdeSkill.name}】：
+                        {t(
+                          `✦ 专属被动【${locFdeSkill.name}】：`,
+                          `✦ Passive [${locFdeSkill.name}]: `,
+                        )}
                       </span>
                       <span className="font-medium text-[#4B3626]">
-                        {m.fdeSkill.description}
+                        {locFdeSkill.description}
                       </span>
                     </div>
                   )}
 
                   {m.role === 'FDE' && m.nextRaiseDemandTurn && (
                     <div className="mt-1 text-[10px] font-bold text-[#7A541F]">
-                      💼 下次调薪评估：第 {m.nextRaiseDemandTurn} 月（≥ +20%）
+                      {t(
+                        `💼 下次调薪评估：第 ${m.nextRaiseDemandTurn} 月（≥ +20%）`,
+                        `💼 Next Raise Review: Month ${m.nextRaiseDemandTurn} (≥ +20%)`,
+                      )}
                     </div>
                   )}
                 </div>
@@ -655,19 +771,31 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       className="comic-btn flex flex-1 items-center justify-center gap-1 rounded-full bg-[#F2C96B] px-2.5 py-1.5 text-[11px] font-black text-[#322318] hover:bg-[#E5B852]"
                       title={
                         !trainReady
-                          ? `初始元老需磨合 9 个月（第 ${m.fdePotentialUnlockTurn} 月起可开启 FDE 培养）`
-                          : `花费 ${fdeTrainCost}万，${fdeTrainMonths} 回合培养晋升 SSR 金卡 FDE`
+                          ? t(
+                              `初始元老需磨合 9 个月（第 ${m.fdePotentialUnlockTurn} 月起可开启 FDE 培养）`,
+                              `Founding veterans need 9 months to gel (FDE training unlocks Month ${m.fdePotentialUnlockTurn})`,
+                            )
+                          : t(
+                              `花费 ${fdeTrainCost}万，${fdeTrainMonths} 回合培养晋升 SSR 金卡 FDE`,
+                              `Spend ${formatMoney(fdeTrainCost, 'en')} over ${fdeTrainMonths} months to promote into SSR Gold Card FDE`,
+                            )
                       }
                     >
                       {trainReady ? (
                         <>
                           <GraduationCap className="h-3.5 w-3.5" />
-                          培养 FDE (-{fdeTrainCost}万)
+                          {t(
+                            `培养 FDE (-${fdeTrainCost}万)`,
+                            `Train FDE (-${formatMoney(fdeTrainCost, 'en')})`,
+                          )}
                         </>
                       ) : (
                         <>
                           <Lock className="h-3 w-3" />
-                          第 {m.fdePotentialUnlockTurn} 月解锁 FDE 培养
+                          {t(
+                            `第 ${m.fdePotentialUnlockTurn} 月解锁 FDE 培养`,
+                            `FDE Training Unlocks M${m.fdePotentialUnlockTurn}`,
+                          )}
                         </>
                       )}
                     </button>
@@ -683,7 +811,10 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                       if (
                         isStarterVeteran &&
                         !window.confirm(
-                          `⚠️ 警告：${m.name} 是公司初始五位创始元老之一！\n辞退创始元老将严重动摇军心，导致全员士气暴跌 18–22 点（并支付 ${severance} 万补偿金）。确定仍要辞退吗？`,
+                          t(
+                            `⚠️ 警告：${m.name} 是公司初始五位创始元老之一！\n辞退创始元老将严重动摇军心，导致全员士气暴跌 18–22 点（并支付 ${severance} 万补偿金）。确定仍要辞退吗？`,
+                            `⚠️ Warning: ${m.name} is one of the 5 founding veterans!\nFiring a founder will shatter team morale by 18–22 points (plus ${formatMoney(severance, 'en')} severance). Proceed anyway?`,
+                          ),
                         )
                       ) {
                         return;
@@ -698,16 +829,31 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
                     }`}
                     title={
                       m.status !== 'IDLE'
-                        ? '仅可辞退空闲员工（请先在项目阶段撤下；政府单锁死员工不可辞退）'
+                        ? t(
+                            '仅可辞退空闲员工（请先在项目阶段撤下；政府单锁死员工不可辞退）',
+                            'Can only fire idle staff (unassign in Project Phase first; Gov-locked staff cannot be fired)',
+                          )
                         : m.isStarter || m.id.startsWith('starter_')
-                          ? `⚠️ 创始元老！辞退需赔 ${severance}万，且将严重打击军心，全体士气暴跌 -18~22！`
-                          : `解雇补偿：1 个月工资 ${severance}万，全体士气随机 -3~5`
+                          ? t(
+                              `⚠️ 创始元老！辞退需赔 ${severance}万，且将严重打击军心，全体士气暴跌 -18~22！`,
+                              `⚠️ Founding Veteran! Severance ${formatMoney(severance, 'en')}, plus severe Team Morale crash (-18 to -22)!`,
+                            )
+                          : t(
+                              `解雇补偿：1 个月工资 ${severance}万，全体士气随机 -3~5`,
+                              `Severance: 1 mo salary (${formatMoney(severance, 'en')}), Team Morale -3 to -5`,
+                            )
                     }
                   >
                     <UserMinus className="h-3.5 w-3.5" />
                     {m.isStarter || m.id.startsWith('starter_')
-                      ? `辞退元老 (赔${severance}万·士气大降)`
-                      : `辞退 (赔${severance}万)`}
+                      ? t(
+                          `辞退元老 (赔${severance}万·士气大降)`,
+                          `Fire Founder (${formatMoney(severance, 'en')} · Morale Hit)`,
+                        )
+                      : t(
+                          `辞退 (赔${severance}万)`,
+                          `Fire (${formatMoney(severance, 'en')})`,
+                        )}
                   </button>
                 </div>
               </div>
@@ -726,7 +872,10 @@ export function HrPhase({ state, dispatch }: HrPhaseProps) {
           }}
           className="victorian-primary-btn px-7 py-3 text-sm sm:text-base"
         >
-          确认人事阵容，进入【阶段 3：项目运筹】
+          {t(
+            '确认人事阵容，进入【阶段 3：项目运筹】',
+            'Confirm Roster → Phase 3: Project Ops',
+          )}
           <ArrowRight className="h-5 w-5" />
         </button>
       </div>

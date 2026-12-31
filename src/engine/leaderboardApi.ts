@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import type { EvaluationGrade, GameState } from '../types/game';
 
 export type LeaderboardMode = 'NORMAL' | 'DARK' | 'ROYAL' | 'HERO';
@@ -109,9 +110,20 @@ export async function fetchAllLeaderboards(): Promise<AllLeaderboards> {
     | null;
   if (!res.ok || !data?.ok || !data.boards) {
     if (res.status === 404) {
-      throw new Error('尚未配置排行榜后端地址，请联系管理员配置 VITE_API_BASE');
+      throw new Error(
+        L(
+          '尚未配置排行榜后端地址，请联系管理员配置 VITE_API_BASE',
+          'Leaderboard backend URL is not configured. Please contact the administrator to set VITE_API_BASE.',
+        ),
+      );
     }
-    throw new Error(data?.error || `获取排行榜失败 (${res.status})`);
+    throw new Error(
+      data?.error ||
+        L(
+          `获取排行榜失败 (${res.status})`,
+          `Failed to fetch leaderboard (${res.status})`,
+        ),
+    );
   }
   return data.boards;
 }
@@ -132,9 +144,20 @@ export async function submitLeaderboardScore(
     | null;
   if (!res.ok || !data?.ok) {
     if (res.status === 404) {
-      throw new Error('尚未配置排行榜后端地址，暂不支持上传战绩');
+      throw new Error(
+        L(
+          '尚未配置排行榜后端地址，暂不支持上传战绩',
+          'Leaderboard backend URL is not configured; score submission is unavailable.',
+        ),
+      );
     }
-    throw new Error(data?.error || `上传战绩失败 (${res.status})`);
+    throw new Error(
+      data?.error ||
+        L(
+          `上传战绩失败 (${res.status})`,
+          `Failed to submit score (${res.status})`,
+        ),
+    );
   }
   return data;
 }

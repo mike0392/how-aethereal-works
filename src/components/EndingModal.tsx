@@ -35,11 +35,19 @@ import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
 import {
   getLeaderboardModeForState,
-  LEADERBOARD_MODE_MAP,
   submitLeaderboardScore,
   type LeaderboardMode,
 } from '../engine/leaderboardApi';
 import { roundMoney } from '../engine/monthlySimulator';
+import { formatMoney, useLanguage } from '../i18n';
+import {
+  getFailureEndingLocalized,
+  getGradeRemarkLocalized,
+  getLeaderboardModeLocalized,
+  getStaffRoleLocalized,
+  getStaffTierLocalized,
+  getVictoryEndingLocalized,
+} from '../i18n/localize';
 import type {
   EndingType,
   EvaluationGrade,
@@ -131,6 +139,7 @@ export function EndingModal({
   onOpenLeaderboard,
   onRequestNewGame,
 }: EndingModalProps) {
+  const { lang, isEn, t } = useLanguage();
   const [chartTab, setChartTab] = useState<'METRICS' | 'CASH'>('METRICS');
   const [submitCompanyName, setSubmitCompanyName] = useState<string>(
     () => state.companyName || 'Aethereal',
@@ -154,25 +163,83 @@ export function EndingModal({
     return null;
   }
 
+  const companyName = state.companyName || 'Aethereal';
   const isFailure = isFailureEnding(state.ending);
   const evalReport = !isFailure ? evaluateFinalRun(state) : null;
-  const failMeta = isFailureEnding(state.ending)
-    ? {
-        ...FAILURE_META[state.ending],
-        headline: FAILURE_META[state.ending].headline.replace(
-          /Aethereal|何以美好/g,
-          state.companyName || 'Aethereal',
-        ),
-      }
+  const localizedEnding =
+    evalReport && !isFailureEnding(evalReport.ending.type)
+      ? getVictoryEndingLocalized(evalReport.ending.type, lang, companyName)
+      : evalReport?.ending ?? null;
+  const localizedHiddenEndings = evalReport
+    ? evalReport.hiddenEndings.map((hidden) =>
+        !isFailureEnding(hidden.type)
+          ? getVictoryEndingLocalized(hidden.type, lang, companyName)
+          : hidden,
+      )
+    : [];
+  const mgmtRemark = evalReport
+    ? getGradeRemarkLocalized('MGMT', evalReport.management.grade, lang)
     : null;
+  const opRemark = evalReport
+    ? getGradeRemarkLocalized('OP', evalReport.operation.grade, lang)
+    : null;
+  const mgmtTitle =
+    isEn && mgmtRemark && 'label' in mgmtRemark
+      ? mgmtRemark.label
+      : evalReport?.management.title ?? '';
+  const mgmtComment =
+    isEn && mgmtRemark ? mgmtRemark.comment : evalReport?.management.comment ?? '';
+  const opTitle =
+    isEn && opRemark && 'label' in opRemark
+      ? opRemark.label
+      : evalReport?.operation.title ?? '';
+  const opComment =
+    isEn && opRemark ? opRemark.comment : evalReport?.operation.comment ?? '';
+
+  const failMeta = isFailureEnding(state.ending)
+    ? (() => {
+        const enFail = getFailureEndingLocalized(state.ending, lang, companyName);
+        if (enFail) {
+          return {
+            ...FAILURE_META[state.ending],
+            ...enFail,
+          };
+        }
+        return {
+          ...FAILURE_META[state.ending],
+          headline: FAILURE_META[state.ending].headline.replace(
+            /Aethereal|何以美好/g,
+            companyName,
+          ),
+        };
+      })()
+    : null;
+
+  const localizedEndingReason = (() => {
+    if (!isEn) return state.endingReason;
+    if (state.endingReason && !/[\u4e00-\u9fff]/.test(state.endingReason)) {
+      return state.endingReason;
+    }
+    if (state.ending === 'BANKRUPT') {
+      return 'Cash remained in deficit for 3 consecutive months, triggering formal insolvency and liquidation.';
+    }
+    if (state.ending === 'KPI_DISMISSED') {
+      return 'Group KPI fell below the passing threshold at fiscal year-end, leading to immediate dismissal by HQ.';
+    }
+    if (state.ending === 'AUDIT_MELTDOWN') {
+      return 'Audit Compliance remained below 20 for 2 consecutive months, forcing an emergency operational freeze.';
+    }
+    return state.endingReason;
+  })();
+
   const chartData = state.history.map((h) => ({
-    name: h.turn === 0 ? '开局' : `M${h.turn}`,
-    现金: h.cash,
-    净利: h.netProfit,
-    考核: h.kpi,
-    合规: h.compliance,
-    士气: h.morale,
-    口碑: h.reputation,
+    name: h.turn === 0 ? t('开局', 'Start') : `M${h.turn}`,
+    cash: h.cash,
+    netProfit: h.netProfit,
+    kpi: h.kpi,
+    compliance: h.compliance,
+    morale: h.morale,
+    reputation: h.reputation,
   }));
 
   // 整体财务报表汇总计算
@@ -244,7 +311,7 @@ export function EndingModal({
   const tierOrder: StaffTier[] = ['ACE', 'ELITE', 'STANDARD', 'JUNIOR', 'TRAINEE'];
 
   const leaderboardMode = getLeaderboardModeForState(state);
-  const leaderboardModeMeta = LEADERBOARD_MODE_MAP[leaderboardMode];
+  const leaderboardModeMeta = getLeaderboardModeLocalized(leaderboardMode, lang);
 
   const handleUploadScore = async () => {
     if (!evalReport || state.usedDebug || submitStatus === 'SUBMITTING' || submitStatus === 'DONE') {
@@ -273,7 +340,9 @@ export function EndingModal({
       audioEngine.playSfx('stamp');
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : '上传战绩失败，请稍后重试。',
+        err instanceof Error
+          ? err.message
+          : t('上传战绩失败，请稍后重试。', 'Failed to upload score. Please try again.'),
       );
       setSubmitStatus('ERROR');
     }
@@ -308,19 +377,32 @@ export function EndingModal({
             <div>
               <div className="text-[11px] font-black tracking-[0.2em] text-amber-200 uppercase">
                 {isFailure
-                  ? `第 ${Math.max(1, Math.min(state.turn - 1, state.maxTurns))} 月 · 经营终结特刊`
+                  ? t(
+                      `第 ${Math.max(1, Math.min(state.turn - 1, state.maxTurns))} 月 · 经营终结特刊`,
+                      `Month ${Math.max(1, Math.min(state.turn - 1, state.maxTurns))} · Special Termination Issue`,
+                    )
                   : evalReport && evalReport.hiddenEndings.length > 0
-                    ? '24 MONTHS COMPLETE · 通关评价 + 隐藏结局双达成'
-                    : '24 MONTHS COMPLETE · 两年大通关终局结算'}
+                    ? t(
+                        '24 MONTHS COMPLETE · 通关评价 + 隐藏结局双达成',
+                        '24 MONTHS COMPLETE · Victory Rating + Secret Ending',
+                      )
+                    : t(
+                        '24 MONTHS COMPLETE · 两年大通关终局结算',
+                        '24 MONTHS COMPLETE · 2-Year Final Settlement',
+                      )}
               </div>
               <h1 className="font-storybook text-xl font-black sm:text-2xl">
-                {evalReport ? evalReport.ending.title : failMeta?.title}
+                {localizedEnding ? localizedEnding.title : failMeta?.title}
               </h1>
             </div>
           </div>
 
           <ComicStamp
-            text={evalReport ? evalReport.ending.stamp : failMeta?.stamp ?? '终局'}
+            text={
+              localizedEnding
+                ? localizedEnding.stamp
+                : failMeta?.stamp ?? t('终局', 'FINALE')
+            }
             tone={isFailure ? 'red' : 'amber'}
             size="lg"
             animate
@@ -329,7 +411,7 @@ export function EndingModal({
 
         <div className="space-y-5 bg-[#FAF3E0] p-5 sm:p-6">
           {/* Victory Hand-Drawn Octopath Ending Artwork + Dual Grade Review */}
-          {evalReport ? (
+          {evalReport && localizedEnding ? (
             <>
             <div className="grid gap-5 lg:grid-cols-12">
               {/* Left: Octopath Ending Artwork */}
@@ -338,21 +420,21 @@ export function EndingModal({
                   <img
                     loading="lazy"
                     decoding="async"
-                    src={evalReport.ending.artwork}
-                    alt={evalReport.ending.title}
+                    src={localizedEnding.artwork}
+                    alt={localizedEnding.title}
                     className="aspect-[16/9] w-full object-cover"
                   />
                   <div className="border-t-2 border-[#C59449] bg-[#322318] px-4 py-3 text-[#FAF3E0]">
                     <div className="text-[11px] font-bold text-amber-300">
-                      {evalReport.ending.subtitle}
+                      {localizedEnding.subtitle}
                     </div>
                     <div className="font-storybook mt-0.5 text-sm font-black">
-                      {evalReport.ending.headline}
+                      {localizedEnding.headline}
                     </div>
                   </div>
                 </div>
                 <p className="mt-3 rounded-xl border-2 border-[#322318]/40 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#322318]">
-                  {evalReport.ending.epilogue}
+                  {localizedEnding.epilogue}
                 </p>
               </div>
 
@@ -364,24 +446,39 @@ export function EndingModal({
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <Award className="h-4 w-4 text-[#2E6B5E]" />
-                        运营管理评价（非财务 · S 级需最低 ≥85 且均分 ≥90）
+                        {t(
+                          '运营管理评价（非财务 · S 级需最低 ≥85 且均分 ≥90）',
+                          'Governance Rating (Non-Financial · S: Min ≥85 & Avg ≥90)',
+                        )}
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
-                        {evalReport.management.title}
+                        {mgmtTitle}
                       </div>
                       <div className="mt-1 text-[11px] font-bold text-[#664F3B]">
-                        四项非财务最低值：
-                        <strong className="text-[#322318]">
-                          {evalReport.minNonFinancialMetric} / 100
-                        </strong>
-                        （四项均分 {evalReport.management.score} 分）
+                        {isEn ? (
+                          <>
+                            Lowest Non-Financial Metric:{' '}
+                            <strong className="text-[#322318]">
+                              {evalReport.minNonFinancialMetric} / 100
+                            </strong>{' '}
+                            (Avg {evalReport.management.score})
+                          </>
+                        ) : (
+                          <>
+                            四项非财务最低值：
+                            <strong className="text-[#322318]">
+                              {evalReport.minNonFinancialMetric} / 100
+                            </strong>
+                            （四项均分 {evalReport.management.score} 分）
+                          </>
+                        )}
                       </div>
                       <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-[11px]">
                         {[
-                          ['内部考核', evalReport.nonFinancialBreakdown.kpi, 'text-[#22425D]'],
-                          ['审计合规', evalReport.nonFinancialBreakdown.compliance, 'text-[#5B2C6F]'],
-                          ['团队士气', evalReport.nonFinancialBreakdown.morale, 'text-[#9B2C2C]'],
-                          ['市场口碑', evalReport.nonFinancialBreakdown.reputation, 'text-[#8B4A1B]'],
+                          [t('内部考核', 'Group KPI'), evalReport.nonFinancialBreakdown.kpi, 'text-[#22425D]'],
+                          [t('审计合规', 'Compliance'), evalReport.nonFinancialBreakdown.compliance, 'text-[#5B2C6F]'],
+                          [t('团队士气', 'Morale'), evalReport.nonFinancialBreakdown.morale, 'text-[#9B2C2C]'],
+                          [t('市场口碑', 'Reputation'), evalReport.nonFinancialBreakdown.reputation, 'text-[#8B4A1B]'],
                         ].map(([label, val, cls]) => (
                           <div
                             key={String(label)}
@@ -407,12 +504,15 @@ export function EndingModal({
                         {evalReport.management.grade}
                       </span>
                       <span className="text-[10px] font-black">
-                        均分{evalReport.management.score}
+                        {t(
+                          `均分${evalReport.management.score}`,
+                          `Avg ${evalReport.management.score}`,
+                        )}
                       </span>
                     </div>
                   </div>
                   <p className="mt-2.5 rounded-xl bg-[#FAF3E0] p-3 text-xs font-bold leading-relaxed text-[#4B3626]">
-                    “{evalReport.management.comment}”
+                    {isEn ? `"${mgmtComment}"` : `“${mgmtComment}”`}
                   </p>
                 </div>
 
@@ -422,27 +522,52 @@ export function EndingModal({
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-black text-[#664F3B]">
                         <TrendingUp className="h-4 w-4 text-[#D97724]" />
-                        盈利财务评价（期末现金 + 待收应收账款 · S 级需 &gt;2200万）
+                        {t(
+                          '盈利财务评价（期末现金 + 待收应收账款 · S 级需 >2200万）',
+                          'Financial Rating (Ending Cash + Pending AR · S: > HK$22M)',
+                        )}
                       </div>
                       <div className="font-storybook mt-1 text-base font-black text-[#322318]">
-                        {evalReport.operation.title}
+                        {opTitle}
                       </div>
                       <div className="mt-1 text-[11px] font-bold text-[#664F3B]">
-                        期末总流动资产：
-                        <strong
-                          className={
-                            evalReport.finalLiquidAssets > 2200
-                              ? 'text-[#1F5447]'
-                              : 'text-[#8B4A1B]'
-                          }
-                        >
-                          {evalReport.finalLiquidAssets} 万
-                        </strong>
-                        （现金 {evalReport.finalCash}万
-                        {evalReport.pendingReceivablesTotal > 0
-                          ? ` + 在途应收 ${evalReport.pendingReceivablesTotal}万`
-                          : ''}
-                        ｜S&gt;2200万 / A&gt;1600万 / B&gt;1100万 / C&gt;650万 / D≤650万）
+                        {isEn ? (
+                          <>
+                            Final Liquid Assets:{' '}
+                            <strong
+                              className={
+                                evalReport.finalLiquidAssets > 2200
+                                  ? 'text-[#1F5447]'
+                                  : 'text-[#8B4A1B]'
+                              }
+                            >
+                              {formatMoney(evalReport.finalLiquidAssets, 'en')}
+                            </strong>{' '}
+                            (Cash {formatMoney(evalReport.finalCash, 'en')}
+                            {evalReport.pendingReceivablesTotal > 0
+                              ? ` + Pending AR ${formatMoney(evalReport.pendingReceivablesTotal, 'en')}`
+                              : ''}
+                            {' | '}S&gt;HK$22M / A&gt;HK$16M / B&gt;HK$11M / C&gt;HK$6.5M / D≤HK$6.5M)
+                          </>
+                        ) : (
+                          <>
+                            期末总流动资产：
+                            <strong
+                              className={
+                                evalReport.finalLiquidAssets > 2200
+                                  ? 'text-[#1F5447]'
+                                  : 'text-[#8B4A1B]'
+                              }
+                            >
+                              {evalReport.finalLiquidAssets} 万
+                            </strong>
+                            （现金 {evalReport.finalCash}万
+                            {evalReport.pendingReceivablesTotal > 0
+                              ? ` + 在途应收 ${evalReport.pendingReceivablesTotal}万`
+                              : ''}
+                            ｜S&gt;2200万 / A&gt;1600万 / B&gt;1100万 / C&gt;650万 / D≤650万）
+                          </>
+                        )}
                       </div>
                     </div>
                     <div
@@ -452,38 +577,47 @@ export function EndingModal({
                         {evalReport.operation.grade}
                       </span>
                       <span className="text-[10px] font-black">
-                        {evalReport.operation.score}分
+                        {t(
+                          `${evalReport.operation.score}分`,
+                          `${evalReport.operation.score} pts`,
+                        )}
                       </span>
                     </div>
                   </div>
                   <p className="mt-2.5 rounded-xl bg-[#FAF3E0] p-3 text-xs font-bold leading-relaxed text-[#4B3626]">
-                    “{evalReport.operation.comment}”
+                    {isEn ? `"${opComment}"` : `“${opComment}”`}
                   </p>
                 </div>
               </div>
             </div>
-            {evalReport.hiddenEndings.length > 0 && (
+            {localizedHiddenEndings.length > 0 && (
               <div className="space-y-3 rounded-2xl border-2 border-[#63456B] bg-gradient-to-br from-[#F7F1F9] via-[#FAF3E0] to-[#F5E8D0] p-4 shadow-[4px_4px_0px_#322318]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#63456B]/30 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-5 w-5 text-[#63456B]" />
                     <span className="font-storybook text-base font-black text-[#3B2142]">
-                      ✨ 同时达成神秘隐藏结局！（与通关评价结局双收录）
+                      {t(
+                        '✨ 同时达成神秘隐藏结局！（与通关评价结局双收录）',
+                        '✨ Secret Ending Also Unlocked! (Recorded Alongside Main Ending)',
+                      )}
                     </span>
                   </div>
                   <span className="rounded-full border border-[#63456B] bg-[#63456B] px-3 py-0.5 text-[11px] font-black text-[#FAF3E0]">
-                    隐藏结局 ×{evalReport.hiddenEndings.length}
+                    {t(
+                      `隐藏结局 ×${localizedHiddenEndings.length}`,
+                      `Secret ×${localizedHiddenEndings.length}`,
+                    )}
                   </span>
                 </div>
 
                 <div
                   className={`grid gap-4 ${
-                    evalReport.hiddenEndings.length > 1
+                    localizedHiddenEndings.length > 1
                       ? 'lg:grid-cols-2'
                       : 'grid-cols-1'
                   }`}
                 >
-                  {evalReport.hiddenEndings.map((hidden) => (
+                  {localizedHiddenEndings.map((hidden) => (
                     <div
                       key={hidden.type}
                       className="grid gap-4 rounded-2xl border-2 border-[#322318] bg-white/95 p-3.5 shadow-[3px_3px_0px_#322318] sm:grid-cols-12"
@@ -538,7 +672,7 @@ export function EndingModal({
                     loading="lazy"
                     decoding="async"
                     src={failMeta?.artwork}
-                    alt={failMeta?.title ?? '淘汰结局'}
+                    alt={failMeta?.title ?? t('淘汰结局', 'Game Over Ending')}
                     className="aspect-[16/9] w-full object-cover"
                   />
                   <div className="border-t-2 border-[#C59449] bg-[#322318] px-4 py-3 text-[#FAF3E0]">
@@ -557,38 +691,50 @@ export function EndingModal({
                 <div className="rounded-2xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-5 shadow-[3px_3px_0px_#322318]">
                   <div className="flex items-center gap-2 text-xs font-black text-[#9B2C2C]">
                     <Skull className="h-4 w-4" />
-                    出局原因通告
+                    {t('出局原因通告', 'Termination Notice')}
                   </div>
                   <div className="font-storybook mt-1.5 text-lg font-black text-[#8C1D18]">
                     {failMeta?.title}
                   </div>
                   <p className="mt-2 text-sm font-bold leading-relaxed text-[#4B3626]">
-                    {state.endingReason}
+                    {localizedEndingReason}
                   </p>
                 </div>
 
                 <div className="rounded-2xl border-2 border-[#322318]/40 bg-[#F5EAD2] p-4 shadow-[3px_3px_0px_#322318]">
                   <div className="text-xs font-black text-[#7A4B16]">
-                    📜 维港终章纪实
+                    {t('📜 维港终章纪实', '📜 Victoria Harbour Epilogue')}
                   </div>
                   <p className="mt-1.5 text-xs font-bold leading-relaxed text-[#322318]">
                     {failMeta?.epilogue}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black text-[#5C4532]">
                     <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
-                      期末现金：{closingCash} 万
+                      {t(
+                        `期末现金：${closingCash} 万`,
+                        `Ending Cash: ${formatMoney(closingCash, 'en')}`,
+                      )}
                     </span>
                     <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
-                      考核：{state.metrics.kpi}
+                      {t(`考核：${state.metrics.kpi}`, `KPI: ${state.metrics.kpi}`)}
                     </span>
                     <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
-                      合规：{state.metrics.compliance}
+                      {t(
+                        `合规：${state.metrics.compliance}`,
+                        `Compliance: ${state.metrics.compliance}`,
+                      )}
                     </span>
                     <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
-                      士气：{state.metrics.morale}
+                      {t(
+                        `士气：${state.metrics.morale}`,
+                        `Morale: ${state.metrics.morale}`,
+                      )}
                     </span>
                     <span className="rounded-full border border-[#322318]/30 bg-white/80 px-2.5 py-0.5">
-                      口碑：{state.metrics.reputation}
+                      {t(
+                        `口碑：${state.metrics.reputation}`,
+                        `Reputation: ${state.metrics.reputation}`,
+                      )}
                     </span>
                   </div>
                 </div>
@@ -602,7 +748,10 @@ export function EndingModal({
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-[#8B4A1B]" />
                 <h2 className="font-storybook text-sm font-black text-[#322318]">
-                  📈 24 个月经营指标演变折线图
+                  {t(
+                    '📈 24 个月经营指标演变折线图',
+                    '📈 24-Month Performance Trend',
+                  )}
                 </h2>
               </div>
               <div className="flex gap-1.5">
@@ -615,7 +764,7 @@ export function EndingModal({
                       : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532]'
                   }`}
                 >
-                  四维管理指标（0–100）
+                  {t('四维管理指标（0–100）', '4D Management Metrics (0–100)')}
                 </button>
                 <button
                   type="button"
@@ -626,7 +775,7 @@ export function EndingModal({
                       : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532]'
                   }`}
                 >
-                  现金与月净利曲线（万元）
+                  {t('现金与月净利曲线（万元）', 'Cash & Monthly Net Profit (HK$)')}
                 </button>
               </div>
             </div>
@@ -650,10 +799,10 @@ export function EndingModal({
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Line type="monotone" dataKey="考核" stroke="#3A637B" strokeWidth={2.4} dot={{ r: 2.5 }} />
-                    <Line type="monotone" dataKey="合规" stroke="#6E4F7D" strokeWidth={2.4} dot={{ r: 2.5 }} />
-                    <Line type="monotone" dataKey="士气" stroke="#B84B4B" strokeWidth={2.4} dot={{ r: 2.5 }} />
-                    <Line type="monotone" dataKey="口碑" stroke="#D97724" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="kpi" name={t('考核', 'KPI')} stroke="#3A637B" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="compliance" name={t('合规', 'Compliance')} stroke="#6E4F7D" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="morale" name={t('士气', 'Morale')} stroke="#B84B4B" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="reputation" name={t('口碑', 'Reputation')} stroke="#D97724" strokeWidth={2.4} dot={{ r: 2.5 }} />
                   </LineChart>
                 ) : (
                   <LineChart
@@ -662,8 +811,16 @@ export function EndingModal({
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2D3B8" />
                     <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#5C4532' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#5C4532' }} />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: '#5C4532' }}
+                      tickFormatter={(v) =>
+                        isEn ? formatMoney(Number(v), 'en', { compact: true }) : String(v)
+                      }
+                    />
                     <Tooltip
+                      formatter={(val) =>
+                        isEn ? formatMoney(Number(val), 'en') : `${val}万`
+                      }
                       contentStyle={{
                         backgroundColor: '#FAF3E0',
                         border: '2px solid #322318',
@@ -672,8 +829,8 @@ export function EndingModal({
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Line type="monotone" dataKey="现金" stroke="#2E6B5E" strokeWidth={2.8} dot={{ r: 3 }} />
-                    <Line type="monotone" dataKey="净利" stroke="#D97724" strokeWidth={2.2} dot={{ r: 2.5 }} />
+                    <Line type="monotone" dataKey="cash" name={t('现金', 'Cash')} stroke="#2E6B5E" strokeWidth={2.8} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="netProfit" name={t('净利', 'Net Profit')} stroke="#D97724" strokeWidth={2.2} dot={{ r: 2.5 }} />
                   </LineChart>
                 )}
               </ResponsiveContainer>
@@ -683,12 +840,28 @@ export function EndingModal({
           {/* Career Summary Strip */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
             {[
-              ['期末现金', `${closingCash} 万`],
-              ['累计总营收', `${totalRev} 万`],
-              ['累计净盈利', `${netProfitTotal >= 0 ? '+' : ''}${netProfitTotal} 万`],
-              ['验收总项目', `${state.stats.completedProjects} 单`],
-              ['公司最终规模', `${state.companyScaleTier} 档 (${activeHeadcount}人)`],
-              ['未到账应收款', `${pendingReceivablesTotal} 万`],
+              [t('期末现金', 'Ending Cash'), isEn ? formatMoney(closingCash, 'en') : `${closingCash} 万`],
+              [t('累计总营收', 'Total Revenue'), isEn ? formatMoney(totalRev, 'en') : `${totalRev} 万`],
+              [
+                t('累计净盈利', 'Total Net Profit'),
+                isEn
+                  ? formatMoney(netProfitTotal, 'en', { signed: true })
+                  : `${netProfitTotal >= 0 ? '+' : ''}${netProfitTotal} 万`,
+              ],
+              [
+                t('验收总项目', 'Delivered Projects'),
+                isEn ? `${state.stats.completedProjects}` : `${state.stats.completedProjects} 单`,
+              ],
+              [
+                t('公司最终规模', 'Final Company Tier'),
+                isEn
+                  ? `Tier ${state.companyScaleTier} (${activeHeadcount} staff)`
+                  : `${state.companyScaleTier} 档 (${activeHeadcount}人)`,
+              ],
+              [
+                t('未到账应收款', 'Pending AR'),
+                isEn ? formatMoney(pendingReceivablesTotal, 'en') : `${pendingReceivablesTotal} 万`,
+              ],
             ].map(([label, val]) => (
               <div
                 key={label}
@@ -710,11 +883,11 @@ export function EndingModal({
                 <div className="flex items-center gap-2">
                   <FileSpreadsheet className="h-4 w-4 text-[#2E6B5E]" />
                   <h2 className="font-storybook text-sm font-black text-[#322318]">
-                    📊 整体财务报表（全周期汇总）
+                    {t('📊 整体财务报表（全周期汇总）', '📊 Full-Term Financial Statement')}
                   </h2>
                 </div>
                 <span className="rounded-full border border-[#322318]/40 bg-[#F5EAD2] px-2.5 py-0.5 text-[10px] font-black text-[#5C4532]">
-                  单位：万元
+                  {t('单位：万元', 'Currency: HK$')}
                 </span>
               </div>
 
@@ -722,28 +895,35 @@ export function EndingModal({
                 {/* 现金流总览 */}
                 <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#322318]/25 bg-[#FAF3E0] p-2.5 text-center">
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">期初现金</div>
-                    <div className="font-black text-[#322318]">{openingCash}万</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('期初现金', 'Opening Cash')}
+                    </div>
+                    <div className="font-black text-[#322318]">
+                      {formatMoney(openingCash, lang)}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">期末现金</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('期末现金', 'Ending Cash')}
+                    </div>
                     <div
                       className={`font-black ${
                         closingCash >= 0 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
                       }`}
                     >
-                      {closingCash}万
+                      {formatMoney(closingCash, lang)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">现金净变动</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('现金净变动', 'Net Cash Change')}
+                    </div>
                     <div
                       className={`font-black ${
                         netCashChange >= 0 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
                       }`}
                     >
-                      {netCashChange >= 0 ? '+' : ''}
-                      {netCashChange}万
+                      {formatMoney(netCashChange, lang, { signed: true })}
                     </div>
                   </div>
                 </div>
@@ -751,25 +931,30 @@ export function EndingModal({
                 {/* 收入明细 */}
                 <div className="rounded-xl border border-[#322318]/20 bg-[#F7FBF8] p-2.5">
                   <div className="mb-1.5 flex items-center justify-between font-black text-[#1F5447]">
-                    <span>一、累计营业收入</span>
-                    <span>+{totalRev}万</span>
+                    <span>{t('一、累计营业收入', 'I. Cumulative Revenue')}</span>
+                    <span>+{formatMoney(totalRev, lang)}</span>
                   </div>
                   <div className="space-y-1 text-[11px] font-bold text-[#4B3626]">
                     <div className="flex justify-between">
-                      <span>• 自研交付项目回款</span>
-                      <span>+{inHouseRev}万</span>
+                      <span>{t('• 自研交付项目回款', '• In-House Delivery Billings')}</span>
+                      <span>+{formatMoney(inHouseRev, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 外包管理项目回款</span>
-                      <span>+{outsourcedMgmtRev}万</span>
+                      <span>{t('• 外包管理项目回款', '• Outsourced Mgmt Billings')}</span>
+                      <span>+{formatMoney(outsourcedMgmtRev, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 人力外包驻场回款</span>
-                      <span>+{staffOutsourcingRev}万</span>
+                      <span>{t('• 人力外包驻场回款', '• Staff Augmentation Billings')}</span>
+                      <span>+{formatMoney(staffOutsourcingRev, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 其他收入（化缘/补贴/奖励/事件）</span>
-                      <span>+{otherAndEventRev}万</span>
+                      <span>
+                        {t(
+                          '• 其他收入（化缘/补贴/奖励/事件）',
+                          '• Other Income (Grants / Subsidies / Events)',
+                        )}
+                      </span>
+                      <span>+{formatMoney(otherAndEventRev, lang)}</span>
                     </div>
                   </div>
                 </div>
@@ -777,31 +962,41 @@ export function EndingModal({
                 {/* 支出明细 */}
                 <div className="rounded-xl border border-[#322318]/20 bg-[#FDF7F4] p-2.5">
                   <div className="mb-1.5 flex items-center justify-between font-black text-[#9B2C2C]">
-                    <span>二、累计成本与运营支出</span>
-                    <span>-{totalExp}万</span>
+                    <span>{t('二、累计成本与运营支出', 'II. Cumulative Costs & OpEx')}</span>
+                    <span>-{formatMoney(totalExp, lang)}</span>
                   </div>
                   <div className="space-y-1 text-[11px] font-bold text-[#4B3626]">
                     <div className="flex justify-between">
-                      <span>• 外包分包结算成本</span>
-                      <span>-{subCostTotal}万</span>
+                      <span>{t('• 外包分包结算成本', '• Vendor Subcontracting Costs')}</span>
+                      <span>-{formatMoney(subCostTotal, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 全员薪酬与年终奖</span>
-                      <span>-{payrollTotal}万</span>
+                      <span>{t('• 全员薪酬与年终奖', '• Staff Payroll & Year-End Bonuses')}</span>
+                      <span>-{formatMoney(payrollTotal, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 房租、云资源与工位运维</span>
-                      <span>-{overheadTotal}万</span>
+                      <span>{t('• 房租、云资源与工位运维', '• Office Rent, Cloud & Workstation Ops')}</span>
+                      <span>-{formatMoney(overheadTotal, lang)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 项目直投 / 团建福利 / 违约审计罚款</span>
                       <span>
-                        -{roundMoney(directCostTotal + welfareTotal + fineTotal)}万
+                        {t(
+                          '• 项目直投 / 团建福利 / 违约审计罚款',
+                          '• Direct Costs / Team Welfare / Audit & Overdue Fines',
+                        )}
+                      </span>
+                      <span>
+                        -{formatMoney(roundMoney(directCostTotal + welfareTotal + fineTotal), lang)}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>• 垫资、招聘培养、道具、科技与事件支出</span>
-                      <span>-{otherOpsExp}万</span>
+                      <span>
+                        {t(
+                          '• 垫资、招聘培养、道具、科技与事件支出',
+                          '• Advances, Hiring/Training, Items, Talents & Events',
+                        )}
+                      </span>
+                      <span>-{formatMoney(otherOpsExp, lang)}</span>
                     </div>
                   </div>
                 </div>
@@ -809,26 +1004,43 @@ export function EndingModal({
                 {/* 盈利与未收尾款 */}
                 <div className="space-y-1 rounded-xl border border-[#322318]/30 bg-[#F5EAD2] p-2.5 text-[11px] font-bold text-[#322318]">
                   <div className="flex justify-between text-xs font-black">
-                    <span>累计净盈利（综合净利率 {netMarginPct}%）</span>
+                    <span>
+                      {t(
+                        `累计净盈利（综合净利率 ${netMarginPct}%）`,
+                        `Cumulative Net Profit (Net Margin ${netMarginPct}%)`,
+                      )}
+                    </span>
                     <span
                       className={
                         netProfitTotal >= 0 ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
                       }
                     >
-                      {netProfitTotal >= 0 ? '+' : ''}
-                      {netProfitTotal}万
+                      {formatMoney(netProfitTotal, lang, { signed: true })}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#5C4532]">
-                    <span>期末在途应收账款（政府10%尾款 {pendingGovTotal}万 / 企业延期 {pendingEntTotal}万）</span>
+                    <span>
+                      {t(
+                        `期末在途应收账款（政府10%尾款 ${pendingGovTotal}万 / 企业延期 ${pendingEntTotal}万）`,
+                        `Pending AR (Gov 10% Retention ${formatMoney(pendingGovTotal, 'en')} / Corp Deferred ${formatMoney(pendingEntTotal, 'en')})`,
+                      )}
+                    </span>
                     <span className="font-black text-[#8B4A1B]">
-                      {pendingReceivablesTotal}万
+                      {formatMoney(pendingReceivablesTotal, lang)}
                     </span>
                   </div>
                   <div className="flex justify-between text-[#5C4532]">
-                    <span>交付战绩：验收 {state.stats.completedProjects} 单（自研 {state.stats.inHouseCompleted} / 外包 {state.stats.outsourcedMgmtCompleted} / 内部 {state.stats.internalProjectsCompleted}）</span>
+                    <span>
+                      {t(
+                        `交付战绩：验收 ${state.stats.completedProjects} 单（自研 ${state.stats.inHouseCompleted} / 外包 ${state.stats.outsourcedMgmtCompleted} / 内部 ${state.stats.internalProjectsCompleted}）`,
+                        `Delivery: ${state.stats.completedProjects} Done (In-House ${state.stats.inHouseCompleted} / Outsourced ${state.stats.outsourcedMgmtCompleted} / Internal ${state.stats.internalProjectsCompleted})`,
+                      )}
+                    </span>
                     <span className="text-[#9B2C2C]">
-                      逾期/解约 {state.stats.failedOrOverdueProjects} 单
+                      {t(
+                        `逾期/解约 ${state.stats.failedOrOverdueProjects} 单`,
+                        `Overdue/Cancelled: ${state.stats.failedOrOverdueProjects}`,
+                      )}
                     </span>
                   </div>
                 </div>
@@ -841,11 +1053,14 @@ export function EndingModal({
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-[#8B4A1B]" />
                   <h2 className="font-storybook text-sm font-black text-[#322318]">
-                    👥 整体人事报表（全周期汇总）
+                    {t('👥 整体人事报表（全周期汇总）', '👥 Full-Term HR & Roster Report')}
                   </h2>
                 </div>
                 <span className="rounded-full border border-[#322318]/40 bg-[#F5EAD2] px-2.5 py-0.5 text-[10px] font-black text-[#5C4532]">
-                  编制 {activeHeadcount}/{state.maxHeadcount} 人
+                  {t(
+                    `编制 ${activeHeadcount}/${state.maxHeadcount} 人`,
+                    `Headcount ${activeHeadcount}/${state.maxHeadcount}`,
+                  )}
                 </span>
               </div>
 
@@ -853,19 +1068,31 @@ export function EndingModal({
                 {/* 期末人力概况 */}
                 <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#322318]/25 bg-[#FAF3E0] p-2.5 text-center">
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">期末在职</div>
-                    <div className="font-black text-[#322318]">{activeHeadcount}人</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('期末在职', 'Active Staff')}
+                    </div>
+                    <div className="font-black text-[#322318]">
+                      {isEn ? activeHeadcount : `${activeHeadcount}人`}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">月薪总包</div>
-                    <div className="font-black text-[#8B4A1B]">{totalMonthlyPayroll}万</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('月薪总包', 'Monthly Payroll')}
+                    </div>
+                    <div className="font-black text-[#8B4A1B]">
+                      {formatMoney(totalMonthlyPayroll, lang)}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">平均能力</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('平均能力', 'Avg Efficiency')}
+                    </div>
                     <div className="font-black text-[#1F5447]">{avgEfficiency}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#7A614A]">管培占比</div>
+                    <div className="text-[10px] font-bold text-[#7A614A]">
+                      {t('管培占比', 'Trainee Share')}
+                    </div>
                     <div
                       className={`font-black ${
                         traineeCount > activeHeadcount / 2
@@ -873,7 +1100,7 @@ export function EndingModal({
                           : 'text-[#322318]'
                       }`}
                     >
-                      {traineePct}% ({traineeCount}人)
+                      {traineePct}% ({isEn ? traineeCount : `${traineeCount}人`})
                     </div>
                   </div>
                 </div>
@@ -881,12 +1108,42 @@ export function EndingModal({
                 {/* 全周期流动统计 */}
                 <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
                   {[
-                    ['累计新招聘', `${state.stats.hiredCount} 人`, 'bg-[#EEF6F1] text-[#1F5447]'],
-                    ['累计辞退优化', `${state.stats.firedCount} 人`, 'bg-[#FDF2EE] text-[#9B2C2C]'],
-                    ['内部培养 FDE', `${state.stats.fdeCultivatedCount} 人 (现有${fdeCount})`, 'bg-[#FEF3DC] text-[#8A440B]'],
-                    ['管培生转正', `${state.stats.traineesPromotedCount ?? 0} 人`, 'bg-[#EEF5F8] text-[#22425D]'],
-                    ['被高薪挖角', `${state.stats.poachedCount} 人`, 'bg-[#F8F0F8] text-[#5B2C6F]'],
-                    ['离职潮 / 中彩票', `${state.stats.attritionCount ?? 0} / ${state.stats.lotteryWinnersCount} 人`, 'bg-[#F5EAD2] text-[#5C4532]'],
+                    [
+                      t('累计新招聘', 'Total Hired'),
+                      isEn ? `${state.stats.hiredCount}` : `${state.stats.hiredCount} 人`,
+                      'bg-[#EEF6F1] text-[#1F5447]',
+                    ],
+                    [
+                      t('累计辞退优化', 'Total Laid Off'),
+                      isEn ? `${state.stats.firedCount}` : `${state.stats.firedCount} 人`,
+                      'bg-[#FDF2EE] text-[#9B2C2C]',
+                    ],
+                    [
+                      t('内部培养 FDE', 'FDEs Cultivated'),
+                      isEn
+                        ? `${state.stats.fdeCultivatedCount} (${fdeCount} active)`
+                        : `${state.stats.fdeCultivatedCount} 人 (现有${fdeCount})`,
+                      'bg-[#FEF3DC] text-[#8A440B]',
+                    ],
+                    [
+                      t('管培生转正', 'Trainees Converted'),
+                      isEn
+                        ? `${state.stats.traineesPromotedCount ?? 0}`
+                        : `${state.stats.traineesPromotedCount ?? 0} 人`,
+                      'bg-[#EEF5F8] text-[#22425D]',
+                    ],
+                    [
+                      t('被高薪挖角', 'Poached by Rivals'),
+                      isEn ? `${state.stats.poachedCount}` : `${state.stats.poachedCount} 人`,
+                      'bg-[#F8F0F8] text-[#5B2C6F]',
+                    ],
+                    [
+                      t('离职潮 / 中彩票', 'Quits / Mark Six'),
+                      isEn
+                        ? `${state.stats.attritionCount ?? 0} / ${state.stats.lotteryWinnersCount}`
+                        : `${state.stats.attritionCount ?? 0} / ${state.stats.lotteryWinnersCount} 人`,
+                      'bg-[#F5EAD2] text-[#5C4532]',
+                    ],
                   ].map(([k, v, cls]) => (
                     <div
                       key={k}
@@ -900,10 +1157,13 @@ export function EndingModal({
 
                 {/* 岗位与职级分布 */}
                 <div className="space-y-1.5 rounded-xl border border-[#322318]/20 bg-[#FAF3E0] p-2.5 text-[11px]">
-                  <div className="font-black text-[#322318]">岗位分布</div>
+                  <div className="font-black text-[#322318]">
+                    {t('岗位分布', 'Role Breakdown')}
+                  </div>
                   <div className="flex flex-wrap gap-1">
                     {ALL_STAFF_ROLES.map((role) => {
                       const cnt = state.staff.filter((s) => s.role === role).length;
+                      const roleLabel = getStaffRoleLocalized(role, lang).label;
                       return (
                         <span
                           key={role}
@@ -911,15 +1171,18 @@ export function EndingModal({
                             cnt === 0 ? 'opacity-45' : ''
                           }`}
                         >
-                          {STAFF_ROLE_META[role].label}: {cnt}
+                          {roleLabel}: {cnt}
                         </span>
                       );
                     })}
                   </div>
-                  <div className="pt-1 font-black text-[#322318]">职级结构</div>
+                  <div className="pt-1 font-black text-[#322318]">
+                    {t('职级结构', 'Seniority Breakdown')}
+                  </div>
                   <div className="flex flex-wrap gap-1">
                     {tierOrder.map((tier) => {
                       const cnt = state.staff.filter((s) => s.tier === tier).length;
+                      const tierLabel = getStaffTierLocalized(tier, lang).label;
                       return (
                         <span
                           key={tier}
@@ -927,7 +1190,7 @@ export function EndingModal({
                             cnt === 0 ? 'opacity-45' : ''
                           }`}
                         >
-                          {STAFF_TIER_META[tier].label}: {cnt}
+                          {tierLabel}: {cnt}
                         </span>
                       );
                     })}
@@ -939,11 +1202,11 @@ export function EndingModal({
                   <table className="w-full text-left text-[11px]">
                     <thead className="sticky top-0 bg-[#EADBC0] text-[10px] font-black text-[#322318]">
                       <tr>
-                        <th className="px-2.5 py-1.5">姓名</th>
-                        <th className="px-2 py-1.5">岗位</th>
-                        <th className="px-2 py-1.5">职级</th>
-                        <th className="px-2 py-1.5 text-right">能力</th>
-                        <th className="px-2.5 py-1.5 text-right">月薪</th>
+                        <th className="px-2.5 py-1.5">{t('姓名', 'Name')}</th>
+                        <th className="px-2 py-1.5">{t('岗位', 'Role')}</th>
+                        <th className="px-2 py-1.5">{t('职级', 'Tier')}</th>
+                        <th className="px-2 py-1.5 text-right">{t('能力', 'Eff.')}</th>
+                        <th className="px-2.5 py-1.5 text-right">{t('月薪', 'Salary')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#322318]/10 font-bold text-[#4B3626]">
@@ -952,10 +1215,16 @@ export function EndingModal({
                           <td className="px-2.5 py-1 font-black text-[#322318]">
                             {m.name}
                           </td>
-                          <td className="px-2 py-1">{STAFF_ROLE_META[m.role].label}</td>
-                          <td className="px-2 py-1">{STAFF_TIER_META[m.tier].label}</td>
+                          <td className="px-2 py-1">
+                            {getStaffRoleLocalized(m.role, lang).label}
+                          </td>
+                          <td className="px-2 py-1">
+                            {getStaffTierLocalized(m.tier, lang).label}
+                          </td>
                           <td className="px-2 py-1 text-right">{m.efficiency}</td>
-                          <td className="px-2.5 py-1 text-right">{m.monthlySalary}万</td>
+                          <td className="px-2.5 py-1 text-right">
+                            {formatMoney(m.monthlySalary, lang)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -972,25 +1241,40 @@ export function EndingModal({
                 <div className="flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-[#B45309]" />
                   <h3 className="font-storybook text-sm font-black text-[#322318] sm:text-base">
-                    线上排行榜 · 上传本局战绩（{leaderboardModeMeta.icon} {leaderboardModeMeta.label} TOP 10）
+                    {t(
+                      `线上排行榜 · 上传本局战绩（${leaderboardModeMeta.icon} ${leaderboardModeMeta.label} TOP 10）`,
+                      `Online Leaderboard · Submit Run (${leaderboardModeMeta.icon} ${leaderboardModeMeta.label} TOP 10)`,
+                    )}
                   </h3>
                 </div>
                 <span className="rounded-full border border-[#322318]/40 bg-white/85 px-2.5 py-0.5 text-[11px] font-black text-[#5C4532]">
-                  最终现金资产：{evalReport.finalLiquidAssets} 万 · 经营 {evalReport.operation.grade} / 管理 {evalReport.management.grade}
+                  {t(
+                    `最终现金资产：${evalReport.finalLiquidAssets} 万 · 经营 ${evalReport.operation.grade} / 管理 ${evalReport.management.grade}`,
+                    `Final Liquid Assets: ${formatMoney(evalReport.finalLiquidAssets, 'en')} · Profit ${evalReport.operation.grade} / Ops ${evalReport.management.grade}`,
+                  )}
                 </span>
               </div>
 
               {state.usedDebug ? (
                 <p className="mt-2.5 rounded-xl border border-[#9B2C2C]/40 bg-[#FDF2EE] px-3 py-2 text-xs font-bold text-[#9B2C2C]">
-                  ⚠️ 本局使用过后台调试器修改数据，为保证榜单公平，无法上传至线上排行榜。
+                  {t(
+                    '⚠️ 本局使用过后台调试器修改数据，为保证榜单公平，无法上传至线上排行榜。',
+                    '⚠️ Debug console was used during this run. Score submission is disabled to keep the leaderboard fair.',
+                  )}
                 </p>
               ) : submitStatus === 'DONE' && submitResult ? (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border-2 border-[#2E6B5E] bg-[#E7F4EE] px-3.5 py-2.5 text-xs font-black text-[#1D4E3E]">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     {submitResult.qualified && submitResult.rank
-                      ? `恭喜上榜！当前位列【${leaderboardModeMeta.label}】第 ${submitResult.rank} 名！`
-                      : `战绩已核验！本次未能进入【${leaderboardModeMeta.label}】前 10 名，欢迎再战！`}
+                      ? t(
+                          `恭喜上榜！当前位列【${leaderboardModeMeta.label}】第 ${submitResult.rank} 名！`,
+                          `Ranked! You placed #${submitResult.rank} on [${leaderboardModeMeta.label}]!`,
+                        )
+                      : t(
+                          `战绩已核验！本次未能进入【${leaderboardModeMeta.label}】前 10 名，欢迎再战！`,
+                          `Score verified! Just outside the [${leaderboardModeMeta.label}] Top 10 — try again!`,
+                        )}
                   </span>
                   {onOpenLeaderboard && (
                     <button
@@ -1001,7 +1285,10 @@ export function EndingModal({
                       }}
                       className="rounded-full border border-[#1D4E3E] bg-white px-3 py-1 text-[11px] font-black text-[#1D4E3E] hover:bg-[#FAF3E0]"
                     >
-                      查看【{leaderboardModeMeta.label}】榜单 →
+                      {t(
+                        `查看【${leaderboardModeMeta.label}】榜单 →`,
+                        `View [${leaderboardModeMeta.label}] Board →`,
+                      )}
                     </button>
                   )}
                 </div>
@@ -1009,7 +1296,7 @@ export function EndingModal({
                 <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                   <div className="flex flex-1 items-center gap-2 rounded-xl border-2 border-[#322318]/60 bg-white px-3 py-1.5">
                     <span className="shrink-0 text-xs font-black text-[#6E5641]">
-                      上榜公司名
+                      {t('上榜公司名', 'Company Name')}
                     </span>
                     <input
                       type="text"
@@ -1029,12 +1316,12 @@ export function EndingModal({
                     {submitStatus === 'SUBMITTING' ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        上传中...
+                        {t('上传中...', 'Submitting...')}
                       </>
                     ) : (
                       <>
                         <Upload className="h-3.5 w-3.5" />
-                        上传战绩冲击 TOP 10
+                        {t('上传战绩冲击 TOP 10', 'Submit Score for TOP 10')}
                       </>
                     )}
                   </button>
@@ -1043,7 +1330,8 @@ export function EndingModal({
 
               {submitError && (
                 <p className="mt-2 text-xs font-bold text-[#9B2C2C]">
-                  上传失败：{submitError}
+                  {t('上传失败：', 'Upload failed: ')}
+                  {submitError}
                 </p>
               )}
             </div>
@@ -1055,9 +1343,14 @@ export function EndingModal({
               <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#B45309] bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-[#78350F] shadow-[2px_2px_0px_#322318]">
                 <Sparkles className="h-3.5 w-3.5 text-[#D97724]" />
                 {newlyUnlockedCount > 1
-                  ? `新解锁 ${newlyUnlockedCount} 个结局，已同时收录至图鉴！`
-                  : '新结局已收录至图鉴！'}
-                （{unlockedEndingCount}/{totalEndingCount}）
+                  ? t(
+                      `新解锁 ${newlyUnlockedCount} 个结局，已同时收录至图鉴！（${unlockedEndingCount}/${totalEndingCount}）`,
+                      `${newlyUnlockedCount} new endings unlocked & added to Gallery! (${unlockedEndingCount}/${totalEndingCount})`,
+                    )
+                  : t(
+                      `新结局已收录至图鉴！（${unlockedEndingCount}/${totalEndingCount}）`,
+                      `New ending unlocked & added to Gallery! (${unlockedEndingCount}/${totalEndingCount})`,
+                    )}
               </span>
             )}
             {onOpenLeaderboard && (
@@ -1073,7 +1366,7 @@ export function EndingModal({
                 className="comic-btn inline-flex items-center gap-2 rounded-full bg-[#FEF3C7] px-5 py-3 text-sm font-black text-[#322318] hover:bg-[#FDE68A]"
               >
                 <Trophy className="h-4 w-4 text-[#B45309]" />
-                线上排行榜
+                {t('线上排行榜', 'Leaderboard')}
               </button>
             )}
             {onOpenGallery && (
@@ -1086,7 +1379,10 @@ export function EndingModal({
                 className="comic-btn inline-flex items-center gap-2 rounded-full bg-[#F5EAD2] px-6 py-3 text-sm font-black text-[#322318] hover:bg-[#EADBC0]"
               >
                 <BookMarked className="h-4 w-4 text-[#8B4A1B]" />
-                查看结局图鉴（{unlockedEndingCount}/{totalEndingCount}）
+                {t(
+                  `查看结局图鉴（${unlockedEndingCount}/${totalEndingCount}）`,
+                  `Ending Gallery (${unlockedEndingCount}/${totalEndingCount})`,
+                )}
               </button>
             )}
             <button
@@ -1095,7 +1391,10 @@ export function EndingModal({
               className="victorian-primary-btn px-9 py-3 text-base"
             >
               <RotateCcw className="h-5 w-5" />
-              开启全新 24 个月征程（选择模式重开）
+              {t(
+                '开启全新 24 个月征程（选择模式重开）',
+                'Start a New 24-Month Run (Select Mode)',
+              )}
             </button>
           </div>
         </div>

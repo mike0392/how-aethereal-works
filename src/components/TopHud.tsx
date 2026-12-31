@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { COMPANY_SCALE_TIERS } from '../data/buffItems';
 import {
-  BGM_MOOD_META,
   audioEngine,
   type AudioPrefs,
   type BgmMood,
@@ -32,7 +31,13 @@ import {
   isOutsourcedProject,
   roundMoney,
 } from '../engine/monthlySimulator';
+import { formatMoney, useLanguage, type Language } from '../i18n';
+import {
+  getBgmMoodLocalized,
+  localizeProjectDisplay,
+} from '../i18n/localize';
 import type { AuditRisk, GameState, TurnPhase } from '../types/game';
+import { LanguageToggle } from './LanguageToggle';
 
 type MetricKey =
   | 'cash'
@@ -47,39 +52,72 @@ interface MetricDeltaBadge {
   seq: number;
 }
 
-function classifyVagueRiskSource(risk: AuditRisk): {
+function classifyVagueRiskSource(
+  risk: AuditRisk,
+  lang: Language,
+): {
   category: string;
   vagueNote: string;
 } {
   const s = `${risk.source} ${risk.title}`;
-  if (/抠门|压缩|减配|AI|外包|项目|验收|分包|回款|垫资/.test(s)) {
-    return {
-      category: '项目交付台账',
-      vagueNote: '涉及在建/过往项目的成本归集或交付文档瑕疵，细节待审计抽检核实',
-    };
+  if (/抠门|压缩|减配|AI|外包|项目|验收|分包|回款|垫资|Frugal|AI|Outsourc|Project/i.test(s)) {
+    return lang === 'en'
+      ? {
+          category: 'Project Delivery',
+          vagueNote:
+            'Cost allocation or delivery documentation gap on an active/past contract; details emerge on audit.',
+        }
+      : {
+          category: '项目交付台账',
+          vagueNote: '涉及在建/过往项目的成本归集或交付文档瑕疵，细节待审计抽检核实',
+        };
   }
-  if (/招待|吃饭|商务|KTV|马场|发票|报销|礼品|公款|赌/.test(s)) {
-    return {
-      category: '费用与票据凭证',
-      vagueNote: '存在异常费用列支或原始凭据链条不完整，抽查命中将触发核减',
-    };
+  if (/招待|吃饭|商务|KTV|马场|发票|报销|礼品|公款|赌|Reception|Invoice|Receipt|Casino/i.test(s)) {
+    return lang === 'en'
+      ? {
+          category: 'Expenses & Invoices',
+          vagueNote:
+            'Questionable hospitality claim or missing receipt trail; audit hits trigger clawbacks.',
+        }
+      : {
+          category: '费用与票据凭证',
+          vagueNote: '存在异常费用列支或原始凭据链条不完整，抽查命中将触发核减',
+        };
   }
-  if (/安全|数据|网安|漏洞|隐私|合规/.test(s)) {
-    return {
-      category: '安全与数据合规',
-      vagueNote: '系统权限或数据合规留痕存在缺口，专项核查时可能被通报整改',
-    };
+  if (/安全|数据|网安|漏洞|隐私|合规|Security|Data|Privacy|Compliance/i.test(s)) {
+    return lang === 'en'
+      ? {
+          category: 'Security & Data',
+          vagueNote:
+            'Access-control or data-compliance audit trail is incomplete; flagged during special inspections.',
+        }
+      : {
+          category: '安全与数据合规',
+          vagueNote: '系统权限或数据合规留痕存在缺口，专项核查时可能被通报整改',
+        };
   }
-  if (/事件|突发|领导|友商|甲方|劳工|税务|廉政/.test(s)) {
-    return {
-      category: '突发风控遗留',
-      vagueNote: '前期突发事件处置留下的未闭环事项，尚在监管观察窗口期内',
-    };
+  if (/事件|突发|领导|友商|甲方|劳工|税务|廉政|Event|ICAC|Labour|IRD/i.test(s)) {
+    return lang === 'en'
+      ? {
+          category: 'Incident Residue',
+          vagueNote:
+            'Unclosed follow-up item from a prior workplace incident, still inside the regulatory watch window.',
+        }
+      : {
+          category: '突发风控遗留',
+          vagueNote: '前期突发事件处置留下的未闭环事项，尚在监管观察窗口期内',
+        };
   }
-  return {
-    category: '常规内控台账',
-    vagueNote: '内部台账存在待补齐说明条目，将于季度/年度审计时翻牌判定',
-  };
+  return lang === 'en'
+    ? {
+        category: 'Internal Control',
+        vagueNote:
+          'Open ledger item awaiting supporting memo; will be drawn during quarterly/annual audit.',
+      }
+    : {
+        category: '常规内控台账',
+        vagueNote: '内部台账存在待补齐说明条目，将于季度/年度审计时翻牌判定',
+      };
 }
 
 interface TopHudProps {
@@ -99,12 +137,14 @@ const NORMAL_PHASE_STEPS: {
   step: number;
   label: string;
   shortLabel: string;
+  enLabel: string;
+  enShortLabel: string;
 }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结' },
-  { id: 'HR', step: 2, label: '人事调配', shortLabel: '人事' },
-  { id: 'PROJECTS', step: 3, label: '项目运筹', shortLabel: '项目' },
-  { id: 'EVENT', step: 4, label: '突发事件', shortLabel: '事件' },
-  { id: 'EXEC_ACTION', step: 5, label: '领导行动', shortLabel: '行动' },
+  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结', enLabel: 'Settlement', enShortLabel: 'Report' },
+  { id: 'HR', step: 2, label: '人事调配', shortLabel: '人事', enLabel: 'HR & Hiring', enShortLabel: 'HR' },
+  { id: 'PROJECTS', step: 3, label: '项目运筹', shortLabel: '项目', enLabel: 'Projects', enShortLabel: 'Proj' },
+  { id: 'EVENT', step: 4, label: '突发事件', shortLabel: '事件', enLabel: 'Events', enShortLabel: 'Event' },
+  { id: 'EXEC_ACTION', step: 5, label: '领导行动', shortLabel: '行动', enLabel: 'Exec Ops', enShortLabel: 'Exec' },
 ];
 
 const TALENT_PHASE_STEPS: {
@@ -112,13 +152,15 @@ const TALENT_PHASE_STEPS: {
   step: number;
   label: string;
   shortLabel: string;
+  enLabel: string;
+  enShortLabel: string;
 }[] = [
-  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结' },
-  { id: 'TALENT', step: 2, label: '运营天赋', shortLabel: '天赋' },
-  { id: 'HR', step: 3, label: '人事调配', shortLabel: '人事' },
-  { id: 'PROJECTS', step: 4, label: '项目运筹', shortLabel: '项目' },
-  { id: 'EVENT', step: 5, label: '突发事件', shortLabel: '事件' },
-  { id: 'EXEC_ACTION', step: 6, label: '领导行动', shortLabel: '行动' },
+  { id: 'SETTLEMENT', step: 1, label: '月结复盘', shortLabel: '月结', enLabel: 'Settlement', enShortLabel: 'Report' },
+  { id: 'TALENT', step: 2, label: '运营天赋', shortLabel: '天赋', enLabel: 'Talents', enShortLabel: 'Talent' },
+  { id: 'HR', step: 3, label: '人事调配', shortLabel: '人事', enLabel: 'HR & Hiring', enShortLabel: 'HR' },
+  { id: 'PROJECTS', step: 4, label: '项目运筹', shortLabel: '项目', enLabel: 'Projects', enShortLabel: 'Proj' },
+  { id: 'EVENT', step: 5, label: '突发事件', shortLabel: '事件', enLabel: 'Events', enShortLabel: 'Event' },
+  { id: 'EXEC_ACTION', step: 6, label: '领导行动', shortLabel: '行动', enLabel: 'Exec Ops', enShortLabel: 'Exec' },
 ];
 
 export function TopHud({
@@ -132,6 +174,7 @@ export function TopHud({
   onToggleBgm,
   onToggleSfx,
 }: TopHudProps) {
+  const { lang, isEn, t } = useLanguage();
   const [debugOpen, setDebugOpen] = useState(false);
   const [debugAuthorized, setDebugAuthorized] = useState(false);
   const [debugAuthOpen, setDebugAuthOpen] = useState(false);
@@ -326,7 +369,7 @@ export function TopHud({
           }
           if (plan.monthsToFinish === m) {
             projectIn = roundMoney(projectIn + plan.expectedFinishInflow);
-            finishingNames.push(plan.proj.name);
+            finishingNames.push(localizeProjectDisplay(plan.proj, lang).name);
           }
         }
       }
@@ -366,6 +409,7 @@ export function TopHud({
     metrics.cash,
     turn,
     maxTurns,
+    lang,
   ]);
 
   const nextAuditTurn = Math.min(maxTurns, Math.ceil(Math.min(turn, maxTurns) / 3) * 3);
@@ -377,7 +421,7 @@ export function TopHud({
   const phaseSteps =
     state.gameMode === 'TALENT' ? TALENT_PHASE_STEPS : NORMAL_PHASE_STEPS;
   const currentPhaseIdx = phaseSteps.findIndex((p) => p.id === phase);
-  const moodMeta = BGM_MOOD_META[currentMood];
+  const moodMeta = getBgmMoodLocalized(currentMood, lang);
   const soundOn = audioPrefs.bgmEnabled || audioPrefs.sfxEnabled;
 
   const handleToggleSound = () => {
@@ -430,12 +474,12 @@ export function TopHud({
             {/* Month Pill */}
             <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#C59449]/55 bg-[#2A1C12]/95 px-2.5 py-0.5 text-[11px] font-black text-[#FAF3E0]">
               <span className="rounded-full bg-[#D97724] px-1.5 py-0.2 text-[10px] text-white">
-                FY{fiscalYear}·{monthInYear}月
+                {isEn ? `FY${fiscalYear}·M${monthInYear}` : `FY${fiscalYear}·${monthInYear}月`}
               </span>
               <span className="tabular-nums text-amber-100/90">
-                <span className="hidden sm:inline">第 </span>
+                <span className="hidden sm:inline">{t('第 ', 'Turn ')}</span>
                 {displayTurn}/{maxTurns}
-                <span className="hidden sm:inline"> 回合</span>
+                <span className="hidden sm:inline">{t(' 回合', '')}</span>
               </span>
             </div>
 
@@ -456,11 +500,22 @@ export function TopHud({
                     ? 'border-amber-400/75 bg-amber-950/75 text-amber-200'
                     : 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
               }`}
-              title="点击展开台账隐患抽屉（查看来源与风险等级）"
+              title={t(
+                '点击展开台账隐患抽屉（查看来源与风险等级）',
+                'Click to inspect open audit risks (source & severity)',
+              )}
             >
               <AlertTriangle className="h-3 w-3 shrink-0" />
               <span className="tabular-nums">
-                <span className="hidden sm:inline">未闭环</span>隐患：{auditRisks.length} 条
+                {isEn ? (
+                  <>
+                    <span className="hidden sm:inline">Audit </span>Risks: {auditRisks.length}
+                  </>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">未闭环</span>隐患：{auditRisks.length} 条
+                  </>
+                )}
               </span>
               <ChevronDown
                 className={`h-3 w-3 transition-transform ${
@@ -470,14 +525,16 @@ export function TopHud({
             </button>
           </div>
 
-          {/* Minimal Circular Brass Icons: Guide, Sound, Home (+ discreet Admin Debug) */}
+          {/* Minimal Circular Brass Icons: Language, Guide, Sound, Home (+ discreet Admin Debug) */}
           <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageToggle size="sm" />
+
             <button
               type="button"
               onClick={onOpenGuide}
               className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
-              title="游戏手账说明"
-              aria-label="游戏手账说明"
+              title={t('游戏手账说明', 'Game Handbook')}
+              aria-label={t('游戏手账说明', 'Game Handbook')}
             >
               <BookOpen className="h-3.5 w-3.5" />
             </button>
@@ -488,10 +545,12 @@ export function TopHud({
               className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
               title={
                 soundOn
-                  ? `关闭声音（当前：${moodMeta.label}）`
-                  : '开启音乐与音效'
+                  ? isEn
+                    ? `Mute Audio (${moodMeta.label})`
+                    : `关闭声音（当前：${moodMeta.label}）`
+                  : t('开启音乐与音效', 'Unmute BGM & SFX')
               }
-              aria-label="声音开关"
+              aria-label={t('声音开关', 'Toggle Audio')}
             >
               {soundOn ? (
                 <Volume2 className="h-3.5 w-3.5 text-[#1F5447]" />
@@ -504,8 +563,8 @@ export function TopHud({
               type="button"
               onClick={onBackToTitle}
               className="brass-icon-btn flex h-7 w-7 items-center justify-center text-[#322318]"
-              title="回到主页（进度自动保存）"
-              aria-label="回到主页"
+              title={t('回到主页（进度自动保存）', 'Back to Title (Auto-Saved)')}
+              aria-label={t('回到主页', 'Back to Title')}
             >
               <Home className="h-3.5 w-3.5" />
             </button>
@@ -514,8 +573,8 @@ export function TopHud({
               type="button"
               onClick={handleToggleDebug}
               className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C59449]/40 bg-[#2A1C12]/80 text-amber-200/70 transition hover:border-amber-300 hover:text-amber-200"
-              title="管理员调试器"
-              aria-label="管理员调试器"
+              title={t('管理员调试器', 'Admin Debugger')}
+              aria-label={t('管理员调试器', 'Admin Debugger')}
             >
               <Bug className="h-3 w-3" />
             </button>
@@ -547,7 +606,10 @@ export function TopHud({
                   : 'metric-flash-down'
                 : ''
             }`}
-            title="点击展开未来 3 个月现金流预测"
+            title={t(
+              '点击展开未来 3 个月现金流预测',
+              'Click to view 3-month cashflow forecast',
+            )}
           >
             {metricDeltas.cash && (
               <span
@@ -558,20 +620,18 @@ export function TopHud({
                     : 'bg-red-600 text-white'
                 }`}
               >
-                {metricDeltas.cash.delta > 0
-                  ? `+${metricDeltas.cash.delta}万`
-                  : `${metricDeltas.cash.delta}万`}
+                {formatMoney(metricDeltas.cash.delta, lang, { signed: true })}
               </span>
             )}
             <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-[#EBD8B5]">
               <span className="flex shrink-0 items-center gap-0.5">
                 <Wallet className="h-3 w-3 text-emerald-400" />
-                账面现金
+                {t('账面现金', 'Cash')}
                 <TrendingUp className="ml-0.5 h-2.5 w-2.5 text-amber-300/80" />
               </span>
               {negativeCashStreak > 0 && (
                 <span className="shrink-0 rounded bg-red-600 px-1 text-[9px] font-black text-white">
-                  负债{negativeCashStreak}/3
+                  {isEn ? `Debt ${negativeCashStreak}/3` : `负债${negativeCashStreak}/3`}
                 </span>
               )}
             </div>
@@ -581,17 +641,28 @@ export function TopHud({
                   metrics.cash < 0 ? 'text-red-400' : 'text-[#FAF3E0]'
                 }`}
               >
-                {metrics.cash}
-                <span className="ml-0.5 text-[10px] font-bold text-amber-200/80">
-                  万
-                </span>
+                {isEn ? (
+                  formatMoney(metrics.cash, 'en')
+                ) : (
+                  <>
+                    {metrics.cash}
+                    <span className="ml-0.5 text-[10px] font-bold text-amber-200/80">
+                      万
+                    </span>
+                  </>
+                )}
               </span>
               {pendingRecTotal > 0 && (
                 <span
                   className="rounded bg-amber-500/25 px-1 text-[9px] font-black text-amber-200 tabular-nums"
-                  title="政府 10% 尾款及企业延期回款，到期自动入账"
+                  title={t(
+                    '政府 10% 尾款及企业延期回款，到期自动入账',
+                    'Pending Gov 10% retention & delayed enterprise receivables',
+                  )}
                 >
-                  在途 {pendingRecTotal}万
+                  {isEn
+                    ? `AR ${formatMoney(pendingRecTotal, 'en', { compact: true })}`
+                    : `在途 ${pendingRecTotal}万`}
                 </span>
               )}
             </div>
@@ -600,8 +671,8 @@ export function TopHud({
           {/* 2. KPI (Liquid Bar with value/max inside + dynamic annualKpiTarget danger hint) */}
           <LiquidGaugeMetric
             icon={<Target className="h-3 w-3 text-sky-300" />}
-            label="内部考核分"
-            shortLabel="考核"
+            label={t('内部考核分', 'Internal KPI')}
+            shortLabel={t('考核', 'KPI')}
             value={metrics.kpi}
             max={100}
             deltaBadge={metricDeltas.kpi}
@@ -611,15 +682,23 @@ export function TopHud({
                 : 'linear-gradient(90deg, #2B5B84 0%, #5CA4D6 45%, #8CC8F0 55%, #2B5B84 100%)'
             }
             thresholdMark={kpiTarget}
-            hint={metrics.kpi < kpiTarget ? `<${kpiTarget}免职!` : `底线${kpiTarget}`}
+            hint={
+              metrics.kpi < kpiTarget
+                ? isEn
+                  ? `<${kpiTarget} Fired!`
+                  : `<${kpiTarget}免职!`
+                : isEn
+                  ? `Min ${kpiTarget}`
+                  : `底线${kpiTarget}`
+            }
             hintTone={metrics.kpi < kpiTarget ? 'danger' : 'muted'}
           />
 
           {/* 3. Compliance (Liquid Bar with value/max inside + <20 danger hint) */}
           <LiquidGaugeMetric
             icon={<ShieldCheck className="h-3 w-3 text-purple-300" />}
-            label="审计合规值"
-            shortLabel="合规"
+            label={t('审计合规值', 'Compliance')}
+            shortLabel={t('合规', 'Comp')}
             value={metrics.compliance}
             max={100}
             deltaBadge={metricDeltas.compliance}
@@ -633,10 +712,16 @@ export function TopHud({
             thresholdMark={20}
             hint={
               lowComplianceStreak > 0
-                ? `红线${lowComplianceStreak}/2`
+                ? isEn
+                  ? `Red ${lowComplianceStreak}/2`
+                  : `红线${lowComplianceStreak}/2`
                 : metrics.compliance < 20
-                  ? '<20熔断!'
-                  : '红线20'
+                  ? isEn
+                    ? '<20 Halt!'
+                    : '<20熔断!'
+                  : isEn
+                    ? 'Min 20'
+                    : '红线20'
             }
             hintTone={
               lowComplianceStreak > 0 || metrics.compliance < 20
@@ -648,8 +733,8 @@ export function TopHud({
           {/* 4. Morale (Liquid Bar with value/max inside) */}
           <LiquidGaugeMetric
             icon={<Heart className="h-3 w-3 text-rose-300" />}
-            label="团队士气"
-            shortLabel="士气"
+            label={t('团队士气', 'Morale')}
+            shortLabel={t('士气', 'Morale')}
             value={metrics.morale}
             max={100}
             deltaBadge={metricDeltas.morale}
@@ -663,9 +748,13 @@ export function TopHud({
             thresholdMark={20}
             hint={
               metrics.morale < 25
-                ? '<20离职潮!'
+                ? isEn
+                  ? '<20 Quits!'
+                  : '<20离职潮!'
                 : metrics.morale >= 90
-                  ? '≥90防离职'
+                  ? isEn
+                    ? '≥90 Loyal'
+                    : '≥90防离职'
                   : undefined
             }
             hintTone={metrics.morale >= 90 ? 'positive' : 'danger'}
@@ -674,8 +763,8 @@ export function TopHud({
           {/* 5. Reputation (Restored Liquid Bar with value/max inside) */}
           <LiquidGaugeMetric
             icon={<Sparkles className="h-3 w-3 text-amber-300" />}
-            label="市场口碑"
-            shortLabel="口碑"
+            label={t('市场口碑', 'Reputation')}
+            shortLabel={t('口碑', 'Rep')}
             value={metrics.reputation}
             max={100}
             deltaBadge={metricDeltas.reputation}
@@ -685,8 +774,8 @@ export function TopHud({
           {/* 6. Boss HP (Restored Liquid Bar with value/max inside) */}
           <LiquidGaugeMetric
             icon={<BatteryCharging className="h-3 w-3 text-emerald-300" />}
-            label="领导精力"
-            shortLabel="精力"
+            label={t('领导精力', 'Boss HP')}
+            shortLabel={t('精力', 'HP')}
             value={metrics.bossHp}
             max={metrics.maxBossHp}
             deltaBadge={metricDeltas.bossHp}
@@ -697,9 +786,9 @@ export function TopHud({
             }
             hint={
               state.bossHospitalizedThisTurn
-                ? '住院中'
+                ? t('住院中', 'ER Ward')
                 : metrics.bossHp <= 20
-                  ? '防过劳!'
+                  ? t('防过劳!', 'Burnout!')
                   : undefined
             }
             hintTone="danger"
@@ -743,13 +832,17 @@ export function TopHud({
                 </span>
                 <span className="font-storybook truncate sm:hidden">
                   {isTalentStep && allBranchTechsUnlocked
-                    ? '天赋·满'
-                    : item.shortLabel}
+                    ? t('天赋·满', 'Max')
+                    : isEn
+                      ? item.enShortLabel
+                      : item.shortLabel}
                 </span>
                 <span className="font-storybook hidden truncate sm:inline">
                   {isTalentStep && allBranchTechsUnlocked
-                    ? '运营天赋·全满'
-                    : item.label}
+                    ? t('运营天赋·全满', 'Talents · Maxed')
+                    : isEn
+                      ? item.enLabel
+                      : item.label}
                 </span>
               </>
             );
@@ -786,24 +879,24 @@ export function TopHud({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#322318]/20 pb-2">
               <div className="flex items-center gap-1.5 font-black text-[#322318]">
                 <TrendingUp className="h-4 w-4 text-[#B45309]" />
-                <span>未来 3 个月现金流预测（不含突发事件与新投标垫资）</span>
+                <span>
+                  {t(
+                    '未来 3 个月现金流预测（不含突发事件与新投标垫资）',
+                    '3-Month Cashflow Forecast (Excl. Events & New Bids)',
+                  )}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-[11px] font-bold text-[#664F3B]">
                 <span className="tabular-nums">
-                  月固定开销：-{cashForecast.fixedMonthlyOut}万（薪资{' '}
-                  {cashForecast.basePayroll}
-                  {cashForecast.corruptExtra > 0
-                    ? `+${cashForecast.corruptExtra}`
-                    : ''}
-                  万 + 房租工位{' '}
-                  {roundMoney(cashForecast.tierRent + cashForecast.seatOverhead)}
-                  万）
+                  {isEn
+                    ? `Fixed Burn: -${formatMoney(cashForecast.fixedMonthlyOut, 'en')}/mo (Payroll ${formatMoney(cashForecast.basePayroll + cashForecast.corruptExtra, 'en')} + Rent/Seats ${formatMoney(roundMoney(cashForecast.tierRent + cashForecast.seatOverhead), 'en')})`
+                    : `月固定开销：-${cashForecast.fixedMonthlyOut}万（薪资 ${cashForecast.basePayroll}${cashForecast.corruptExtra > 0 ? `+${cashForecast.corruptExtra}` : ''}万 + 房租工位 ${roundMoney(cashForecast.tierRent + cashForecast.seatOverhead)}万）`}
                 </span>
                 <button
                   type="button"
                   onClick={() => setCashForecastOpen(false)}
                   className="rounded-full p-0.5 text-[#664F3B] hover:bg-[#EBDCC0] hover:text-[#322318]"
-                  aria-label="关闭现金流预测"
+                  aria-label={t('关闭现金流预测', 'Close cashflow forecast')}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -827,9 +920,13 @@ export function TopHud({
                   >
                     <div className="flex items-center justify-between font-black">
                       <span>
-                        第 {m.targetTurn} 月
+                        {isEn ? `Month ${m.targetTurn}` : `第 ${m.targetTurn} 月`}
                         <span className="ml-1 text-[10px] font-bold text-[#7A614A]">
-                          {m.offset === 1 ? '（本月结算）' : `（+${m.offset - 1}月）`}
+                          {m.offset === 1
+                            ? t('（本月结算）', ' (This Mo)')
+                            : isEn
+                              ? ` (+${m.offset - 1}m)`
+                              : `（+${m.offset - 1}月）`}
                         </span>
                       </span>
                       <span
@@ -839,34 +936,37 @@ export function TopHud({
                             : 'bg-[#FDE2E2] text-[#9B2C2C]'
                         }`}
                       >
-                        净流 {m.netFlow >= 0 ? `+${m.netFlow}` : m.netFlow}万
+                        {t('净流 ', 'Net ')}
+                        {formatMoney(m.netFlow, lang, { signed: true })}
                       </span>
                     </div>
 
                     <div className="mt-1.5 space-y-0.5 text-[11px] font-bold text-[#5C4532] tabular-nums">
                       <div className="flex justify-between">
-                        <span>固定薪酬与房租</span>
-                        <span className="text-[#9B2C2C]">-{m.fixedOut}万</span>
+                        <span>{t('固定薪酬与房租', 'Payroll & Overhead')}</span>
+                        <span className="text-[#9B2C2C]">
+                          -{formatMoney(m.fixedOut, lang)}
+                        </span>
                       </div>
                       {m.receivablesIn > 0 && (
                         <div className="flex justify-between">
-                          <span>在途应收回款</span>
+                          <span>{t('在途应收回款', 'Scheduled AR')}</span>
                           <span className="text-[#1F5447]">
-                            +{m.receivablesIn}万
+                            +{formatMoney(m.receivablesIn, lang)}
                           </span>
                         </div>
                       )}
                       {m.projectIn > 0 && (
                         <div className="flex justify-between">
-                          <span>预计项目回款</span>
+                          <span>{t('预计项目回款', 'Est. Project Payout')}</span>
                           <span className="text-[#1F5447]">
-                            +{m.projectIn}万
+                            +{formatMoney(m.projectIn, lang)}
                           </span>
                         </div>
                       )}
                       {m.projectTierDelta !== 0 && (
                         <div className="flex justify-between">
-                          <span>预算档位净影响</span>
+                          <span>{t('预算档位净影响', 'Budget Tier Delta')}</span>
                           <span
                             className={
                               m.projectTierDelta > 0
@@ -874,9 +974,7 @@ export function TopHud({
                                 : 'text-[#9B2C2C]'
                             }
                           >
-                            {m.projectTierDelta > 0
-                              ? `+${m.projectTierDelta}万`
-                              : `${m.projectTierDelta}万`}
+                            {formatMoney(m.projectTierDelta, lang, { signed: true })}
                           </span>
                         </div>
                       )}
@@ -884,7 +982,7 @@ export function TopHud({
 
                     <div className="mt-2 flex items-center justify-between border-t border-dashed border-[#322318]/20 pt-1.5 font-black tabular-nums">
                       <span className="text-[10px] text-[#664F3B]">
-                        预计月末结余
+                        {t('预计月末结余', 'Est. Ending Cash')}
                       </span>
                       <span
                         className={`text-sm ${
@@ -895,13 +993,15 @@ export function TopHud({
                               : 'text-[#1F5447]'
                         }`}
                       >
-                        {m.endCash}万 {danger ? '⚠️负债' : ''}
+                        {formatMoney(m.endCash, lang)}{' '}
+                        {danger ? t('⚠️负债', '⚠️Debt') : ''}
                       </span>
                     </div>
 
                     {m.finishingNames.length > 0 && (
                       <div className="mt-1 truncate text-[10px] font-bold text-[#2E6B5E]">
-                        🎯 预计结项：{m.finishingNames.join('、')}
+                        🎯 {t('预计结项：', 'Est. Delivery: ')}
+                        {m.finishingNames.join(isEn ? ', ' : '、')}
                       </div>
                     )}
                   </div>
@@ -918,15 +1018,16 @@ export function TopHud({
               <div className="flex items-center gap-1.5 font-black text-[#322318]">
                 <FileWarning className="h-4 w-4 text-[#9B2C2C]" />
                 <span>
-                  未闭环台账隐患抽屉（共 {auditRisks.length} 条 · 下次审计：第{' '}
-                  {nextAuditTurn} 月末）
+                  {isEn
+                    ? `Open Audit Risks (${auditRisks.length} · Next Audit: End of Month ${nextAuditTurn})`
+                    : `未闭环台账隐患抽屉（共 ${auditRisks.length} 条 · 下次审计：第 ${nextAuditTurn} 月末）`}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setRiskDrawerOpen(false)}
                 className="rounded-full p-0.5 text-[#664F3B] hover:bg-[#EBDCC0] hover:text-[#322318]"
-                aria-label="关闭隐患抽屉"
+                aria-label={t('关闭隐患抽屉', 'Close audit risk drawer')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -934,13 +1035,22 @@ export function TopHud({
 
             {auditRisks.length === 0 ? (
               <div className="mt-2 rounded-lg border border-dashed border-[#4F7768]/60 bg-[#EAF4EE] px-3 py-2.5 text-center text-xs font-bold text-[#1F5447]">
-                ✨ 当前台账干干净净！若保持 0 隐患通过第 {nextAuditTurn} 月末季度/年度抽查，将额外奖励{' '}
-                <strong>+5 审计合规值</strong>。
+                {isEn ? (
+                  <>
+                    ✨ Clean ledger! Passing the Month {nextAuditTurn} audit with
+                    0 open risks grants a bonus <strong>+5 Compliance</strong>.
+                  </>
+                ) : (
+                  <>
+                    ✨ 当前台账干干净净！若保持 0 隐患通过第 {nextAuditTurn}{' '}
+                    月末季度/年度抽查，将额外奖励 <strong>+5 审计合规值</strong>。
+                  </>
+                )}
               </div>
             ) : (
               <div className="mt-2 max-h-52 space-y-1.5 overflow-y-auto pr-1">
                 {auditRisks.map((risk, idx) => {
-                  const vague = classifyVagueRiskSource(risk);
+                  const vague = classifyVagueRiskSource(risk, lang);
                   const sevStyle =
                     risk.severity === 'HIGH'
                       ? 'border-[#9B2C2C] bg-[#FDE2E2] text-[#8C1D18]'
@@ -949,10 +1059,10 @@ export function TopHud({
                         : 'border-[#64748B] bg-[#F1F5F9] text-[#334155]';
                   const sevLabel =
                     risk.severity === 'HIGH'
-                      ? '高危'
+                      ? t('高危', 'HIGH')
                       : risk.severity === 'MEDIUM'
-                        ? '中危'
-                        : '低危';
+                        ? t('中危', 'MED')
+                        : t('低危', 'LOW');
                   return (
                     <div
                       key={risk.id}
@@ -975,7 +1085,7 @@ export function TopHud({
                         </span>
                       </div>
                       <span className="shrink-0 text-[10px] font-bold text-[#7A614A] tabular-nums">
-                        第 {risk.createdTurn} 月留痕
+                        {isEn ? `Logged M${risk.createdTurn}` : `第 ${risk.createdTurn} 月留痕`}
                       </span>
                     </div>
                   );

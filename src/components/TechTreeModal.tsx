@@ -21,6 +21,11 @@ import {
 } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
+import { formatMoney, useLanguage } from '../i18n';
+import {
+  getTechBranchLocalized,
+  getTechNodeLocalized,
+} from '../i18n/localize';
 import type { GameState, TechBranchId } from '../types/game';
 
 interface TechTreeModalProps {
@@ -41,6 +46,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   inlinePhase = false,
   onConfirmPhase,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const [viewingBranch, setViewingBranch] = useState<TechBranchId>(
     state.selectedTechBranch ?? 'ROYAL',
   );
@@ -54,12 +60,18 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   if (!open || state.gameMode !== 'TALENT') return null;
 
   const selectedBranch = state.selectedTechBranch;
+  const selectedBranchMeta = selectedBranch
+    ? getTechBranchLocalized(selectedBranch, lang)
+    : null;
   const activeResearch = state.activeTechResearch;
-  const activeNode = activeResearch
+  const activeNodeRaw = activeResearch
     ? TECH_NODE_MAP[activeResearch.techId]
     : null;
+  const activeNode = activeNodeRaw
+    ? getTechNodeLocalized(activeNodeRaw, lang)
+    : null;
 
-  const branchMeta = TECH_BRANCH_META[viewingBranch];
+  const branchMeta = getTechBranchLocalized(viewingBranch, lang);
   const nodes = getBranchNodes(viewingBranch);
   const l1Node = nodes.find((n) => n.tier === 1)!;
   const l6Node = nodes.find((n) => n.tier === 6)!;
@@ -88,6 +100,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   };
 
   const renderNodeCard = (node: TechNodeConfig, wide = false) => {
+    const locNode = getTechNodeLocalized(node, lang);
     const unlocked = state.unlockedTechIds.includes(node.id);
     const isResearching = activeResearch?.techId === node.id;
     const isOwnBranch = selectedBranch === node.branch;
@@ -98,6 +111,31 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
       activeResearch,
       state.metrics.cash,
     );
+
+    const getCheckReasonText = (): string | undefined => {
+      if (!isEn) return check.reason;
+      if (!selectedBranch) return 'Select a talent track first';
+      if (node.branch !== selectedBranch) {
+        return 'Another track is locked for this run';
+      }
+      if (unlocked) return 'Already mastered & active';
+      if (activeResearch) {
+        return 'Another talent is currently researching (max 1 at a time)';
+      }
+      const missingPrereqs = node.prerequisites.filter(
+        (pre) => !state.unlockedTechIds.includes(pre),
+      );
+      if (missingPrereqs.length > 0) {
+        const names = missingPrereqs
+          .map((p) => getTechNodeLocalized(TECH_NODE_MAP[p], 'en').name)
+          .join(' + ');
+        return `Requires prerequisite: ${names}`;
+      }
+      if (state.metrics.cash < node.cost) {
+        return `Insufficient cash (needs ${formatMoney(node.cost, 'en')})`;
+      }
+      return check.reason;
+    };
 
     const cardTone = unlocked
       ? 'border-[#2E6B5E] bg-[#EDF7F2] shadow-[3px_3px_0px_#1F5447]'
@@ -125,59 +163,67 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
             >
               L{node.tier}
               {node.tier === 1
-                ? ' 启蒙'
+                ? t(' 启蒙', ' Foundation')
                 : node.tier === 6
-                  ? ' 终极奥义'
+                  ? t(' 终极奥义', ' Capstone')
                   : node.lane === 'LEFT'
-                    ? ' 左轨'
-                    : ' 右轨'}
+                    ? t(' 左轨', ' Left')
+                    : t(' 右轨', ' Right')}
             </span>
             <h4 className="font-storybook text-sm font-black text-[#322318] sm:text-base">
-              {node.name}
+              {locNode.name}
             </h4>
             <span className="rounded-md bg-[#322318]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#5C4532]">
-              {node.shortTag}
+              {locNode.shortTag}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-black">
             <span className="flex items-center gap-0.5 rounded-full border border-[#322318]/40 bg-white/85 px-2 py-0.5 text-[#5C4532]">
               <Clock className="h-3 w-3 text-[#B45309]" />
-              {node.durationMonths}月
+              {isEn ? `${node.durationMonths}mo` : `${node.durationMonths}月`}
             </span>
             <span className="rounded-full border border-[#322318]/40 bg-[#F5E4BE] px-2 py-0.5 text-[#7A4B16]">
-              {node.cost}万
+              {formatMoney(node.cost, lang)}
             </span>
           </div>
         </div>
 
         <p className="mt-2 text-xs font-bold leading-relaxed text-[#3D2B1F]">
-          {node.effectSummary}
+          {locNode.effectSummary}
         </p>
-        <p className="mt-1 text-[11px] italic text-[#7A614A]">{node.flavorText}</p>
+        <p className="mt-1 text-[11px] italic text-[#7A614A]">{locNode.flavorText}</p>
 
         {/* Action / Status Footer */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#322318]/15 pt-2">
           {unlocked ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#2E6B5E] px-2.5 py-0.5 text-[11px] font-black text-[#FAF3E0]">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              已掌握生效
+              {t('已掌握生效', 'Mastered & Active')}
             </span>
           ) : isResearching ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97724] px-2.5 py-0.5 text-[11px] font-black text-white">
               <Cog className="h-3.5 w-3.5 animate-spin" />
-              修炼中（还剩 {activeResearch.remainingMonths} /{' '}
-              {activeResearch.totalMonths} 个月）
+              {t(
+                `修炼中（还剩 ${activeResearch.remainingMonths} / ${activeResearch.totalMonths} 个月）`,
+                `Researching (${activeResearch.remainingMonths}/${activeResearch.totalMonths} mo left)`,
+              )}
             </span>
           ) : !isOwnBranch ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A614A]">
               <Lock className="h-3 w-3" />
-              预览模式（本局已锁定其他天赋路线）
+              {t(
+                '预览模式（本局已锁定其他天赋路线）',
+                'Preview Only (Another track is locked for this run)',
+              )}
             </span>
           ) : state.phase !== 'TALENT' ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A614A]">
               <Lock className="h-3 w-3" />
-              仅限每月【运营天赋确认】阶段开启新研发
+              {t(
+                '仅限每月【运营天赋确认】阶段开启新研发',
+                'New research can only start during the monthly [Ops Talent] phase',
+              )}
             </span>
           ) : check.ok ? (
             <button
@@ -186,21 +232,24 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               className="victorian-primary-btn px-3.5 py-1.5 text-xs"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              投入修炼（-{node.cost}万 · {node.durationMonths}月）
+              {t(
+                `投入修炼（-${node.cost}万 · ${node.durationMonths}月）`,
+                `Start Research (-${formatMoney(node.cost, 'en')} · ${node.durationMonths}mo)`,
+              )}
             </button>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8C1D18]">
               <Lock className="h-3 w-3 shrink-0" />
-              {check.reason}
+              {getCheckReasonText()}
             </span>
           )}
 
           {node.prerequisites.length > 0 && !unlocked && (
             <span className="text-[10px] font-bold text-[#6E5641]">
-              前置：
+              {t('前置：', 'Prereq: ')}
               {node.prerequisites
-                .map((p) => TECH_NODE_MAP[p].name)
-                .join(' ＋ ')}
+                .map((p) => getTechNodeLocalized(TECH_NODE_MAP[p], lang).name)
+                .join(isEn ? ' + ' : ' ＋ ')}
             </span>
           )}
         </div>
@@ -217,10 +266,10 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
 
   const canProceedFromPhase = Boolean(selectedBranch);
   const proceedButtonLabel = activeNode
-    ? '确认研发进度，进入【人事调配】'
+    ? t('确认研发进度，进入【人事调配】', 'Confirm Research & Enter [HR Staffing]')
     : unlockedInSelected >= 10
-      ? '天赋已全满，进入【人事调配】'
-      : '暂不研发，进入【人事调配】';
+      ? t('天赋已全满，进入【人事调配】', 'All Talents Mastered · Enter [HR Staffing]')
+      : t('暂不研发，进入【人事调配】', 'Skip Research & Enter [HR Staffing]');
 
   return (
     <div className={wrapperClass}>
@@ -234,25 +283,42 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
             <div>
               <h2 className="font-storybook flex flex-wrap items-center gap-2 text-lg font-black tracking-wide">
                 {inlinePhase
-                  ? `阶段 2：第 ${state.turn} 月运营天赋确认`
-                  : '企业运营天赋'}
-                {selectedBranch && (
+                  ? t(
+                      `阶段 2：第 ${state.turn} 月运营天赋确认`,
+                      `Phase 2: Month ${state.turn} Ops Talent Review`,
+                    )
+                  : t('企业运营天赋', 'Corporate Ops Talents')}
+                {selectedBranch && selectedBranchMeta && (
                   <span
                     className={`rounded-full border border-amber-200/50 px-2.5 py-0.5 text-[11px] font-black ${TECH_BRANCH_META[selectedBranch].badgeClass}`}
                   >
-                    {TECH_BRANCH_META[selectedBranch].icon}{' '}
-                    {TECH_BRANCH_META[selectedBranch].name}（{unlockedInSelected}/10）
+                    {selectedBranchMeta.icon} {selectedBranchMeta.name}
+                    {isEn
+                      ? ` (${unlockedInSelected}/10)`
+                      : `（${unlockedInSelected}/10）`}
                   </span>
                 )}
               </h2>
               <p className="text-[11px] text-[#E6CFA3]">
                 {activeNode
-                  ? `✨ 当前正在研发：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月完成）· 账面现金 ${state.metrics.cash} 万`
+                  ? t(
+                      `✨ 当前正在研发：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月完成）· 账面现金 ${state.metrics.cash} 万`,
+                      `✨ Researching: [${activeNode.name}] (${activeResearch?.remainingMonths} mo left) · Cash: ${formatMoney(state.metrics.cash, 'en')}`,
+                    )
                   : selectedBranch
                     ? state.phase === 'TALENT'
-                      ? `⚠️ 当前暂无正在研发的天赋（需手动点击下方节点启动研发，系统不会自动运行）· 账面现金 ${state.metrics.cash} 万`
-                      : `👀 当前为只读查阅模式（开启新研发请于下月【运营天赋确认】阶段操作）· 账面现金 ${state.metrics.cash} 万`
-                    : '请在下方三选一锁定本局专属运营天赋路线（每局 24 个月仅够点通一条完整路线）'}
+                      ? t(
+                          `⚠️ 当前暂无正在研发的天赋（需手动点击下方节点启动研发，系统不会自动运行）· 账面现金 ${state.metrics.cash} 万`,
+                          `⚠️ No active research (click an available node below to start — never auto-starts) · Cash: ${formatMoney(state.metrics.cash, 'en')}`,
+                        )
+                      : t(
+                          `👀 当前为只读查阅模式（开启新研发请于下月【运营天赋确认】阶段操作）· 账面现金 ${state.metrics.cash} 万`,
+                          `👀 Read-only preview (start new research during next month's [Ops Talent] phase) · Cash: ${formatMoney(state.metrics.cash, 'en')}`,
+                        )
+                    : t(
+                        '请在下方三选一锁定本局专属运营天赋路线（每局 24 个月仅够点通一条完整路线）',
+                        'Choose 1 of the 3 strategic Ops Talent tracks below to lock in for this run (24 months is just enough to master one full track).',
+                      )}
               </p>
             </div>
           </div>
@@ -275,7 +341,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               type="button"
               onClick={onClose}
               className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-              aria-label="关闭运营天赋"
+              aria-label={t('关闭运营天赋', 'Close Ops Talents')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -295,15 +361,24 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
           >
             {activeNode ? (
               <span>
-                ⚙️ 正在推进研发：【{activeNode.name}】（剩余 {activeResearch?.remainingMonths} 个月，月结时自动推进 1 个月）— 确认无误后点击进入人事调配即可！
+                {t(
+                  `⚙️ 正在推进研发：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月，月结时自动推进 1 个月）— 确认无误后点击进入人事调配即可！`,
+                  `⚙️ Research in progress: [${activeNode.name}] (${activeResearch?.remainingMonths} mo left, auto-advances 1 mo at month-end) — confirm to proceed to HR Staffing!`,
+                )}
               </span>
             ) : unlockedInSelected >= 10 ? (
               <span>
-                👑 恭喜！本路线全部 10 项运营天赋已全部研发大成，请直接进入【人事调配】！
+                {t(
+                  '👑 恭喜！本路线全部 10 项运营天赋已全部研发大成，请直接进入【人事调配】！',
+                  '👑 Congratulations! All 10 Ops Talents on this track are mastered — head straight to [HR Staffing]!',
+                )}
               </span>
             ) : (
               <span>
-                👆 本月尚未启动任何运营天赋研发！天赋完全由您手动点击下方可解锁节点开启（系统不会自动研发），建议先选定一项再进入人事调配。
+                {t(
+                  '👆 本月尚未启动任何运营天赋研发！天赋完全由您手动点击下方可解锁节点开启（系统不会自动研发），建议先选定一项再进入人事调配。',
+                  '👆 No talent research started this month! Click any available node below to begin (research never auto-starts). We recommend starting one before proceeding to HR Staffing.',
+                )}
               </span>
             )}
           </div>
@@ -313,17 +388,37 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
         {!selectedBranch ? (
           <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5">
             <div className="mb-4 rounded-xl border-2 border-[#322318] bg-[#F5EAD2] p-3.5 text-center text-xs font-bold text-[#4B3626]">
-              📌 开局需从以下三条战略路线中<strong>三选一永久锁定</strong>：L2–L3 每项仅 1 月，单轨冲至 L5 约需{' '}
-              <strong>7 个月</strong>，双轨点满约需 <strong>13 个月</strong>，终极奥义需左右双轨全部完成（约第{' '}
-              <strong>15–16 个月</strong> 大成，留足 8 个月体验终极流派）！
+              {isEn ? (
+                <>
+                  📌 Pick 1 of the 3 strategic tracks below to{' '}
+                  <strong>permanently lock in</strong>: L2–L3 take just 1 mo each,
+                  rushing one lane to L5 takes <strong>7 months</strong>, maxing
+                  both lanes takes <strong>13 months</strong>, and the L6 Capstone
+                  requires both L5s (mastered around <strong>Month 15–16</strong>,
+                  leaving 8 months to unleash your ultimate build)!
+                </>
+              ) : (
+                <>
+                  📌 开局需从以下三条战略路线中<strong>三选一永久锁定</strong>
+                  ：L2–L3 每项仅 1 月，单轨冲至 L5 约需 <strong>7 个月</strong>
+                  ，双轨点满约需 <strong>13 个月</strong>，终极奥义需左右双轨全部完成（约第{' '}
+                  <strong>15–16 个月</strong> 大成，留足 8 个月体验终极流派）！
+                </>
+              )}
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
               {TECH_BRANCH_ORDER.map((bId) => {
-                const meta = TECH_BRANCH_META[bId];
+                const meta = getTechBranchLocalized(bId, lang);
                 const bNodes = getBranchNodes(bId);
-                const l1 = bNodes.find((n) => n.tier === 1)!;
-                const l6 = bNodes.find((n) => n.tier === 6)!;
+                const l1 = getTechNodeLocalized(
+                  bNodes.find((n) => n.tier === 1)!,
+                  lang,
+                );
+                const l6 = getTechNodeLocalized(
+                  bNodes.find((n) => n.tier === 6)!,
+                  lang,
+                );
                 return (
                   <div
                     key={bId}
@@ -355,21 +450,33 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       <div className="mt-3 space-y-2 text-[11px]">
                         <div className="rounded-lg border border-[#322318]/25 bg-[#FAF3E0] p-2">
                           <div className="font-black text-[#8B4A1B]">
-                            L1 启蒙（1月 · {l1.cost}万）：{l1.name}
+                            {t(
+                              `L1 启蒙（1月 · ${l1.cost}万）：${l1.name}`,
+                              `L1 Foundation (1mo · ${formatMoney(l1.cost, 'en')}): ${l1.name}`,
+                            )}
                           </div>
                           <div className="mt-0.5 text-[#4B3626]">{l1.effectSummary}</div>
                         </div>
                         <div className="rounded-lg border border-[#322318]/25 bg-[#F5EAD2] p-2">
                           <div className="font-black text-[#322318]">
-                            双轨演进：{meta.leftLaneName} × {meta.rightLaneName}
+                            {t(
+                              `双轨演进：${meta.leftLaneName} × ${meta.rightLaneName}`,
+                              `Dual Tracks: ${meta.leftLaneName} × ${meta.rightLaneName}`,
+                            )}
                           </div>
                           <div className="mt-0.5 text-[#5C4532]">
-                            各 4 项进阶运营天赋（每项 2 个月），共 8 项规则改写！
+                            {t(
+                              '各 4 项进阶运营天赋（每项 2 个月），共 8 项规则改写！',
+                              '4 advanced talents per lane (1–2 mo each) — 8 rule-bending upgrades!',
+                            )}
                           </div>
                         </div>
                         <div className="rounded-lg border-2 border-[#C59449] bg-[#FFF8E6] p-2">
                           <div className="font-black text-[#8A5410]">
-                            👑 L6 终极奥义（2月 · {l6.cost}万）：{l6.name}
+                            {t(
+                              `👑 L6 终极奥义（2月 · ${l6.cost}万）：${l6.name}`,
+                              `👑 L6 Capstone (2mo · ${formatMoney(l6.cost, 'en')}): ${l6.name}`,
+                            )}
                           </div>
                           <div className="mt-0.5 text-[#4B3626]">{l6.effectSummary}</div>
                         </div>
@@ -382,7 +489,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       className="victorian-primary-btn mt-4 w-full py-2.5 text-xs"
                     >
                       <Crown className="h-4 w-4" />
-                      锁定【{meta.name}】
+                      {t(`锁定【${meta.name}】`, `Lock In [${meta.name}]`)}
                     </button>
                   </div>
                 );
@@ -395,7 +502,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] bg-[#EADBC0] px-4 pt-2.5">
               <div className="flex flex-wrap gap-1.5">
                 {TECH_BRANCH_ORDER.map((bId) => {
-                  const meta = TECH_BRANCH_META[bId];
+                  const meta = getTechBranchLocalized(bId, lang);
                   const active = viewingBranch === bId;
                   const isOwn = selectedBranch === bId;
                   return (
@@ -416,11 +523,11 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       <span>{meta.name}</span>
                       {isOwn ? (
                         <span className="rounded-full bg-[#2E6B5E] px-1.5 py-0.2 text-[10px] text-white">
-                          本局主线
+                          {t('本局主线', 'Active')}
                         </span>
                       ) : (
                         <span className="rounded-full bg-[#322318]/15 px-1.5 py-0.2 text-[10px] text-[#6E5641]">
-                          仅预览
+                          {t('仅预览', 'Preview')}
                         </span>
                       )}
                     </button>
@@ -429,7 +536,10 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               </div>
 
               <div className="pb-2 text-[11px] font-black text-[#5C4532]">
-                每次限修 1 项 · 月结自动推进 1 个月
+                {t(
+                  '每次限修 1 项 · 月结自动推进 1 个月',
+                  'Max 1 active research · Auto-advances 1 mo at month-end',
+                )}
               </div>
             </div>
 
@@ -456,7 +566,10 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                   </div>
                 </div>
                 <div className="rounded-full border border-amber-200/40 bg-black/25 px-3 py-1 text-[11px] font-black text-amber-200">
-                  单轨 7 月 · 双轨 13 月 · 终极 15–16 月
+                  {t(
+                    '单轨 7 月 · 双轨 13 月 · 终极 15–16 月',
+                    '1 Lane 7mo · 2 Lanes 13mo · Capstone 15–16mo',
+                  )}
                 </div>
               </div>
 
@@ -475,10 +588,16 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                 <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#322318]/35 bg-[#F5EAD2]/65 p-3">
                   <div className="flex items-center justify-between px-1">
                     <span className="font-storybook text-xs font-black text-[#322318]">
-                      ◀ 左轨：{branchMeta.leftLaneName}
+                      {t(
+                        `◀ 左轨：${branchMeta.leftLaneName}`,
+                        `◀ Left Track: ${branchMeta.leftLaneName}`,
+                      )}
                     </span>
                     <span className="text-[10px] font-bold text-[#7A614A]">
-                      L2→L5 共 6 个月（含 L1 = 7 月）
+                      {t(
+                        'L2→L5 共 6 个月（含 L1 = 7 月）',
+                        'L2→L5: 6 mo (7 mo incl. L1)',
+                      )}
                     </span>
                   </div>
                   {leftLaneNodes.map((node, idx) => (
@@ -497,10 +616,16 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                 <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#322318]/35 bg-[#F5EAD2]/65 p-3">
                   <div className="flex items-center justify-between px-1">
                     <span className="font-storybook text-xs font-black text-[#322318]">
-                      ▶ 右轨：{branchMeta.rightLaneName}
+                      {t(
+                        `▶ 右轨：${branchMeta.rightLaneName}`,
+                        `▶ Right Track: ${branchMeta.rightLaneName}`,
+                      )}
                     </span>
                     <span className="text-[10px] font-bold text-[#7A614A]">
-                      L2→L5 共 6 个月（双轨共 13 月）
+                      {t(
+                        'L2→L5 共 6 个月（双轨共 13 月）',
+                        'L2→L5: 6 mo (13 mo both lanes)',
+                      )}
                     </span>
                   </div>
                   {rightLaneNodes.map((node, idx) => (
@@ -520,7 +645,10 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               <div className="my-2 flex flex-col items-center">
                 <div className="relative h-4 w-1/2 border-x-2 border-b-2 border-[#8A5410]/70" />
                 <div className="rounded-full border border-[#8A5410] bg-[#FFF8E6] px-3 py-0.5 text-[10px] font-black text-[#8A5410]">
-                  需同时点满左轨 L5 与右轨 L5 方可解锁终极奥义
+                  {t(
+                    '需同时点满左轨 L5 与右轨 L5 方可解锁终极奥义',
+                    'Requires both Left L5 & Right L5 to unlock the Capstone',
+                  )}
                 </div>
                 <div className="h-3 w-0.5 bg-[#8A5410]/70" />
               </div>
@@ -533,8 +661,14 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#322318] bg-[#EFE3C8] px-5 py-3.5">
                 <span className="text-xs font-bold text-[#5C4532]">
                   {activeNode
-                    ? `当前研发中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月）`
-                    : '提示：每次仅可研发 1 项天赋，且必须手动点击开启。'}
+                    ? t(
+                        `当前研发中：【${activeNode.name}】（剩余 ${activeResearch?.remainingMonths} 个月）`,
+                        `Researching: [${activeNode.name}] (${activeResearch?.remainingMonths} mo left)`,
+                      )
+                    : t(
+                        '提示：每次仅可研发 1 项天赋，且必须手动点击开启。',
+                        'Tip: Only 1 talent can be researched at a time — click a node to start.',
+                      )}
                 </span>
                 <div className="mobile-sticky-cta">
                   <button

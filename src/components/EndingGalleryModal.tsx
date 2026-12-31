@@ -15,8 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ACHIEVEMENT_CATEGORY_LABELS,
-  ACHIEVEMENT_TIER_META,
   ALL_ACHIEVEMENTS,
   countUnlockedAchievements,
   type AchievementCategory,
@@ -31,6 +29,16 @@ import {
   type EndingGalleryStore,
 } from '../data/endingGallery';
 import { audioEngine } from '../engine/audioEngine';
+import { formatMoney, useLanguage } from '../i18n';
+import {
+  getAchievementCategoryLocalized,
+  getAchievementLocalized,
+  getAchievementTierLocalized,
+  getEndingUnlockHintLocalized,
+  getFailureEndingLocalized,
+  getVictoryEndingLocalized,
+} from '../i18n/localize';
+import type { EndingType } from '../types/game';
 import { AchievementMedalBadge } from './AchievementPopupModal';
 import { ComicStamp } from './ComicVisuals';
 import { CreditsAnimationPlayer } from './CreditsAnimationPlayer';
@@ -61,6 +69,7 @@ export function EndingGalleryModal({
   galleryStore,
   achievementStore,
 }: EndingGalleryModalProps) {
+  const { lang, isEn, t } = useLanguage();
   const [mainTab, setMainTab] = useState<CollectionMainTab>('ENDINGS');
   const [filter, setFilter] = useState<GalleryFilter>('ALL');
   const [achFilter, setAchFilter] = useState<AchievementFilter>('ALL');
@@ -109,7 +118,12 @@ export function EndingGalleryModal({
                 setVideoPlaying(true);
               })
               .catch(() => {
-                setVideoError('当前设备未能自动起播，请再次轻点视频画面重试');
+                setVideoError(
+                  t(
+                    '当前设备未能自动起播，请再次轻点视频画面重试',
+                    'Autoplay was blocked on this device—tap the video again to play',
+                  ),
+                );
                 setVideoPlaying(false);
               });
           });
@@ -144,31 +158,62 @@ export function EndingGalleryModal({
       ? ALL_ENDING_GALLERY_ENTRIES
       : ALL_ENDING_GALLERY_ENTRIES.filter((e) => e.category === filter);
 
+  const localizeEntry = (entry: EndingGalleryEntry): EndingGalleryEntry => {
+    if (lang !== 'en') return entry;
+    const unlockHint = getEndingUnlockHintLocalized(entry.type, entry.unlockHint, lang);
+    if (
+      entry.type === 'BANKRUPT' ||
+      entry.type === 'KPI_DISMISSED' ||
+      entry.type === 'AUDIT_MELTDOWN'
+    ) {
+      const enFail = getFailureEndingLocalized(entry.type, lang);
+      return enFail ? { ...entry, ...enFail, unlockHint } : { ...entry, unlockHint };
+    }
+    const enVic = getVictoryEndingLocalized(
+      entry.type as Exclude<EndingType, 'BANKRUPT' | 'KPI_DISMISSED' | 'AUDIT_MELTDOWN'>,
+      lang,
+    );
+    return {
+      ...entry,
+      title: enVic.title,
+      subtitle: enVic.subtitle,
+      stamp: enVic.stamp,
+      headline: enVic.headline,
+      epilogue: enVic.epilogue,
+      unlockHint,
+    };
+  };
+
   const endingFilterTabs: {
     id: GalleryFilter;
     label: string;
     count: number;
   }[] = [
-    { id: 'ALL', label: '全部结局', count: totalCount },
+    { id: 'ALL', label: t('全部结局', 'All Endings'), count: totalCount },
     {
       id: 'VICTORY',
-      label: '通关传奇',
+      label: t('通关传奇', 'Victory'),
       count: ALL_ENDING_GALLERY_ENTRIES.filter((e) => e.category === 'VICTORY')
         .length,
     },
     {
       id: 'HIDDEN',
-      label: '神秘隐藏',
+      label: t('神秘隐藏', 'Secret'),
       count: ALL_ENDING_GALLERY_ENTRIES.filter((e) => e.category === 'HIDDEN')
         .length,
     },
     {
       id: 'FAILURE',
-      label: '淘汰警示',
+      label: t('淘汰警示', 'Elimination'),
       count: ALL_ENDING_GALLERY_ENTRIES.filter((e) => e.category === 'FAILURE')
         .length,
     },
   ];
+
+  const localizedSelectedEntry = selectedEntry ? localizeEntry(selectedEntry) : null;
+  const localizedSelectedAchievement = selectedAchievement
+    ? getAchievementLocalized(selectedAchievement, lang)
+    : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#140B06]/82 p-3 backdrop-blur-xs sm:p-5">
@@ -181,16 +226,19 @@ export function EndingGalleryModal({
             </span>
             <div>
               <h2 className="font-storybook flex flex-wrap items-center gap-2 text-lg font-black tracking-wide sm:text-xl">
-                《何以美好》内容收藏馆
+                {t('《何以美好》内容收藏馆', 'How Aethereal Works · Collections')}
                 <span className="rounded-full border border-amber-300/60 bg-[#4A3320] px-2.5 py-0.5 text-xs font-black text-amber-200">
-                  结局 {unlockedCount}/{totalCount}
+                  {t('结局', 'Endings')} {unlockedCount}/{totalCount}
                 </span>
                 <span className="rounded-full border border-amber-300/60 bg-[#5A3A18] px-2.5 py-0.5 text-xs font-black text-amber-100">
-                  成就 {unlockedAchCount}/{totalAchCount}
+                  {t('成就', 'Achievements')} {unlockedAchCount}/{totalAchCount}
                 </span>
               </h2>
               <p className="text-[11px] font-bold text-[#E6CFA3]">
-                维多利亚珍藏档案 · 汇集全结局手绘画卷、官方宣传片放映室与职场成就殿堂
+                {t(
+                  '维多利亚珍藏档案 · 汇集全结局手绘画卷、官方宣传片放映室与职场成就殿堂',
+                  'Victorian Archive · Illustrated Ending Gallery, Cinema Room & Career Achievements Hall',
+                )}
               </p>
             </div>
           </div>
@@ -203,7 +251,7 @@ export function EndingGalleryModal({
               onClose();
             }}
             className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-            aria-label="关闭内容收藏"
+            aria-label={t('关闭内容收藏', 'Close Collections')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -224,7 +272,7 @@ export function EndingGalleryModal({
             }`}
           >
             <BookMarked className="h-4 w-4 text-[#8B4A1B]" />
-            结局图鉴
+            {t('结局图鉴', 'Endings')}
             <span className="rounded-full bg-[#322318] px-2 py-0.5 text-[10px] text-amber-200">
               {unlockedCount}/{totalCount}
             </span>
@@ -243,9 +291,9 @@ export function EndingGalleryModal({
             }`}
           >
             <Clapperboard className="h-4 w-4 text-[#9B2C2C]" />
-            视频收藏
+            {t('视频收藏', 'Videos')}
             <span className="rounded-full bg-[#9B2C2C] px-2 py-0.5 text-[10px] text-white">
-              2 部
+              {t('2 部', '2')}
             </span>
           </button>
 
@@ -262,7 +310,7 @@ export function EndingGalleryModal({
             }`}
           >
             <Trophy className="h-4 w-4 text-[#B45309]" />
-            成就收藏
+            {t('成就收藏', 'Achievements')}
             <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] text-amber-50">
               {unlockedAchCount}/{totalAchCount}
             </span>
@@ -290,7 +338,7 @@ export function EndingGalleryModal({
                           : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532] hover:bg-[#FFF8E6]'
                       }`}
                     >
-                      {t.label}（{t.count}）
+                      {isEn ? `${t.label} (${t.count})` : `${t.label}（${t.count}）`}
                     </button>
                   );
                 })}
@@ -299,7 +347,7 @@ export function EndingGalleryModal({
               <div className="flex items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
                   <span className="text-[11px] font-black text-[#664F3B]">
-                    收集进度 {pct}%
+                    {t('收集进度', 'Collection')} {pct}%
                   </span>
                   <div className="w-32 overflow-hidden rounded-full border-2 border-[#322318] bg-[#FAF3E0]">
                     <div
@@ -313,7 +361,8 @@ export function EndingGalleryModal({
 
             <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredEntries.map((entry) => {
+                {filteredEntries.map((rawEntry) => {
+                  const entry = localizeEntry(rawEntry);
                   const rec = galleryStore[entry.type];
                   const unlocked = Boolean(rec);
                   const isHiddenLocked = !unlocked && entry.category === 'HIDDEN';
@@ -324,7 +373,7 @@ export function EndingGalleryModal({
                       onClick={() => {
                         if (unlocked) {
                           audioEngine.playSfx('flip');
-                          setSelectedEntry(entry);
+                          setSelectedEntry(rawEntry);
                         }
                       }}
                       className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 transition ${
@@ -358,7 +407,7 @@ export function EndingGalleryModal({
                             </div>
                             <div className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-amber-200/60 bg-[#1A1008]/80 px-2.5 py-0.5 text-[10px] font-black text-amber-200 opacity-0 transition group-hover:opacity-100">
                               <Eye className="h-3 w-3" />
-                              全幅赏析
+                              {t('全幅赏析', 'View Full')}
                             </div>
                           </>
                         ) : (
@@ -367,7 +416,7 @@ export function EndingGalleryModal({
                               loading="lazy"
                               decoding="async"
                               src={entry.artwork}
-                              alt="未解锁剪影"
+                              alt={t('未解锁剪影', 'Locked Silhouette')}
                               className="absolute inset-0 h-full w-full object-cover opacity-20 blur-md grayscale brightness-50 scale-105"
                             />
                             <div className="relative z-10 flex flex-col items-center gap-1.5">
@@ -375,7 +424,9 @@ export function EndingGalleryModal({
                                 <Lock className="h-4 w-4" />
                               </span>
                               <span className="font-storybook text-xs font-black tracking-widest text-[#E5C27A]">
-                                {isHiddenLocked ? '神秘隐藏画卷' : '尚未解锁'}
+                                {isHiddenLocked
+                                  ? t('神秘隐藏画卷', 'Secret Illustration')
+                                  : t('尚未解锁', 'Locked')}
                               </span>
                             </div>
                           </div>
@@ -399,10 +450,10 @@ export function EndingGalleryModal({
                               <Crown className="h-3 w-3" />
                             )}
                             {entry.category === 'FAILURE'
-                              ? '淘汰结局'
+                              ? t('淘汰结局', 'Elimination')
                               : entry.category === 'HIDDEN'
-                                ? '隐藏结局'
-                                : '通关结局'}
+                                ? t('隐藏结局', 'Secret Ending')
+                                : t('通关结局', 'Victory Ending')}
                           </span>
                         </div>
                       </div>
@@ -413,20 +464,20 @@ export function EndingGalleryModal({
                             {unlocked
                               ? entry.title
                               : isHiddenLocked
-                                ? '？？？神秘隐藏结局'
+                                ? t('？？？神秘隐藏结局', '??? Secret Hidden Ending')
                                 : entry.title}
                           </h3>
                           <p className="mt-0.5 text-[11px] font-bold text-[#7A614A]">
                             {unlocked
                               ? entry.subtitle
                               : isHiddenLocked
-                                ? '达成特定条件后自动揭晓真容'
+                                ? t('达成特定条件后自动揭晓真容', 'Revealed automatically once secret conditions are met')
                                 : entry.subtitle}
                           </p>
                           <p className="mt-2 rounded-lg border border-[#322318]/15 bg-[#FAF3E0] px-2.5 py-1.5 text-[11px] font-bold leading-relaxed text-[#5C4532]">
                             {unlocked
                               ? entry.headline
-                              : `🔓 解锁条件：${entry.unlockHint}`}
+                              : `${t('🔓 解锁条件：', '🔓 Unlock: ')}${entry.unlockHint}`}
                           </p>
                         </div>
 
@@ -434,9 +485,11 @@ export function EndingGalleryModal({
                           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 border-t border-dashed border-[#322318]/20 pt-2 text-[10px] font-black text-[#664F3B]">
                             <span className="inline-flex items-center gap-1 text-[#1F5447]">
                               <Award className="h-3 w-3" />
-                              达成 {rec.timesAchieved} 次
+                              {isEn ? `Cleared ${rec.timesAchieved}×` : `达成 ${rec.timesAchieved} 次`}
                             </span>
-                            <span>最高资产 {rec.bestCash}万</span>
+                            <span>
+                              {t('最高资产', 'Best')} {formatMoney(rec.bestCash, lang)}
+                            </span>
                             <span>{formatDateShort(rec.firstUnlockedAt)}</span>
                           </div>
                         )}
@@ -471,7 +524,10 @@ export function EndingGalleryModal({
                       handleToggleVideoPlayback();
                     }
                   }}
-                  aria-label={videoPlaying ? '点击暂停播放宣传片' : '点击播放宣传片'}
+                  aria-label={t(
+                    videoPlaying ? '点击暂停播放宣传片' : '点击播放宣传片',
+                    videoPlaying ? 'Click to pause OP' : 'Click to play OP',
+                  )}
                   className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-black select-none"
                 >
                   <video
@@ -507,7 +563,12 @@ export function EndingGalleryModal({
                     }}
                     onError={() => {
                       setVideoPlaying(false);
-                      setVideoError('视频加载失败，请检查网络或刷新页面重试');
+                      setVideoError(
+                        t(
+                          '视频加载失败，请检查网络或刷新页面重试',
+                          'Failed to load video. Check your connection or refresh.',
+                        ),
+                      );
                     }}
                     className="h-full w-full object-contain"
                   >
@@ -555,31 +616,31 @@ export function EndingGalleryModal({
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    { id: 'ALL', label: '全部成就', count: totalAchCount },
-                    { id: 'UNLOCKED', label: '已解锁', count: unlockedAchCount },
+                    { id: 'ALL', label: t('全部成就', 'All'), count: totalAchCount },
+                    { id: 'UNLOCKED', label: t('已解锁', 'Unlocked'), count: unlockedAchCount },
                     {
                       id: 'LOCKED',
-                      label: '未解锁',
+                      label: t('未解锁', 'Locked'),
                       count: totalAchCount - unlockedAchCount,
                     },
                     ...(
                       ['ENDING', 'HR', 'BUSINESS', 'ACTION', 'LEGEND'] as AchievementCategory[]
                     ).map((cat) => ({
                       id: cat as AchievementFilter,
-                      label: ACHIEVEMENT_CATEGORY_LABELS[cat],
+                      label: getAchievementCategoryLocalized(cat, lang),
                       count: ALL_ACHIEVEMENTS.filter((a) => a.category === cat)
                         .length,
                     })),
                   ] as { id: AchievementFilter; label: string; count: number }[]
-                ).map((t) => {
-                  const active = achFilter === t.id;
+                ).map((item) => {
+                  const active = achFilter === item.id;
                   return (
                     <button
-                      key={t.id}
+                      key={item.id}
                       type="button"
                       onClick={() => {
                         audioEngine.playSfx('tab');
-                        setAchFilter(t.id);
+                        setAchFilter(item.id);
                       }}
                       className={`rounded-full border-2 px-3 py-1 text-xs font-black transition cursor-pointer ${
                         active
@@ -587,7 +648,7 @@ export function EndingGalleryModal({
                           : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532] hover:bg-[#FFF8E6]'
                       }`}
                     >
-                      {t.label}（{t.count}）
+                      {isEn ? `${item.label} (${item.count})` : `${item.label}（${item.count}）`}
                     </button>
                   );
                 })}
@@ -596,7 +657,7 @@ export function EndingGalleryModal({
               <div className="flex items-center gap-3">
                 <div className="hidden items-center gap-2 sm:flex">
                   <span className="text-[11px] font-black text-[#664F3B]">
-                    勋章收集 {achPct}%
+                    {t('勋章收集', 'Medals')} {achPct}%
                   </span>
                   <div className="w-32 overflow-hidden rounded-full border-2 border-[#322318] bg-[#FAF3E0]">
                     <div
@@ -611,14 +672,15 @@ export function EndingGalleryModal({
             <div className="flex-1 overflow-y-auto bg-[#FAF3E0] p-5">
               {filteredAchievements.length === 0 ? (
                 <div className="flex h-48 items-center justify-center rounded-2xl border-2 border-dashed border-[#C59449] bg-[#F5EAD2] text-sm font-black text-[#664F3B]">
-                  该筛选分类下暂无成就记录
+                  {t('该筛选分类下暂无成就记录', 'No achievements match this filter')}
                 </div>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {filteredAchievements.map((ach) => {
+                  {filteredAchievements.map((rawAch) => {
+                    const ach = getAchievementLocalized(rawAch, lang);
                     const rec = achievementStore[ach.id];
                     const unlocked = Boolean(rec);
-                    const tierMeta = ACHIEVEMENT_TIER_META[ach.tier];
+                    const tierMeta = getAchievementTierLocalized(ach.tier, lang);
 
                     return (
                       <div
@@ -626,7 +688,7 @@ export function EndingGalleryModal({
                         onClick={() => {
                           if (unlocked) {
                             audioEngine.playSfx('flip');
-                            setSelectedAchievement(ach);
+                            setSelectedAchievement(rawAch);
                           }
                         }}
                         className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 transition ${
@@ -643,7 +705,7 @@ export function EndingGalleryModal({
                             loading="lazy"
                             decoding="async"
                             src={ach.artwork}
-                            alt={unlocked ? ach.title : '未解锁成就插画'}
+                            alt={unlocked ? ach.title : t('未解锁成就插画', 'Locked Achievement Artwork')}
                             onError={(e) => {
                               const el = e.currentTarget;
                               if (!el.dataset.fb) {
@@ -673,12 +735,12 @@ export function EndingGalleryModal({
                             {unlocked ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-[#1B4332]/90 px-2 py-0.5 text-[10px] font-black text-emerald-100">
                                 <CheckCircle2 className="h-3 w-3" />
-                                已收录
+                                {t('已收录', 'Unlocked')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-[#24170E]/85 px-2 py-0.5 text-[10px] font-black text-amber-200/85">
                                 <Lock className="h-3 w-3" />
-                                未解锁
+                                {t('未解锁', 'Locked')}
                               </span>
                             )}
                           </div>
@@ -696,7 +758,7 @@ export function EndingGalleryModal({
                           {unlocked && (
                             <div className="absolute bottom-2 left-2.5 inline-flex items-center gap-1 rounded-full border border-amber-200/60 bg-[#1A1008]/80 px-2.5 py-0.5 text-[10px] font-black text-amber-200 opacity-0 transition group-hover:opacity-100">
                               <Eye className="h-3 w-3" />
-                              赏析勋章
+                              {t('赏析勋章', 'Inspect Medal')}
                             </div>
                           )}
                         </div>
@@ -709,7 +771,7 @@ export function EndingGalleryModal({
                                 {ach.title}
                               </h3>
                               <span className="shrink-0 text-[10px] font-bold text-[#7A614A]">
-                                {ACHIEVEMENT_CATEGORY_LABELS[ach.category]}
+                                {getAchievementCategoryLocalized(ach.category, lang)}
                               </span>
                             </div>
                             <p className="mt-1.5 rounded-lg border border-[#322318]/15 bg-[#FAF3E0] px-2.5 py-1.5 text-[11px] font-bold leading-relaxed text-[#4B3626]">
@@ -718,7 +780,11 @@ export function EndingGalleryModal({
                             </p>
                             {unlocked && (
                               <p className="mt-1.5 line-clamp-2 whitespace-pre-line text-[11px] font-medium leading-relaxed text-[#664F3B]">
-                                {ach.tier === 'PLATINUM' ? ach.flavor : `“${ach.flavor}”`}
+                                {ach.tier === 'PLATINUM'
+                                  ? ach.flavor
+                                  : isEn
+                                    ? `"${ach.flavor}"`
+                                    : `“${ach.flavor}”`}
                               </p>
                             )}
                           </div>
@@ -729,7 +795,7 @@ export function EndingGalleryModal({
                                 🏛️ {rec.companyName}
                               </span>
                               <span>
-                                第 {rec.turn} 月 · {formatDateShort(rec.unlockedAt)}
+                                {isEn ? `Month ${rec.turn}` : `第 ${rec.turn} 月`} · {formatDateShort(rec.unlockedAt)}
                               </span>
                             </div>
                           )}
@@ -745,7 +811,7 @@ export function EndingGalleryModal({
       </div>
 
       {/* Unlocked Achievement Lightbox Modal */}
-      {selectedAchievement && achievementStore[selectedAchievement.id] && (
+      {localizedSelectedAchievement && achievementStore[localizedSelectedAchievement.id] && (
         <div
           className="fixed inset-0 z-60 flex items-center justify-center bg-[#0D0704]/88 p-3 backdrop-blur-sm sm:p-6"
           onClick={() => setSelectedAchievement(null)}
@@ -755,22 +821,24 @@ export function EndingGalleryModal({
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`flex items-center justify-between border-b-2 border-[#322318] bg-gradient-to-r px-5 py-3 text-[#FFFDF5] ${ACHIEVEMENT_TIER_META[selectedAchievement.tier].ribbonBg}`}
+              className={`flex items-center justify-between border-b-2 border-[#322318] bg-gradient-to-r px-5 py-3 text-[#FFFDF5] ${getAchievementTierLocalized(localizedSelectedAchievement.tier, lang).ribbonBg}`}
             >
               <div>
                 <div className="text-[11px] font-bold text-amber-100">
-                  {ACHIEVEMENT_TIER_META[selectedAchievement.tier].label} ·{' '}
-                  {ACHIEVEMENT_CATEGORY_LABELS[selectedAchievement.category]}
+                  {getAchievementTierLocalized(localizedSelectedAchievement.tier, lang).label} ·{' '}
+                  {getAchievementCategoryLocalized(localizedSelectedAchievement.category, lang)}
                 </div>
                 <h3 className="font-storybook text-lg font-black">
-                  「{selectedAchievement.title}」
+                  {isEn
+                    ? localizedSelectedAchievement.title
+                    : `「${localizedSelectedAchievement.title}」`}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedAchievement(null)}
                 className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-                aria-label="关闭成就详情"
+                aria-label={t('关闭成就详情', 'Close Achievement Details')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -780,14 +848,14 @@ export function EndingGalleryModal({
               <img
                 loading="lazy"
                 decoding="async"
-                src={selectedAchievement.artwork}
-                alt={selectedAchievement.title}
+                src={localizedSelectedAchievement.artwork}
+                alt={localizedSelectedAchievement.title}
                 className="max-h-[52vh] w-full object-contain"
               />
               <div className="absolute bottom-3 right-4">
                 <AchievementMedalBadge
-                  tier={selectedAchievement.tier}
-                  motif={selectedAchievement.medalMotif}
+                  tier={localizedSelectedAchievement.tier}
+                  motif={localizedSelectedAchievement.medalMotif}
                   size="lg"
                   unlocked
                 />
@@ -797,23 +865,31 @@ export function EndingGalleryModal({
             <div className="space-y-3 border-t-2 border-[#C59449] bg-[#FAF3E0] p-5">
               <div className="flex flex-wrap items-center gap-2 text-sm font-black text-[#322318]">
                 <CheckCircle2 className="h-4 w-4 text-[#2E6B5E]" />
-                <span>达成条件：{selectedAchievement.condition}</span>
+                <span>
+                  {t('达成条件：', 'Requirement: ')}
+                  {localizedSelectedAchievement.condition}
+                </span>
               </div>
               <p className="whitespace-pre-line rounded-xl border border-[#322318]/25 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#3D2B1F]">
-                {selectedAchievement.tier === 'PLATINUM'
-                  ? selectedAchievement.flavor
-                  : `“${selectedAchievement.flavor}”`}
+                {localizedSelectedAchievement.tier === 'PLATINUM'
+                  ? localizedSelectedAchievement.flavor
+                  : isEn
+                    ? `"${localizedSelectedAchievement.flavor}"`
+                    : `“${localizedSelectedAchievement.flavor}”`}
               </p>
               {(() => {
-                const rec = achievementStore[selectedAchievement.id]!;
+                const rec = achievementStore[localizedSelectedAchievement.id]!;
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black text-[#664F3B]">
                     <span>
-                      🏛️ 达成公司：{rec.companyName}（
-                      {rec.gameMode === 'TALENT' ? '天赋模式' : '正常模式'}）
+                      {isEn
+                        ? `🏛️ Company: ${rec.companyName} (${rec.gameMode === 'TALENT' ? 'Talent Mode' : 'Normal Mode'})`
+                        : `🏛️ 达成公司：${rec.companyName}（${rec.gameMode === 'TALENT' ? '天赋模式' : '正常模式'}）`}
                     </span>
                     <span>
-                      📅 第 {rec.turn} 回合解锁 · {formatDateShort(rec.unlockedAt)}
+                      {isEn
+                        ? `📅 Unlocked Month ${rec.turn} · ${formatDateShort(rec.unlockedAt)}`
+                        : `📅 第 ${rec.turn} 回合解锁 · ${formatDateShort(rec.unlockedAt)}`}
                     </span>
                   </div>
                 );
@@ -824,7 +900,7 @@ export function EndingGalleryModal({
       )}
 
       {/* Full Artwork Lightbox Modal */}
-      {selectedEntry && galleryStore[selectedEntry.type] && (
+      {localizedSelectedEntry && galleryStore[localizedSelectedEntry.type] && (
         <div
           className="fixed inset-0 z-60 flex items-center justify-center bg-[#0D0704]/88 p-3 backdrop-blur-sm sm:p-6"
           onClick={() => setSelectedEntry(null)}
@@ -836,17 +912,17 @@ export function EndingGalleryModal({
             <div className="flex items-center justify-between border-b-2 border-[#322318] bg-[#322318] px-5 py-3 text-[#FAF3E0]">
               <div>
                 <div className="text-[11px] font-bold text-amber-300">
-                  {selectedEntry.subtitle}
+                  {localizedSelectedEntry.subtitle}
                 </div>
                 <h3 className="font-storybook text-lg font-black">
-                  {selectedEntry.title}
+                  {localizedSelectedEntry.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEntry(null)}
                 className="brass-icon-btn flex h-8 w-8 items-center justify-center text-[#322318]"
-                aria-label="关闭大图赏析"
+                aria-label={t('关闭大图赏析', 'Close Artwork View')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -856,8 +932,8 @@ export function EndingGalleryModal({
               <img
                 loading="lazy"
                 decoding="async"
-                src={selectedEntry.artwork}
-                alt={selectedEntry.title}
+                src={localizedSelectedEntry.artwork}
+                alt={localizedSelectedEntry.title}
                 className="max-h-[55vh] w-full object-contain"
               />
             </div>
@@ -865,29 +941,30 @@ export function EndingGalleryModal({
             <div className="space-y-3 border-t-2 border-[#C59449] bg-[#FAF3E0] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-storybook text-base font-black text-[#322318]">
-                  {selectedEntry.headline}
+                  {localizedSelectedEntry.headline}
                 </div>
                 <ComicStamp
-                  text={selectedEntry.stamp}
-                  tone={selectedEntry.category === 'FAILURE' ? 'red' : 'amber'}
+                  text={localizedSelectedEntry.stamp}
+                  tone={localizedSelectedEntry.category === 'FAILURE' ? 'red' : 'amber'}
                   size="sm"
                 />
               </div>
               <p className="rounded-xl border border-[#322318]/25 bg-[#F5EAD2] p-3.5 text-xs font-bold leading-relaxed text-[#3D2B1F]">
-                {selectedEntry.epilogue}
+                {localizedSelectedEntry.epilogue}
               </p>
               {(() => {
-                const rec = galleryStore[selectedEntry.type]!;
+                const rec = galleryStore[localizedSelectedEntry.type]!;
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black text-[#664F3B]">
                     <span>
-                      🏛️ 记录公司：{rec.companyName}（
-                      {rec.bestMode === 'TALENT' ? '天赋模式' : '正常模式'}）
+                      {isEn
+                        ? `🏛️ Company: ${rec.companyName} (${rec.bestMode === 'TALENT' ? 'Talent Mode' : 'Normal Mode'})`
+                        : `🏛️ 记录公司：${rec.companyName}（${rec.bestMode === 'TALENT' ? '天赋模式' : '正常模式'}）`}
                     </span>
                     <span>
-                      🏆 达成 {rec.timesAchieved} 次 ｜ 最高期末总资产{' '}
-                      {rec.bestCash} 万 ｜ 首达{' '}
-                      {formatDateShort(rec.firstUnlockedAt)}
+                      {isEn
+                        ? `🏆 Cleared ${rec.timesAchieved}× | Peak Assets ${formatMoney(rec.bestCash, lang)} | First ${formatDateShort(rec.firstUnlockedAt)}`
+                        : `🏆 达成 ${rec.timesAchieved} 次 ｜ 最高期末总资产 ${rec.bestCash} 万 ｜ 首达 ${formatDateShort(rec.firstUnlockedAt)}`}
                     </span>
                   </div>
                 );

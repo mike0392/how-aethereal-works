@@ -1,12 +1,16 @@
 import { useEffect } from 'react';
 import { Award, CheckCircle2, Sparkles } from 'lucide-react';
 import {
-  ACHIEVEMENT_CATEGORY_LABELS,
-  ACHIEVEMENT_TIER_META,
   type AchievementDef,
   type AchievementTier,
 } from '../data/achievements';
 import { audioEngine } from '../engine/audioEngine';
+import { useLanguage } from '../i18n';
+import {
+  getAchievementCategoryLocalized,
+  getAchievementLocalized,
+  getAchievementTierLocalized,
+} from '../i18n/localize';
 
 interface AchievementMedalBadgeProps {
   tier: AchievementTier;
@@ -224,6 +228,7 @@ export function AchievementPopupModal({
   totalCount,
   onConfirm,
 }: AchievementPopupModalProps) {
+  const { lang, isEn, t } = useLanguage();
   useEffect(() => {
     if (!achievement) return;
     audioEngine.playSfx('celebrate');
@@ -264,7 +269,9 @@ export function AchievementPopupModal({
 
   if (!achievement) return null;
 
-  const tierMeta = ACHIEVEMENT_TIER_META[achievement.tier];
+  const localized = getAchievementLocalized(achievement, lang);
+  const tierMeta = getAchievementTierLocalized(achievement.tier, lang);
+  const categoryLabel = getAchievementCategoryLocalized(achievement.category, lang);
   const isPlatinum = achievement.tier === 'PLATINUM';
   const confettiList = isPlatinum ? PLATINUM_CONFETTI : SPARKLE_CONFETTI;
 
@@ -334,18 +341,22 @@ export function AchievementPopupModal({
               <div className="text-[10px] font-black tracking-[0.22em] text-amber-100/95 uppercase">
                 {isPlatinum
                   ? 'PLATINUM ACHIEVEMENT'
-                  : 'ACHIEVEMENT UNLOCKED · 达成新成就'}
+                  : t('ACHIEVEMENT UNLOCKED · 达成新成就', 'ACHIEVEMENT UNLOCKED')}
               </div>
               <div className="font-storybook text-sm font-black tracking-wide sm:text-base">
                 {isPlatinum
-                  ? `白金成就：${achievement.title}`
-                  : `${tierMeta.label} · ${ACHIEVEMENT_CATEGORY_LABELS[achievement.category]}`}
+                  ? isEn
+                    ? `Platinum Achievement: ${localized.title}`
+                    : `白金成就：${localized.title}`
+                  : `${tierMeta.label} · ${categoryLabel}`}
               </div>
             </div>
           </div>
 
           <span className="rounded-full border border-amber-200/70 bg-[#1B110A]/75 px-3 py-0.5 text-[11px] font-black text-amber-200">
-            收录后 {unlockedCountAfter} / {totalCount}
+            {isEn
+              ? `Collected ${unlockedCountAfter} / ${totalCount}`
+              : `收录后 ${unlockedCountAfter} / ${totalCount}`}
           </span>
         </div>
 
@@ -398,7 +409,7 @@ export function AchievementPopupModal({
             {!isPlatinum && (
               <div className="absolute bottom-3 left-3.5 right-28">
                 <h2 className="font-storybook text-xl font-black tracking-wide text-[#FFF8E6] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-2xl">
-                  「{achievement.title}」
+                  {isEn ? localized.title : `「${localized.title}」`}
                 </h2>
               </div>
             )}
@@ -414,10 +425,10 @@ export function AchievementPopupModal({
           >
             <div className="flex items-center gap-1.5 text-[11px] font-black text-[#8B4A1B]">
               <CheckCircle2 className="h-4 w-4 text-[#2E6B5E]" />
-              达成条件
+              {t('达成条件', 'Unlock Condition')}
             </div>
             <div className="mt-1 text-sm font-black text-[#322318]">
-              {achievement.condition}
+              {localized.condition}
             </div>
             <p
               className={`mt-1.5 border-t border-dashed border-[#322318]/20 pt-2 whitespace-pre-line leading-relaxed ${
@@ -426,7 +437,7 @@ export function AchievementPopupModal({
                   : 'text-xs font-bold text-[#5C4532]'
               }`}
             >
-              {isPlatinum ? achievement.flavor : `“${achievement.flavor}”`}
+              {isPlatinum ? localized.flavor : isEn ? `"${localized.flavor}"` : `“${localized.flavor}”`}
             </p>
           </div>
 
@@ -438,7 +449,9 @@ export function AchievementPopupModal({
           >
             {remainingInQueue > 0 && (
               <span className="text-[11px] font-black text-[#7A614A]">
-                ✨ 确认后将继续揭晓其余 {remainingInQueue} 项新成就
+                {isEn
+                  ? `✨ ${remainingInQueue} more achievement(s) awaiting reveal`
+                  : `✨ 确认后将继续揭晓其余 ${remainingInQueue} 项新成就`}
               </span>
             )}
             <button
@@ -450,7 +463,7 @@ export function AchievementPopupModal({
               className="victorian-primary-btn px-7 py-2.5 text-sm sm:text-base"
             >
               <CheckCircle2 className="h-4 w-4" />
-              确认并收录勋章
+              {t('确认并收录勋章', 'Claim & Collect Medal')}
             </button>
           </div>
         </div>

@@ -39,7 +39,7 @@ export interface FinalEvaluationReport {
   };
 }
 
-const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
+export const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
   S: {
     title: '治理典范 · 教科书级掌舵人',
     comment:
@@ -67,7 +67,7 @@ const MANAGEMENT_REVIEWS: Record<EvaluationGrade, { title: string; comment: stri
   },
 };
 
-const OPERATION_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
+export const OPERATION_REVIEWS: Record<EvaluationGrade, { title: string; comment: string }> = {
   S: {
     title: '印钞机级商业奇迹',
     comment:

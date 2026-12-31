@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Sparkles, Spade, RotateCcw } from 'lucide-react';
+import { formatMoney, useLanguage } from '../i18n';
 
 interface Card {
   suit: '♠' | '♥' | '♦' | '♣';
@@ -119,6 +120,7 @@ function PlayingCardView({
 export const BlackjackModal: React.FC<BlackjackModalProps> = ({
   onResolve,
 }) => {
+  const { lang, isEn, t } = useLanguage();
   const initialState = useMemo(() => {
     const deck = createShuffledDeck();
     const playerCards = [deck.pop()!, deck.pop()!];
@@ -213,25 +215,44 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
   const resultBanner =
     outcome === 'BLACKJACK_WIN'
       ? {
-          title: '🏆 天选 21 点完胜！豪取 +500 万！',
-          sub: '维港赌神附体！精准 21 点横扫赌桌，全额奖金直接划入公司账面！',
+          title: isEn
+            ? `🏆 Natural 21 Sweep! Jackpot ${formatMoney(500, 'en', { signed: true })}!`
+            : '🏆 天选 21 点完胜！豪取 +500 万！',
+          sub: t(
+            '维港赌神附体！精准 21 点横扫赌桌，全额奖金直接划入公司账面！',
+            'God of Gamblers on Victoria Harbour! A surgical 21 clears the table—winnings wired straight into company coffers!',
+          ),
           cls: 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]',
         }
       : outcome === 'WIN'
         ? {
-            title: '🎉 击败庄家！净赚 +100 万！',
-            sub: '沉着冷静收下彩金，资金链压力瞬间舒缓！',
+            title: isEn
+              ? `🎉 Dealer Beaten! Net Gain ${formatMoney(100, 'en', { signed: true })}!`
+              : '🎉 击败庄家！净赚 +100 万！',
+            sub: t(
+              '沉着冷静收下彩金，资金链压力瞬间舒缓！',
+              'Ice-cold nerves pay off—chips cashed in and cash-flow pressure eased!',
+            ),
             cls: 'bg-[#DCFCE7] border-[#15803D] text-[#14532D]',
           }
         : outcome === 'PUSH'
           ? {
-              title: '🤝 平局走水 · 无事发生（0 万）',
-              sub: '双方点数打平，筹码原路退回，虚惊一场。',
+              title: isEn
+                ? `🤝 Push · Even Split (${formatMoney(0, 'en')})`
+                : '🤝 平局走水 · 无事发生（0 万）',
+              sub: t(
+                '双方点数打平，筹码原路退回，虚惊一场。',
+                'Tied score—stakes returned to the ledger, crisis averted.',
+              ),
               cls: 'bg-[#F3EBD8] border-[#8B6B46] text-[#4A3728]',
             }
           : {
-              title: '💥 本局惜败 · 赔付 -50 万',
-              sub: '庄家略胜一筹（或不幸爆牌），按约赔付 50 万筹码。',
+              title: isEn
+                ? `💥 House Wins · Settled ${formatMoney(-50, 'en')}`
+                : '💥 本局惜败 · 赔付 -50 万',
+              sub: isEn
+                ? `The dealer edged you out (or you busted)—${formatMoney(50, 'en')} settled to the house.`
+                : '庄家略胜一筹（或不幸爆牌），按约赔付 50 万筹码。',
               cls: 'bg-[#FEE2E2] border-[#B91C1C] text-[#7F1D1D]',
             };
 
@@ -244,16 +265,27 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
             <Sparkles className="w-5 h-5 text-[#F3D18C]" />
             <div>
               <h3 className="text-lg font-black tracking-wide text-[#F7DF9C]">
-                维港赌神 · 21 点豪赌对决
+                {t('维港赌神 · 21 点豪赌对决', 'Victoria Harbour High-Roller · Blackjack')}
               </h3>
               <p className="text-[11px] font-bold text-[#D9C39A]">
-                超人领袖 L5B 专属小游戏 · 庄家规则：低于 17 点必补牌
+                {t(
+                  '超人领袖 L5B 专属小游戏 · 庄家规则：低于 17 点必补牌',
+                  'Super Leader L5B Exclusive · Dealer must hit on 16 or less',
+                )}
               </p>
             </div>
           </div>
           <div className="text-right text-[11px] font-black space-y-0.5">
-            <div className="text-[#FDE68A]">21点赢 +500万 ｜ 普通赢 +100万</div>
-            <div className="text-[#CBD5E1]">平局 0万 ｜ 输 -50万（合规 -5）</div>
+            <div className="text-[#FDE68A]">
+              {isEn
+                ? `21 Win ${formatMoney(500, lang, { signed: true })} | Win ${formatMoney(100, lang, { signed: true })}`
+                : '21点赢 +500万 ｜ 普通赢 +100万'}
+            </div>
+            <div className="text-[#CBD5E1]">
+              {isEn
+                ? `Push ${formatMoney(0, lang)} | Lose ${formatMoney(-50, lang)} (Compliance -5)`
+                : '平局 0万 ｜ 输 -50万（合规 -5）'}
+            </div>
           </div>
         </div>
 
@@ -263,11 +295,12 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
           <div className="bg-black/25 rounded-xl border border-[#C89B54]/35 p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-black uppercase tracking-wider text-[#E5C98B]">
-                🎩 庄家手牌（DEALER）
+                {t('🎩 庄家手牌（DEALER）', '🎩 DEALER HAND')}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#1D120A] border border-[#C89B54]/60 text-[#F7DF9C]">
-                点数：{finished ? dealerScore : `${visibleDealerScore} + ?`}
-                {finished && dealerScore > 21 ? '（爆牌！）' : ''}
+                {t('点数：', 'Score: ')}
+                {finished ? dealerScore : `${visibleDealerScore} + ?`}
+                {finished && dealerScore > 21 ? t('（爆牌！）', ' (BUST!)') : ''}
               </span>
             </div>
             <div className="flex flex-wrap gap-3 justify-center min-h-[120px] items-center">
@@ -285,7 +318,7 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
           <div className="bg-black/25 rounded-xl border border-[#C89B54]/50 p-4">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-black uppercase tracking-wider text-[#FDE68A]">
-                ⚡ 你的手牌（BOSS）
+                {t('⚡ 你的手牌（BOSS）', '⚡ YOUR HAND (BOSS)')}
               </span>
               <span
                 className={`px-3 py-0.5 rounded-full text-xs font-black border ${
@@ -296,9 +329,10 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
                       : 'bg-[#1D120A] border-[#C89B54] text-[#FDE68A]'
                 }`}
               >
-                当前点数：{playerScore}
+                {t('当前点数：', 'Score: ')}
+                {playerScore}
                 {playerScore === 21 ? ' · BLACKJACK!' : ''}
-                {playerScore > 21 ? ' · 爆牌！' : ''}
+                {playerScore > 21 ? t(' · 爆牌！', ' · BUST!') : ''}
               </span>
             </div>
             <div className="flex flex-wrap gap-3 justify-center min-h-[120px] items-center">
@@ -327,7 +361,7 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
                 onClick={() => onResolve(outcome, playerScore, dealerScore)}
                 className="w-full py-3 rounded-full border-2 border-[#322318] bg-gradient-to-r from-[#D9822B] to-[#C86419] text-white font-black text-base shadow-[3px_3px_0px_#140A06] hover:brightness-105 cursor-pointer"
               >
-                确认赛果并返回行动台
+                {t('确认赛果并返回行动台', 'Continue to Action Desk')}
               </button>
             </div>
           ) : (
@@ -338,14 +372,14 @@ export const BlackjackModal: React.FC<BlackjackModalProps> = ({
                 className="py-3 rounded-full border-2 border-[#322318] bg-gradient-to-r from-[#D9822B] to-[#B85814] text-white font-black text-base shadow-[3px_3px_0px_#140A06] hover:brightness-105 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                要牌（Hit）
+                {t('要牌（Hit）', 'Hit')}
               </button>
               <button
                 type="button"
                 onClick={handleStand}
                 className="py-3 rounded-full border-2 border-[#C89B54] bg-[#24170E] text-[#F7DF9C] font-black text-base shadow-[3px_3px_0px_#140A06] hover:bg-[#322115] cursor-pointer"
               >
-                停牌开奖（Stand）
+                {t('停牌开奖（Stand）', 'Stand')}
               </button>
             </div>
           )}

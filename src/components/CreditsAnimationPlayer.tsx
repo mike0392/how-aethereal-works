@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Sparkles } from 'lucide-react';
 import { audioEngine } from '../engine/audioEngine';
+import { useLanguage } from '../i18n';
 
 /**
  * 精选 9 张最具代表性的事件 / 成就 / 结局手绘原画（每张缓动展示约 5 秒，沉稳大气）
@@ -17,24 +18,24 @@ const CREDIT_SLIDES: string[] = [
   'images/achievements/ach_platinum_aethereal.webp',
 ];
 
-const MIKE_ROLES: { role: string; name: string }[] = [
-  { role: '游戏总监', name: 'Mike Zhao' },
-  { role: '创意总监', name: 'Mike Zhao' },
-  { role: '系统策划', name: 'Mike Zhao' },
-  { role: '技术总监', name: 'Mike Zhao' },
-  { role: '美术总监', name: 'Mike Zhao' },
-  { role: '网络部署', name: 'Mike Zhao' },
+const MIKE_ROLES: { roleZh: string; roleEn: string; name: string }[] = [
+  { roleZh: '游戏总监', roleEn: 'Game Director', name: 'Mike Zhao' },
+  { roleZh: '创意总监', roleEn: 'Creative Director', name: 'Mike Zhao' },
+  { roleZh: '系统策划', roleEn: 'Systems Designer', name: 'Mike Zhao' },
+  { roleZh: '技术总监', roleEn: 'Technical Director', name: 'Mike Zhao' },
+  { roleZh: '美术总监', roleEn: 'Art Director', name: 'Mike Zhao' },
+  { roleZh: '网络部署', roleEn: 'Network Deployment', name: 'Mike Zhao' },
 ];
 
-const ANTIGRAVITY_ROLES: { role: string; name: string }[] = [
-  { role: '制作人', name: 'Antigravity' },
-  { role: '叙事设计师', name: 'Antigravity' },
-  { role: '技术总监', name: 'Antigravity' },
-  { role: '插画师', name: 'Antigravity' },
-  { role: '角色设计', name: 'Antigravity' },
-  { role: '动画师', name: 'Antigravity' },
-  { role: '作曲', name: 'Antigravity' },
-  { role: '测试员', name: 'Antigravity' },
+const ANTIGRAVITY_ROLES: { roleZh: string; roleEn: string; name: string }[] = [
+  { roleZh: '制作人', roleEn: 'Producer', name: 'Antigravity' },
+  { roleZh: '叙事设计师', roleEn: 'Narrative Designer', name: 'Antigravity' },
+  { roleZh: '技术总监', roleEn: 'Technical Director', name: 'Antigravity' },
+  { roleZh: '插画师', roleEn: 'Illustrator', name: 'Antigravity' },
+  { roleZh: '角色设计', roleEn: 'Character Design', name: 'Antigravity' },
+  { roleZh: '动画师', roleEn: 'Animator', name: 'Antigravity' },
+  { roleZh: '作曲', roleEn: 'Composer', name: 'Antigravity' },
+  { roleZh: '测试员', roleEn: 'QA Tester', name: 'Antigravity' },
 ];
 
 const SPECIAL_THANKS = ['Peter', 'CoCo', 'Leona', 'Rona', 'William'];
@@ -542,6 +543,7 @@ interface CreditsAnimationPlayerProps {
 export function CreditsAnimationPlayer({
   active,
 }: CreditsAnimationPlayerProps) {
+  const { t } = useLanguage();
   const [playing, setPlaying] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const rafRef = useRef<number | null>(null);
@@ -667,7 +669,10 @@ export function CreditsAnimationPlayer({
             handleTogglePlay();
           }
         }}
-        aria-label={playing ? '点击暂停 ED' : '点击播放 ED'}
+        aria-label={t(
+          playing ? '点击暂停 ED' : '点击播放 ED',
+          playing ? 'Click to pause ED' : 'Click to play ED',
+        )}
         className="group relative aspect-video w-full cursor-pointer overflow-hidden bg-black select-none"
       >
         <div className="grid h-full w-full grid-cols-12">
@@ -676,7 +681,7 @@ export function CreditsAnimationPlayer({
             <img
               key={currentSlideSrc}
               src={currentSlideSrc}
-              alt="ED 插画"
+              alt={t('ED 插画', 'ED Artwork')}
               className="h-full w-full object-cover transition-opacity duration-1000 ease-in-out"
               style={{
                 transform: `scale(${1.02 + slideLocalT * 0.06})`,
@@ -708,7 +713,7 @@ export function CreditsAnimationPlayer({
                     HOW AETHEREAL WORKS
                   </div>
                   <div className="font-storybook mt-0.5 text-sm font-black tracking-[0.2em] text-white sm:text-base">
-                    何以美好 · 制作组
+                    {t('何以美好 · 制作组', 'PRODUCTION CREDITS')}
                   </div>
                   <div className="mx-auto mt-1.5 h-[1px] w-14 bg-amber-300/60" />
                 </div>
@@ -716,9 +721,9 @@ export function CreditsAnimationPlayer({
                 {/* Mike Zhao Roles */}
                 <div className="space-y-2">
                   {MIKE_ROLES.map((item) => (
-                    <div key={item.role} className="leading-tight">
+                    <div key={item.roleZh} className="leading-tight">
                       <div className="text-[9px] font-bold tracking-[0.18em] text-zinc-400 sm:text-[10px]">
-                        {item.role}
+                        {t(item.roleZh, item.roleEn)}
                       </div>
                       <div className="mt-0.5 text-xs font-black tracking-wider text-white sm:text-sm">
                         {item.name}
@@ -732,9 +737,9 @@ export function CreditsAnimationPlayer({
                 {/* Antigravity Roles */}
                 <div className="space-y-2">
                   {ANTIGRAVITY_ROLES.map((item, idx) => (
-                    <div key={`${item.role}-${idx}`} className="leading-tight">
+                    <div key={`${item.roleZh}-${idx}`} className="leading-tight">
                       <div className="text-[9px] font-bold tracking-[0.18em] text-zinc-400 sm:text-[10px]">
-                        {item.role}
+                        {t(item.roleZh, item.roleEn)}
                       </div>
                       <div className="mt-0.5 text-xs font-black tracking-wider text-white sm:text-sm">
                         {item.name}
@@ -748,7 +753,7 @@ export function CreditsAnimationPlayer({
                 {/* Special Thanks: 5 Founding Employees */}
                 <div className="space-y-1.5 pt-1">
                   <div className="text-[9px] font-black tracking-[0.24em] text-amber-300/90 uppercase sm:text-[10px]">
-                    特别鸣谢 · SPECIAL THANKS
+                    {t('特别鸣谢 · SPECIAL THANKS', 'SPECIAL THANKS')}
                   </div>
                   <div className="space-y-1">
                     {SPECIAL_THANKS.map((person) => (
@@ -772,14 +777,14 @@ export function CreditsAnimationPlayer({
               >
                 <div className="mb-2 h-[1px] w-12 bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
                 <div className="text-[10px] font-bold tracking-[0.28em] text-amber-300 sm:text-xs">
-                  总制作人
+                  {t('总制作人', 'Executive Producer')}
                 </div>
                 <div className="font-octo-latin mt-1.5 text-lg font-black tracking-[0.16em] text-white drop-shadow-[0_0_16px_rgba(242,201,107,0.55)] sm:text-2xl">
                   Mike Zhao
                 </div>
                 <div className="mt-2 h-[1px] w-12 bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
                 <div className="mt-3 text-[9px] font-bold tracking-[0.22em] text-zinc-400 sm:text-[10px]">
-                  感谢游玩《何以美好》
+                  {t('感谢游玩《何以美好》', 'Thank you for playing HOW AETHEREAL WORKS')}
                 </div>
               </div>
             )}

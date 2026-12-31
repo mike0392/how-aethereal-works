@@ -18,6 +18,8 @@ import { audioEngine } from '../engine/audioEngine';
 import { getEffectiveExecHpCost, getTechModifiers } from '../data/techTree';
 import type { GameAction } from '../engine/gameReducer';
 import { estimateMonthlyProgress } from '../engine/monthlySimulator';
+import { formatMoney, useLanguage } from '../i18n';
+import { localizeProjectDisplay } from '../i18n/localize';
 import type { ExecActionId, ExecActionLog, GameState } from '../types/game';
 import { BlackjackModal, type BlackjackOutcome } from './BlackjackModal';
 import { ComicStamp } from './ComicVisuals';
@@ -134,6 +136,7 @@ const ACTION_CARDS: ActionCardMeta[] = [
 ];
 
 export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
+  const { lang, t } = useLanguage();
   const {
     metrics,
     activeProjects,
@@ -197,7 +200,94 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
       card.id === 'EMBEZZLE_LOTTERY' && techMods.unlimitedLotteryMode;
     const isBlackjack =
       card.id === 'EMBEZZLE_LOTTERY' && techMods.blackjackCasinoMode;
+
+    if (lang === 'en') {
+      const enTitles: Record<ExecActionId, string> = {
+        FIREFIGHT: 'Hands-On Firefight',
+        HEADHUNT: 'Market Headhunt & Poach',
+        BIZ_RECEPTION: 'Corporate Hospitality',
+        BEG_FUNDS: 'Lobby HQ for Subsidy',
+        PR_PROMOTION: 'Keynote & Brand PR',
+        REST_RECOVER: 'Executive Retreat / Recharge',
+        HQ_MEETING: 'HQ Alignment & Lobbying',
+        EMBEZZLE_LOTTERY: isBlackjack
+          ? 'Harbour High-Roller · Blackjack Showdown'
+          : 'Embezzle Funds · High-Seas Casino',
+        WORKOUT: 'Morning Workout · Stamina Upgrade',
+      };
+      const enSketchSubtitles: Record<ExecActionId, string> = {
+        FIREFIGHT: 'Midnight Hotfix · Hands-On Rescue',
+        HEADHUNT: 'Artisan Café · Talent Poaching',
+        BIZ_RECEPTION: 'Fine Dining · Ecosystem Networking',
+        BEG_FUNDS: 'HQ & Science Park · Tin-Cup Tour',
+        PR_PROMOTION: 'Tech Summit Keynote · Media Buzz',
+        REST_RECOVER: 'Yum Cha & Catnap · Stamina Recovery',
+        HQ_MEETING: 'Group HQ Boardroom · Political Alignment',
+        EMBEZZLE_LOTTERY: 'Offshore Casino Cruise · All-In Gamble',
+        WORKOUT: 'Victoria Park Run · Peak Conditioning',
+      };
+
+      const title = enTitles[card.id];
+      const sketchSubtitle = enSketchSubtitles[card.id];
+      const costBadge =
+        card.id === 'FIREFIGHT'
+          ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · ${techMods.firefightMaxPerTurn}×/mo` : ''}`
+          : card.id === 'HEADHUNT'
+            ? `-${hpCostOf(15)} HP`
+            : card.id === 'BIZ_RECEPTION'
+              ? `0 HP · -${formatMoney(5, 'en')}`
+              : card.id === 'BEG_FUNDS'
+                ? `-${hpCostOf(15)} HP`
+                : card.id === 'PR_PROMOTION'
+                  ? `-${hpCostOf(20)} HP`
+                  : card.id === 'HQ_MEETING'
+                    ? `-${hpCostOf(30)} HP`
+                    : card.id === 'EMBEZZLE_LOTTERY'
+                      ? isUnlimited
+                        ? `High-Seas Kingpin · 0 HP · Free AP · Comp -5 · ${state.lotteryUsesThisTurn}/10`
+                        : isBlackjack
+                          ? `-${hpCostOf(10)} HP · Comp -5 · Blackjack · Cash > ${formatMoney(50, 'en')}`
+                          : `-${hpCostOf(10)} HP · Comp -5 · Cash > ${formatMoney(50, 'en')}`
+                      : card.id === 'WORKOUT'
+                        ? `-${hpCostOf(30)} HP`
+                        : '0 HP';
+
+      const effectText =
+        card.id === 'FIREFIGHT'
+          ? `Boost one non-outsourcing active project by +${techMods.firefightProgressBonus}% progress and bypass hard role gates this month!`
+          : card.id === 'HEADHUNT'
+            ? 'Expands next month’s HR deck to 3 cards and increases SSR FDE appearance odds (not guaranteed).'
+            : card.id === 'REST_RECOVER'
+              ? `Recover +${techMods.restRecoverHp} HP and Team Morale +1–3; 15% chance to turn into a team feast (-${formatMoney(2, 'en')}, Morale +10)!`
+              : card.id === 'BIZ_RECEPTION'
+                ? `Costs 0 HP! Gain [Vendor Goodwill Rebate] & reduce partner sleepwalking; 8% chance of an after-party escalation (${formatMoney(10, 'en')} total, ${
+                    techMods.vendorUpgradeNoPenalty
+                      ? 'Harbour High-Roller waives Comp hit'
+                      : 'Comp -1–5'
+                  }, zero sleepwalking & -${Math.round(techMods.vendorUpgradeOutsourceDiscount * 100)}% outsource cost next month).`
+                : card.id === 'BEG_FUNDS'
+                  ? `Solicit emergency cash based on Reputation (up to ${formatMoney(techMods.beggingCap, 'en')}); costs Rep -2 or KPI -3.`
+                  : card.id === 'PR_PROMOTION'
+                    ? `Market Reputation +${3 + techMods.prExtraReputation}–${6 + techMods.prExtraReputation}.`
+                    : card.id === 'HQ_MEETING'
+                      ? `Compliance +10, KPI +${5 + techMods.parentMeetingExtraKpi}; ${Math.round(techMods.parentInjectChance * 100)}% chance of HQ capital injection (up to ${formatMoney(techMods.parentInjectCap, 'en')}).`
+                      : card.id === 'WORKOUT'
+                        ? `Max HP permanently +${techMods.workoutMaxHpBonus}${
+                            techMods.workoutMoraleBonus > 0
+                              ? `, Morale +${techMods.workoutMoraleBonus}`
+                              : ''
+                          }; increases next month’s action points to ${3 + techMods.extraExecActionsPerTurn}.`
+                        : card.id === 'EMBEZZLE_LOTTERY' && isUnlimited
+                          ? `[Dark Path · High-Seas Kingpin] Choose ${formatMoney(50, 'en')}/${formatMoney(100, 'en')}/${formatMoney(200, 'en')} per spin—ignores HP & AP (up to 10× or until insolvent)! Current stake: ${formatMoney(lotteryStake, 'en')}.`
+                          : card.id === 'EMBEZZLE_LOTTERY' && isBlackjack
+                            ? `[Harbour High-Roller] Play a hand of Blackjack: Win +${formatMoney(100, 'en')}, Natural 21 +${formatMoney(500, 'en')}, Push HK$0, Lose -${formatMoney(50, 'en')}!`
+                            : `0.5% 100× Jackpot / 12% Double / 28% Break Even / 59.5% Lose ${formatMoney(50, 'en')}.`;
+
+      return { title, costBadge, effectText, sketchSubtitle };
+    }
+
     const title = isBlackjack ? '维港赌神 · 21 点豪赌对决' : card.title;
+    const sketchSubtitle = card.sketchSubtitle;
     const costBadge =
       card.id === 'FIREFIGHT'
         ? `-${hpCostOf(30)} HP${techMods.firefightMaxPerTurn > 1 ? ` · 可用${techMods.firefightMaxPerTurn}次` : ''}`
@@ -240,7 +330,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                       ? '【维港赌神】开启一局 21 点对决：普通赢 +100万，以 21 点赢 +500万，平局无事发生，输赔 50万！'
                       : card.effectText;
 
-    return { title, costBadge, effectText };
+    return { title, costBadge, effectText, sketchSubtitle };
   };
 
   const previewDisplay = previewCard ? getActionDisplay(previewCard) : null;
@@ -322,10 +412,21 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#322318] pb-3">
           <div>
             <h1 className="font-storybook text-lg font-black tracking-wide text-[#322318] sm:text-xl">
-              🧭 阶段 5：领导行动台（本月可用 {actionsLeft} / {execActionsLimitThisTurn} 次）
+              {t(
+                `🧭 阶段 5：领导行动台（本月可用 ${actionsLeft} / ${execActionsLimitThisTurn} 次）`,
+                `🧭 Phase 5: Executive Action Desk (${actionsLeft} / ${execActionsLimitThisTurn} AP Left)`,
+              )}
             </h1>
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
-              精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（医药费 1~3万，不扣考核）
+              {lang === 'en' ? (
+                <>
+                  Stamina <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · Dropping &lt;0 triggers emergency ER admission ({formatMoney(1, 'en')}–{formatMoney(3, 'en')} bill, no KPI penalty)
+                </>
+              ) : (
+                <>
+                  精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（医药费 1~3万，不扣考核）
+                </>
+              )}
             </p>
           </div>
 
@@ -338,7 +439,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               }}
               className="victorian-primary-btn px-6 py-2.5 text-sm sm:text-base"
             >
-              结束第 {turn} 月，生成月度结算
+              {t(
+                `结束第 ${turn} 月，生成月度结算`,
+                `End Month ${turn} → Monthly Report`,
+              )}
               <ArrowRight className="h-5 w-5" />
             </button>
           </div>
@@ -348,7 +452,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
           <div className="mt-4 flex items-center gap-3 rounded-xl border-2 border-[#9B2C2C] bg-[#FDF2EE] p-4 text-sm font-black text-[#8C1D18]">
             <AlertTriangle className="h-6 w-6 shrink-0" />
             <div>
-              🚑 领导精力透支跌破 0 已紧急送医救治（已支付 1~3 万医药费，不扣考核），本回合即使仍有剩余行动点也无法继续执行！请直接点击结束本月，下月初出院恢复至 45 HP。
+              {t(
+                '🚑 领导精力透支跌破 0 已紧急送医救治（已支付 1~3 万医药费，不扣考核），本回合即使仍有剩余行动点也无法继续执行！请直接点击结束本月，下月初出院恢复至 45 HP。',
+                `🚑 Burnout Alert! Your stamina dropped below 0 and you were rushed to the ER (${formatMoney(1, 'en')}–${formatMoney(3, 'en')} medical bill, zero KPI penalty). Remaining AP are locked this month—click End Month to discharge at 45 HP next month.`,
+              )}
             </div>
           </div>
         )}
@@ -361,9 +468,15 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               <SketchArtwork
                 src={previewCard ? previewCard.sketchSrc : 'images/actions/default.webp'}
                 sceneKey={previewCard ? previewCard.id : 'exec_default'}
-                title={previewCard ? previewCard.title : '总经理办公桌'}
+                title={
+                  previewDisplay
+                    ? previewDisplay.title
+                    : t('总经理办公桌', 'GM Executive Desk')
+                }
                 subtitle={
-                  previewCard ? previewCard.sketchSubtitle : '静候领导决策'
+                  previewDisplay
+                    ? previewDisplay.sketchSubtitle
+                    : t('静候领导决策', 'Awaiting Executive Orders')
                 }
                 className="aspect-[4/3] w-full"
               />
@@ -371,7 +484,9 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
               <div className="mt-3 rounded-xl border border-[#322318]/30 bg-[#FAF3E0] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-storybook text-sm font-black text-[#322318]">
-                    {previewDisplay ? previewDisplay.title : '待命 · 总经理决策室'}
+                    {previewDisplay
+                      ? previewDisplay.title
+                      : t('待命 · 总经理决策室', 'Standby · GM Decision Suite')}
                   </span>
                   {previewDisplay && (
                     <span className="rounded-full bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
@@ -382,11 +497,17 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                 <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#5C4532]">
                   {previewDisplay
                     ? previewDisplay.effectText
-                    : '将白手套指针移至右侧任意领导行动卡片上，即可在此预览对应的手绘情景素描与详细后果说明。'}
+                    : t(
+                        '将白手套指针移至右侧任意领导行动卡片上，即可在此预览对应的手绘情景素描与详细后果说明。',
+                        'Hover or click any executive action card on the right to preview its hand-drawn illustration and detailed outcomes here.',
+                      )}
                 </p>
                 {previewCard?.id === 'BEG_FUNDS' && (
                   <div className="mt-1.5 rounded-lg bg-[#E7F4EE] px-2.5 py-1 text-[11px] font-black text-[#1F5447]">
-                    当前口碑 {metrics.reputation} → 本次预计化缘：{begEstMin} ~ {begEstMax} 万
+                    {t(
+                      `当前口碑 ${metrics.reputation} → 本次预计化缘：${begEstMin} ~ ${begEstMax} 万`,
+                      `Current Rep ${metrics.reputation} → Est. Subsidy: ${formatMoney(begEstMin, 'en')} – ${formatMoney(begEstMax, 'en')}`,
+                    )}
                   </div>
                 )}
               </div>
@@ -395,14 +516,17 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
             {/* Executed Action Logs This Turn */}
             <div className="comic-box-sm rounded-2xl bg-[#FAF3E0] p-3.5">
               <div className="mb-2 flex items-center justify-between border-b border-[#322318]/20 pb-1.5 text-xs font-black text-[#322318]">
-                <span>📜 本月领导行动记录</span>
+                <span>{t('📜 本月领导行动记录', '📜 Monthly Executive Log')}</span>
                 <span className="text-[11px] text-[#7A614A]">
-                  已执行 {execActionLogs.length} / {execActionsLimitThisTurn}
+                  {t(
+                    `已执行 ${execActionLogs.length} / ${execActionsLimitThisTurn}`,
+                    `Executed ${execActionLogs.length} / ${execActionsLimitThisTurn}`,
+                  )}
                 </span>
               </div>
               {execActionLogs.length === 0 ? (
                 <p className="py-3 text-center text-xs font-bold text-[#7A614A]">
-                  本月尚未执行任何领导行动
+                  {t('本月尚未执行任何领导行动', 'No executive actions taken this month yet')}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -522,21 +646,24 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                     >
                       {alreadyUsed
                         ? isUnlimitedLottery
-                          ? '本回合已满10次'
-                          : '本月已执行'
+                          ? t('本回合已满10次', 'Max 10× Reached')
+                          : t('本月已执行', 'Done This Month')
                         : noTargetProject
-                          ? '无在建自研/集成单'
+                          ? t('无在建自研/集成单', 'No Eligible Project')
                           : needsCash
                             ? isUnlimitedLottery
-                              ? '已负资产停手'
+                              ? t('已负资产停手', 'Insolvent — Stopped')
                               : card.id === 'EMBEZZLE_LOTTERY'
-                                ? '需账面>50万'
-                                : '现金不足'
+                                ? t('需账面>50万', `Need Cash > ${formatMoney(50, 'en')}`)
+                                : t('现金不足', 'Insufficient Cash')
                             : isUnlimitedLottery
-                              ? `押${lotteryStake}万连抽 (${state.lotteryUsesThisTurn}/10)`
+                              ? t(
+                                  `押${lotteryStake}万连抽 (${state.lotteryUsesThisTurn}/10)`,
+                                  `Bet ${formatMoney(lotteryStake, 'en')} (${state.lotteryUsesThisTurn}/10)`,
+                                )
                               : isBlackjackAction
-                                ? '进入 21 点牌桌'
-                                : '立即执行'}
+                                ? t('进入 21 点牌桌', 'Play Blackjack')
+                                : t('立即执行', 'Execute')}
                     </button>
                   </div>
 
@@ -549,7 +676,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <span className="text-[11px] font-black text-[#8B2635]">
-                          🎰 挪用单注档位：
+                          {t('🎰 挪用单注档位：', '🎰 Stake Tier:')}
                         </span>
                         {([50, 100, 200] as const).map((stakeVal) => (
                           <button
@@ -562,7 +689,10 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                                 : 'border-[#322318]/40 bg-[#FAF3E0] text-[#5C4532] hover:bg-[#F3E6CC]'
                             }`}
                           >
-                            {stakeVal} 万（头奖 {stakeVal * 100}万）
+                            {t(
+                              `${stakeVal} 万（头奖 ${stakeVal * 100}万）`,
+                              `${formatMoney(stakeVal, 'en')} (Jackpot ${formatMoney(stakeVal * 100, 'en')})`,
+                            )}
                           </button>
                         ))}
                       </div>
@@ -593,7 +723,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[11px] font-black text-[#664F3B]">
-                              救火目标项目：
+                              {t('救火目标项目：', 'Firefight Target:')}
                             </span>
                             <select
                               value={activeProj.id}
@@ -606,9 +736,13 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                                   100,
                                   p.progress + (est?.estimatedGain ?? 0),
                                 );
+                                const pName = localizeProjectDisplay(p, lang).name;
                                 return (
                                   <option key={p.id} value={p.id}>
-                                    《{p.name}》（当前 {p.progress}% → 派人预计 {projected}%）
+                                    {t(
+                                      `《${pName}》（当前 ${p.progress}% → 派人预计 ${projected}%）`,
+                                      `${pName} (Now ${p.progress}% → Est. ${projected}%)`,
+                                    )}
                                   </option>
                                 );
                               })}
@@ -617,25 +751,28 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
 
                           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#322318]/30 bg-[#FAF3E0] px-3 py-1.5 text-[11px] font-black">
                             <span className="text-[#5C4532]">
-                              当前进度：
+                              {t('当前进度：', 'Current: ')}
                               <strong className="text-[#322318]">
                                 {activeProj.progress}%
                               </strong>
                             </span>
                             <span className="text-[#C59449]">→</span>
                             <span className="text-[#1F5447]">
-                              本月派人跟进后预计：
+                              {t('本月派人跟进后预计：', 'With Staff: ')}
                               <strong>
                                 {afterStaffPct}% (+{activeEst?.estimatedGain ?? 0}%)
                               </strong>
                             </span>
                             <span className="text-[#C59449]">→</span>
                             <span className="rounded-full bg-[#D97724]/15 px-2 py-0.5 text-[#9A420E]">
-                              救火后预计：{afterRescuePct}%
+                              {t(`救火后预计：${afterRescuePct}%`, `After Firefight: ${afterRescuePct}%`)}
                             </span>
                             {activeEst?.hardGateBlocked && (
                               <span className="rounded-full bg-[#9B2C2C] px-2 py-0.5 text-[10px] text-white">
-                                当前缺硬门槛，救火可破封锁！
+                                {t(
+                                  '当前缺硬门槛，救火可破封锁！',
+                                  'Hard gate blocked — Firefight breaks through!',
+                                )}
                               </span>
                             )}
                           </div>
@@ -673,14 +810,15 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                 src={activeSpecialLog.specialModal.image}
                 sceneKey={activeSpecialLog.specialModal.image}
                 title={activeSpecialLog.specialModal.title}
-                subtitle="突发插曲 · 现场纪实"
+                subtitle={t('突发插曲 · 现场纪实', 'Breaking Episode · Field Dispatch')}
                 className="aspect-[16/10] w-full"
               />
               <p className="text-sm font-bold leading-relaxed text-[#322318]">
                 {activeSpecialLog.specialModal.description}
               </p>
               <div className="rounded-xl border-2 border-[#322318] bg-[#F5EAD2] px-3.5 py-2 text-xs font-black text-[#8B4A1B]">
-                📊 数值变动：{activeSpecialLog.specialModal.effectsLine}
+                {t('📊 数值变动：', '📊 Impact: ')}
+                {activeSpecialLog.specialModal.effectsLine}
               </div>
               <div className="flex justify-end pt-1">
                 <button
@@ -688,7 +826,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                   onClick={() => setDismissedModalCount(specialLogs.length)}
                   className="victorian-primary-btn px-6 py-2 text-sm"
                 >
-                  知晓并继续
+                  {t('知晓并继续', 'Acknowledge & Continue')}
                 </button>
               </div>
             </div>

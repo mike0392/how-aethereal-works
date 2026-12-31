@@ -12,6 +12,11 @@ import {
 } from '../data/techTree';
 import { audioEngine } from '../engine/audioEngine';
 import type { GameAction } from '../engine/gameReducer';
+import { formatMoney, useLanguage, type Language } from '../i18n';
+import {
+  getEventCategoryLocalized,
+  localizeEventCard,
+} from '../i18n/localize';
 import type { EventCategory, EventOption, GameState } from '../types/game';
 import { ComicStamp, NpcComicAvatar } from './ComicVisuals';
 import { SketchArtwork } from './SketchArtwork';
@@ -37,8 +42,10 @@ const CATEGORY_STAMP: Record<
 function formatOptionBadges(
   opt: EventOption,
   state: GameState,
+  lang: Language,
 ): { text: string; positive: boolean }[] {
   const badges: { text: string; positive: boolean }[] = [];
+  const isEn = lang === 'en';
   const e = getEffectiveEventOptionEffects(
     opt.effects,
     state.gameMode,
@@ -46,47 +53,90 @@ function formatOptionBadges(
   );
   if (e.cash) {
     badges.push({
-      text: `现金 ${e.cash > 0 ? '+' : ''}${e.cash}万`,
+      text: isEn
+        ? `Cash ${formatMoney(e.cash, 'en', { signed: true })}`
+        : `现金 ${e.cash > 0 ? '+' : ''}${e.cash}万`,
       positive: e.cash > 0,
     });
   }
   if (e.kpi) {
     badges.push({
-      text: `考核 ${e.kpi > 0 ? '+' : ''}${e.kpi}`,
+      text: isEn
+        ? `KPI ${e.kpi > 0 ? '+' : ''}${e.kpi}`
+        : `考核 ${e.kpi > 0 ? '+' : ''}${e.kpi}`,
       positive: e.kpi > 0,
     });
   }
   if (e.compliance) {
     badges.push({
-      text: `合规 ${e.compliance > 0 ? '+' : ''}${e.compliance}`,
+      text: isEn
+        ? `Compliance ${e.compliance > 0 ? '+' : ''}${e.compliance}`
+        : `合规 ${e.compliance > 0 ? '+' : ''}${e.compliance}`,
       positive: e.compliance > 0,
     });
   }
   if (e.morale) {
     badges.push({
-      text: `士气 ${e.morale > 0 ? '+' : ''}${e.morale}`,
+      text: isEn
+        ? `Morale ${e.morale > 0 ? '+' : ''}${e.morale}`
+        : `士气 ${e.morale > 0 ? '+' : ''}${e.morale}`,
       positive: e.morale > 0,
     });
   }
   if (e.reputation) {
     badges.push({
-      text: `口碑 ${e.reputation > 0 ? '+' : ''}${e.reputation}`,
+      text: isEn
+        ? `Reputation ${e.reputation > 0 ? '+' : ''}${e.reputation}`
+        : `口碑 ${e.reputation > 0 ? '+' : ''}${e.reputation}`,
       positive: e.reputation > 0,
     });
   }
   if (e.bossHp) {
     badges.push({
-      text: `精力 ${e.bossHp > 0 ? '+' : ''}${e.bossHp} HP`,
+      text: isEn
+        ? `Boss HP ${e.bossHp > 0 ? '+' : ''}${e.bossHp}`
+        : `精力 ${e.bossHp > 0 ? '+' : ''}${e.bossHp} HP`,
       positive: e.bossHp > 0,
     });
   }
   if (opt.grantBuff) {
-    badges.push({ text: '🎁 获赠战略道具', positive: true });
+    badges.push({
+      text: isEn ? '🎁 Grants Strategic Item' : '🎁 获赠战略道具',
+      positive: true,
+    });
   }
   return badges;
 }
 
+function localizeSummaryLine(line: string, lang: Language): string {
+  if (lang !== 'en') return line;
+  if (!/[\u4e00-\u9fff]/.test(line)) return line;
+
+  const cashMatch = line.match(/^现金\s*([+-]?\d+(?:\.\d+)?)万$/);
+  if (cashMatch) {
+    return `Cash ${formatMoney(Number(cashMatch[1]), 'en', { signed: true })}`;
+  }
+  const kpiMatch = line.match(/^(?:内部)?考核\s*([+-]?\d+)$/);
+  if (kpiMatch) return `KPI ${kpiMatch[1]}`;
+  const compMatch = line.match(/^(?:审计)?合规\s*([+-]?\d+)$/);
+  if (compMatch) return `Compliance ${compMatch[1]}`;
+  const moraleMatch = line.match(/^(?:团队)?士气\s*([+-]?\d+)$/);
+  if (moraleMatch) return `Morale ${moraleMatch[1]}`;
+  const repMatch = line.match(/^(?:市场)?口碑\s*([+-]?\d+)$/);
+  if (repMatch) return `Reputation ${repMatch[1]}`;
+  const hpMatch = line.match(/^(?:老板)?精力\s*([+-]?\d+)\s*(?:HP)?$/);
+  if (hpMatch) return `Boss HP ${hpMatch[1]}`;
+  if (line.includes('埋下审计隐患') || line.includes('审计隐患')) {
+    return '⚠️ Audit Risk Planted (Check Compliance Tab)';
+  }
+  if (line.includes('战略道具') || line.includes('道具')) {
+    return '🎁 Strategic Item Added to Inventory';
+  }
+  return line;
+}
+
 export function EventPhase({ state, dispatch }: EventPhaseProps) {
+  const { lang, isEn, t } = useLanguage();
   const {
     currentEvent,
     draftEventOptionId,
@@ -99,12 +149,19 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
     return null;
   }
 
+  const locEvent = localizeEventCard(currentEvent, lang);
   const catInfo = CATEGORY_STAMP[currentEvent.category];
+  const catLabel = isEn
+    ? getEventCategoryLocalized(currentEvent.category, lang).label
+    : catInfo.text;
   const scaleMult = getCompanyScaleConfig(companyScaleTier).eventMoneyMultiplier;
   const isConfirmed = Boolean(selectedEventOptionId);
   const techMods = getTechModifiers(state.unlockedTechIds);
   const canReroll =
     !isConfirmed && techMods.canRerollEvent && !state.eventRerolledThisTurn;
+  const chosenLocOption = selectedEventOptionId
+    ? locEvent.options.find((o) => o.id === selectedEventOptionId)
+    : undefined;
 
   return (
     <section className="mx-auto max-w-5xl space-y-5">
@@ -113,24 +170,27 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#322318] bg-[#322318] px-5 py-3 text-[#FAF3E0]">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="rounded-full bg-[#D97724] px-3 py-0.5 text-xs font-black text-white">
-              阶段 4 · 突发事件
+              {t('阶段 4 · 突发事件', 'Phase 4 · Random Event')}
             </span>
             <h1 className="font-storybook text-base font-black tracking-wide sm:text-lg">
-              {currentEvent.title}
+              {locEvent.title}
             </h1>
           </div>
           <div className="flex items-center gap-2">
             {state.gameMode === 'TALENT' && (
               <span className="rounded-full border border-[#EF4444]/70 bg-[#5C1A1A] px-2.5 py-0.5 text-[10px] font-bold text-[#FECACA]">
-                天赋模式 · 维度扣减加重
+                {t('天赋模式 · 维度扣减加重', 'Talent Mode · Heavier Penalties')}
               </span>
             )}
             {scaleMult > 1 && (
               <span className="rounded-full border border-[#C59449] bg-[#4A3320] px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
-                {companyScaleTier}档规模金额 ×{scaleMult}
+                {t(
+                  `${companyScaleTier}档规模金额 ×${scaleMult}`,
+                  `Tier ${companyScaleTier} Cash Scale ×${scaleMult}`,
+                )}
               </span>
             )}
-            <ComicStamp text={catInfo.text} tone={catInfo.tone} size="sm" />
+            <ComicStamp text={catLabel} tone={catInfo.tone} size="sm" />
           </div>
         </div>
 
@@ -142,8 +202,11 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
               key={currentEvent.id}
               src={currentEvent.sketchImage}
               sceneKey={currentEvent.id}
-              title={currentEvent.title}
-              subtitle={`${catInfo.text} · 现场手绘记录`}
+              title={locEvent.title}
+              subtitle={t(
+                `${catLabel} · 现场手绘记录`,
+                `${catLabel} · Field Sketch`,
+              )}
               category={currentEvent.category}
               className="aspect-[16/10] w-full"
             />
@@ -155,17 +218,17 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
               <NpcComicAvatar type={currentEvent.npcAvatar} size={64} />
               <div>
                 <div className="font-storybook text-base font-black text-[#322318]">
-                  {currentEvent.npcName}
+                  {locEvent.npcName}
                 </div>
                 <div className="text-xs font-bold text-[#7A614A]">
-                  {currentEvent.npcRole}
+                  {locEvent.npcRole}
                 </div>
               </div>
             </div>
 
             <div className="speech-bubble rounded-2xl border-2 border-[#322318] bg-[#FAF3E0] p-4 shadow-[3px_3px_0px_#322318]">
               <p className="text-sm font-black leading-relaxed text-[#322318] sm:text-base">
-                {currentEvent.dialogue}
+                {locEvent.dialogue}
               </p>
             </div>
           </div>
@@ -175,18 +238,26 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
         <div className="space-y-3 bg-[#FAF3E0] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#5C4532]">
             <span>
-              {isConfirmed ? '✅ 已批复：' : '选择应对策略（确认前可改选）：'}
+              {isConfirmed
+                ? t('✅ 已批复：', '✅ Approved:')
+                : t(
+                    '选择应对策略（确认前可改选）：',
+                    'Choose Your Response (changeable before confirmation):',
+                  )}
             </span>
             {!isConfirmed && draftEventOptionId && (
               <span className="rounded-full bg-[#F3E2BA] px-2.5 py-0.5 text-[11px] text-[#8A440B]">
-                已预选方案，点下方按钮正式批复
+                {t(
+                  '已预选方案，点下方按钮正式批复',
+                  'Option selected — click below to stamp & confirm',
+                )}
               </span>
             )}
           </div>
 
           <div className="grid gap-3">
-            {currentEvent.options.map((opt, idx) => {
-              const badges = formatOptionBadges(opt, state);
+            {locEvent.options.map((opt, idx) => {
+              const badges = formatOptionBadges(opt, state, lang);
               const isDrafted = !isConfirmed && draftEventOptionId === opt.id;
               const isFinalChosen = selectedEventOptionId === opt.id;
               const letter = ['A', 'B', 'C'][idx];
@@ -242,7 +313,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                     {isDrafted && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#D97724] px-2.5 py-0.5 text-[11px] font-black text-white">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        当前选中
+                        {t('当前选中', 'Selected')}
                       </span>
                     )}
                   </div>
@@ -278,7 +349,10 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-[#7A614A]">
-                  💡 提示：点击确认前可随时改选其他方案，绝不误触锁死。
+                  {t(
+                    '💡 提示：点击确认前可随时改选其他方案，绝不误触锁死。',
+                    '💡 Tip: Switch freely between options before confirming — nothing locks until you stamp it.',
+                  )}
                 </span>
                 {techMods.canRerollEvent && (
                   <button
@@ -295,7 +369,9 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                     }`}
                   >
                     <Dices className="h-3.5 w-3.5" />
-                    {canReroll ? '重掷命运（免费换事件）' : '本月已重掷命运'}
+                    {canReroll
+                      ? t('重掷命运（免费换事件）', 'Reroll Fate (Free Event Swap)')
+                      : t('本月已重掷命运', 'Fate Rerolled This Month')}
                   </button>
                 )}
               </div>
@@ -310,7 +386,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                   className="victorian-primary-btn px-7 py-2.5 text-sm"
                 >
                   <Sparkles className="h-4 w-4" />
-                  确认事件处置并盖章生效
+                  {t('确认事件处置并盖章生效', 'Stamp & Confirm Decision')}
                 </button>
               </div>
             </div>
@@ -322,13 +398,14 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ComicStamp
-                    text={lastEventResult.stampText}
+                    text={chosenLocOption?.stampText ?? lastEventResult.stampText}
                     tone={lastEventResult.stampTone}
                     size="md"
                     animate
                   />
                   <span className="text-sm font-black text-[#322318]">
-                    已执行：{lastEventResult.optionLabel}
+                    {t('已执行：', 'Executed: ')}
+                    {chosenLocOption?.label ?? lastEventResult.optionLabel}
                   </span>
                 </div>
                 <div className="mobile-sticky-cta">
@@ -340,7 +417,10 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                     }}
                     className="victorian-primary-btn px-6 py-2 text-sm"
                   >
-                    进入【阶段 5：领导行动】
+                    {t(
+                      '进入【阶段 5：领导行动】',
+                      'Proceed to [Phase 5: Executive Actions]',
+                    )}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -351,7 +431,7 @@ export function EventPhase({ state, dispatch }: EventPhaseProps) {
                     key={i}
                     className="rounded-full border border-[#322318]/40 bg-[#FAF3E0] px-3 py-1 text-xs font-black text-[#322318]"
                   >
-                    {line}
+                    {localizeSummaryLine(line, lang)}
                   </span>
                 ))}
               </div>

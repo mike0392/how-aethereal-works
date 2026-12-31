@@ -59,11 +59,12 @@ const LeaderboardModal = lazy(() =>
 );
 
 function PhaseFallback() {
+  const { t } = useLanguage();
   return (
     <div className="flex min-h-[40vh] items-center justify-center">
       <div className="flex items-center gap-2 rounded-full border-2 border-[#322318] bg-[#FAF3E0] px-5 py-2 text-sm font-black text-[#5C4532] shadow-[3px_3px_0_#322318]">
         <span className="h-3 w-3 animate-spin rounded-full border-2 border-[#C59449] border-t-transparent" />
-        翻开下一页手账…
+        {t('翻开下一页手账…', 'Turning the ledger page…')}
       </div>
     </div>
   );
@@ -86,6 +87,7 @@ import {
   type EndingGalleryStore,
 } from './data/endingGallery';
 import { getTechModifiers } from './data/techTree';
+import { useLanguage } from './i18n';
 import {
   audioEngine,
   selectMoodForState,
@@ -105,6 +107,7 @@ function initGameState() {
 }
 
 export function App() {
+  const { isEn, t } = useLanguage();
   const [state, dispatch] = useReducer(gameReducer, undefined, initGameState);
   const [showTitle, setShowTitle] = useState(true);
   const [openModeSelectOnTitle, setOpenModeSelectOnTitle] = useState(false);
@@ -498,24 +501,61 @@ export function App() {
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-5 w-5 text-amber-300" />
                 <h2 className="font-storybook text-base font-black sm:text-lg">
-                  📢 第 {state.turn} 个月来临 · 年终考核终极预警！
+                  {isEn
+                    ? `📢 Month ${state.turn} Alert · Year-End KPI Review!`
+                    : `📢 第 ${state.turn} 个月来临 · 年终考核终极预警！`}
                 </h2>
               </div>
               <span className="rounded-full border border-amber-300 bg-[#322318] px-2.5 py-0.5 text-[10px] font-black text-amber-200">
-                FY{Math.ceil(state.turn / 12)} 岁末大考
+                {isEn
+                  ? `FY${Math.ceil(state.turn / 12)} Review`
+                  : `FY${Math.ceil(state.turn / 12)} 岁末大考`}
               </span>
             </div>
             <div className="space-y-4 bg-[#FAF3E0] p-5">
               <p className="text-sm font-bold leading-relaxed text-[#322318]">
-                本月（第 <strong className="text-[#9B2C2C]">{state.turn}</strong> 月）结束后，集团董事会将立刻开展{' '}
-                <strong>第 {Math.ceil(state.turn / 12)} 财年年终考核清算</strong>！届时公司内部考核分必须达到{' '}
-                <strong className="text-[#9B2C2C]">{annualKpiTarget} 分以上</strong>
-                {annualKpiTarget < 60 ? '（已享【体外资金池套利】考核线降至 40）' : ''}，否则将被认定考核不达标、当场就地免职！
+                {isEn ? (
+                  <>
+                    At the end of Month{' '}
+                    <strong className="text-[#9B2C2C]">{state.turn}</strong>,
+                    the Group Board will conduct the{' '}
+                    <strong>
+                      FY{Math.ceil(state.turn / 12)} Annual KPI Review
+                    </strong>
+                    ! Your Internal KPI must reach at least{' '}
+                    <strong className="text-[#9B2C2C]">
+                      {annualKpiTarget} pts
+                    </strong>
+                    {annualKpiTarget < 60
+                      ? ' (lowered to 40 by Shadow Pool Arbitrage)'
+                      : ''}
+                    , or you will be dismissed on the spot!
+                  </>
+                ) : (
+                  <>
+                    本月（第{' '}
+                    <strong className="text-[#9B2C2C]">{state.turn}</strong>{' '}
+                    月）结束后，集团董事会将立刻开展{' '}
+                    <strong>
+                      第 {Math.ceil(state.turn / 12)} 财年年终考核清算
+                    </strong>
+                    ！届时公司内部考核分必须达到{' '}
+                    <strong className="text-[#9B2C2C]">
+                      {annualKpiTarget} 分以上
+                    </strong>
+                    {annualKpiTarget < 60
+                      ? '（已享【体外资金池套利】考核线降至 40）'
+                      : ''}
+                    ，否则将被认定考核不达标、当场就地免职！
+                  </>
+                )}
               </p>
 
               <div className="flex items-center justify-between rounded-2xl border-2 border-[#322318] bg-[#F5EAD2] px-4 py-3">
                 <div>
-                  <div className="text-xs font-bold text-[#664F3B]">当前内部考核分</div>
+                  <div className="text-xs font-bold text-[#664F3B]">
+                    {t('当前内部考核分', 'Current Internal KPI')}
+                  </div>
                   <div
                     className={`mt-0.5 text-2xl font-black tabular-nums ${
                       state.metrics.kpi >= annualKpiTarget ? 'text-[#1F5447]' : 'text-[#9B2C2C]'
@@ -527,12 +567,17 @@ export function App() {
                 <div className="text-right text-xs font-black">
                   {state.metrics.kpi >= annualKpiTarget ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#E7F4EE] px-3 py-1 text-[#1F5447]">
-                      ✓ 暂处及格线以上（仍谨防扣分）
+                      {t(
+                        '✓ 暂处及格线以上（仍谨防扣分）',
+                        '✓ Above pass line (watch for deductions)',
+                      )}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2EE] px-3 py-1 text-[#9B2C2C]">
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      尚差 {annualKpiTarget - state.metrics.kpi} 分！务必抢救考核分！
+                      {isEn
+                        ? `Short by ${annualKpiTarget - state.metrics.kpi} pts! Boost KPI now!`
+                        : `尚差 ${annualKpiTarget - state.metrics.kpi} 分！务必抢救考核分！`}
                     </span>
                   )}
                 </div>
@@ -540,12 +585,32 @@ export function App() {
 
               {state.turn === 24 && (
                 <div className="rounded-xl border-2 border-[#C59449] bg-[#FEF5E2] p-3 text-xs font-bold leading-relaxed text-[#6B3E12]">
-                  📦 <strong>第 24 月终局未完工项目结算提示：</strong>本月末进入最终 24 月大结算时，尚未验收的在建项目若进度<strong>严格超过 80%（&gt;80%）</strong>，系统将按当前进度比例结算项目利润计入期末现金；进度 <strong>≤ 80%</strong> 的项目不予结算！请合理调配人手冲刺关键节点。
+                  {isEn ? (
+                    <>
+                      📦 <strong>Month 24 Finale Pro-Rata Settlement:</strong>{' '}
+                      Unfinished projects with progress{' '}
+                      <strong>strictly above 80% (&gt;80%)</strong> at Month 24
+                      settlement will pay out pro-rata profit into final cash;
+                      projects at <strong>≤ 80%</strong> pay nothing. Plan your
+                      final sprint wisely!
+                    </>
+                  ) : (
+                    <>
+                      📦 <strong>第 24 月终局未完工项目结算提示：</strong>
+                      本月末进入最终 24 月大结算时，尚未验收的在建项目若进度
+                      <strong>严格超过 80%（&gt;80%）</strong>
+                      ，系统将按当前进度比例结算项目利润计入期末现金；进度{' '}
+                      <strong>≤ 80%</strong> 的项目不予结算！请合理调配人手冲刺关键节点。
+                    </>
+                  )}
                 </div>
               )}
 
               <div className="rounded-xl border border-[#322318]/25 bg-white/90 p-3 text-xs font-bold text-[#5C4532]">
-                💡 冲刺贴士：优先交付【内部考核单】、与母公司开会疏通（+5 考核）、善用【书记的规劝】豁免合规考核扣减，避免审计爆雷扣分！
+                {t(
+                  '💡 冲刺贴士：优先交付【内部考核单】、与母公司开会疏通（+5 考核）、善用【书记的规劝】豁免合规考核扣减，避免审计爆雷扣分！',
+                  '💡 Tip: Prioritize Group Directives, hold HQ Alignment Meetings (+5 KPI), use Secretary’s Pep Talk to waive compliance KPI penalties, and avoid audit blow-ups!',
+                )}
               </div>
 
               <div className="flex justify-end">
@@ -557,7 +622,10 @@ export function App() {
                   }}
                   className="victorian-primary-btn px-7 py-2.5 text-sm"
                 >
-                  收到预警，全力迎战年终考核！
+                  {t(
+                    '收到预警，全力迎战年终考核！',
+                    'Understood — Prepare for Year-End Review!',
+                  )}
                 </button>
               </div>
             </div>

@@ -27,6 +27,15 @@ import {
   getTechModifiers,
   TECH_NODE_MAP,
 } from '../data/techTree';
+import { formatMoney, getLanguage, isEn, L } from '../i18n';
+import {
+  getBuffItemLocalized,
+  localizeAnnualBonusOptions,
+  localizeCompetitorName,
+  localizeEventCard,
+  localizeMidMonthEvent,
+  localizeProjectDisplay,
+} from '../i18n/localize';
 import type {
   BudgetTier,
   BuffItemId,
@@ -65,19 +74,46 @@ export function normalizeCompanyName(raw?: string): string {
 export const HR_REROLL_COST = 15; // 高阶猎头专场重抽成本：15万（发3张牌且100%过滤管培生与摸鱼新人）
 export const FDE_TRAINING_COST = 30; // FDE 培养成本：30万
 
-const PR_PROMOTION_FLAVOR_POOL = [
-  '受邀在维港科技峰会发表主题演讲，会后微信加上了十几位甲方信息总监！',
-  '带队参加人工智能创新展并接受科技媒体专访，公司品牌曝光度大涨！',
-  '在政企客户闭门沙龙上分享实战避坑指南，口碑在圈内迅速传开！',
-  '联合行业协会举办技术开放日并发布白皮书，赢得一众甲方点赞！',
+const PR_PROMOTION_FLAVOR_POOL: { zh: string; en: string }[] = [
+  {
+    zh: '受邀在维港科技峰会发表主题演讲，会后微信加上了十几位甲方信息总监！',
+    en: 'Delivered a keynote at the Victoria Harbour Tech Summit and collected a dozen client CIOs on LinkedIn!',
+  },
+  {
+    zh: '带队参加人工智能创新展并接受科技媒体专访，公司品牌曝光度大涨！',
+    en: 'Led the team at the AI Innovation Expo and landed a tech-media feature interview — brand buzz surged!',
+  },
+  {
+    zh: '在政企客户闭门沙龙上分享实战避坑指南，口碑在圈内迅速传开！',
+    en: 'Shared battle-tested war stories at a closed-door enterprise salon — word of mouth spread fast!',
+  },
+  {
+    zh: '联合行业协会举办技术开放日并发布白皮书，赢得一众甲方点赞！',
+    en: 'Co-hosted a Tech Open Day and published a whitepaper with the industry guild — clients loved it!',
+  },
 ];
 
-const BEGGING_FLAVOR_POOL = [
-  '找集团信息化兄弟单位凑了笔“联合预研共建费”，附赠对方处长一顿吐槽。',
-  '向科创中心申请到一笔小微数字化示范应急补贴，财务笑得合不拢嘴。',
-  '靠老同事关系接了个加急架构咨询私活，周末两天手搓 80 页 PPT 落袋！',
-  '把闲置测试机柜租给隔壁创业团队跑模型测试，赚了笔零花钱。',
-  '在集团季度预算评审会上声泪俱下哭穷半小时，总部特批了一笔周转金。',
+const BEGGING_FLAVOR_POOL: { zh: string; en: string }[] = [
+  {
+    zh: '找集团信息化兄弟单位凑了笔“联合预研共建费”，附赠对方处长一顿吐槽。',
+    en: 'Scrounged a "joint R&D co-funding grant" from a sister Group IT unit — along with a 40-minute rant from their director.',
+  },
+  {
+    zh: '向科创中心申请到一笔小微数字化示范应急补贴，财务笑得合不拢嘴。',
+    en: 'Scored an emergency SME digital-transformation grant from the Innovation Hub — Finance is grinning ear to ear.',
+  },
+  {
+    zh: '靠老同事关系接了个加急架构咨询私活，周末两天手搓 80 页 PPT 落袋！',
+    en: 'Called in an old favor for a rush architecture advisory gig — cranked out an 80-slide deck over the weekend!',
+  },
+  {
+    zh: '把闲置测试机柜租给隔壁创业团队跑模型测试，赚了笔零花钱。',
+    en: 'Subleased idle test racks to the startup next door for model training — easy pocket money.',
+  },
+  {
+    zh: '在集团季度预算评审会上声泪俱下哭穷半小时，总部特批了一笔周转金。',
+    en: 'Delivered a tear-jerking 30-minute poverty pitch at Group Budget Review — HQ wired an emergency bridge fund.',
+  },
 ];
 
 export type GameAction =
@@ -213,8 +249,11 @@ export function createInitialGameState(
     },
     auditRisks: [
       createAuditRisk(
-        '前任留下的历史招待费单据缺验收人签字',
-        '前任历史遗留',
+        L(
+          '前任留下的历史招待费单据缺验收人签字',
+          'Legacy hospitality receipts left by predecessor missing approver signature',
+        ),
+        L('前任历史遗留', 'Predecessor Legacy'),
         'LOW',
         1,
         8,
@@ -362,13 +401,22 @@ function recomputeSettlementEnding(
 
   if ((nextState.lowComplianceStreak ?? 0) >= 2 && !mods.immuneAuditMeltdown) {
     ending = 'AUDIT_MELTDOWN';
-    endingReason = `审计合规值连续 2 个回合不满 20 分（当前 ${nextState.metrics.compliance}/100），触发“审计熔断”，公司业务被紧急叫停并移交集团调查！`;
+    endingReason = L(
+      `审计合规值连续 2 个回合不满 20 分（当前 ${nextState.metrics.compliance}/100），触发“审计熔断”，公司业务被紧急叫停并移交集团调查！`,
+      `Audit Compliance stayed below 20 for 2 consecutive months (now ${nextState.metrics.compliance}/100), triggering an "Audit Meltdown" — operations frozen and handed to Group Investigation!`,
+    );
   } else if (nextState.negativeCashStreak >= mods.bankruptStreakLimit) {
     ending = 'BANKRUPT';
-    endingReason = `账面现金连续 ${mods.bankruptStreakLimit} 个回合为负（当前 ${nextState.metrics.cash}万），发不出工资与供应商货款，触发资金链断裂破产！`;
+    endingReason = L(
+      `账面现金连续 ${mods.bankruptStreakLimit} 个回合为负（当前 ${nextState.metrics.cash}万），发不出工资与供应商货款，触发资金链断裂破产！`,
+      `Cash remained negative for ${mods.bankruptStreakLimit} consecutive months (now ${formatMoney(nextState.metrics.cash, 'en')}) — unable to cover payroll or vendors, triggering insolvency!`,
+    );
   } else if (isYearEnd && yearEndKpi < mods.annualKpiTarget) {
     ending = 'KPI_DISMISSED';
-    endingReason = `第 ${fiscalYear} 财年末内部考核分仅 ${yearEndKpi}/100（未达及格线 ${mods.annualKpiTarget} 分），董事会宣布考核不达标就地免职！`;
+    endingReason = L(
+      `第 ${fiscalYear} 财年末内部考核分仅 ${yearEndKpi}/100（未达及格线 ${mods.annualKpiTarget} 分），董事会宣布考核不达标就地免职！`,
+      `FY${fiscalYear} year-end KPI was only ${yearEndKpi}/100 (below the ${mods.annualKpiTarget} passing bar) — the Board voted for immediate dismissal!`,
+    );
   } else if (settledTurn >= nextState.maxTurns) {
     const evalRes = evaluateFinalRun(nextState);
     ending = evalRes.ending.type;
@@ -484,8 +532,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     if (action.addSampleRisk) {
       nextRisks.push(
         createAuditRisk(
-          '调试注入：未走比价流程的紧急硬件采购单',
-          'Debug 控制台',
+          L(
+            '调试注入：未走比价流程的紧急硬件采购单',
+            'Debug: Unquoted urgent hardware PO bypassing tender',
+          ),
+          L('Debug 控制台', 'Debug Console'),
           'MEDIUM',
           state.turn,
           14,
@@ -568,7 +619,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             }
           : s,
       );
-      outcomeNote = `已同意调薪至 ${req.proposedSalary}万/月（+${req.raisePct}%）！未来 6 个月不再要求加薪，全员士气 +2。`;
+      outcomeNote = L(
+        `已同意调薪至 ${req.proposedSalary}万/月（+${req.raisePct}%）！未来 6 个月不再要求加薪，全员士气 +2。`,
+        `Raise approved to ${formatMoney(req.proposedSalary, 'en')}/mo (+${req.raisePct}%)! Locked in for 6 months; team Morale +2.`,
+      );
     } else {
       const staffMember = nextStaff.find((s) => s.id === req.staffId);
       const nextRefusalCount = (staffMember?.raiseRefusalCount ?? 0) + 1;
@@ -592,8 +646,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             : s,
         );
         outcomeNote = starterStays
-          ? `虽然婉拒加薪，但创始元老 ${req.staffName} 与公司共进退（士气归零前绝不离职），决定继续留守！（3 个月后再次评估）`
-          : `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥${techMods.moraleQuitShieldThreshold}），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`;
+          ? L(
+              `虽然婉拒加薪，但创始元老 ${req.staffName} 与公司共进退（士气归零前绝不离职），决定继续留守！（3 个月后再次评估）`,
+              `Raise declined, but founding veteran ${req.staffName} stands by the company until Morale hits 0 and chose to stay! (Next review in 3 mo)`,
+            )
+          : L(
+              `虽然婉拒加薪，但因公司士气高达 ${nextMetrics.morale}（≥${techMods.moraleQuitShieldThreshold}），${req.staffName} 感念团队氛围决定留守！（3 个月后再次评估）`,
+              `Raise declined, but with company Morale at ${nextMetrics.morale} (≥${techMods.moraleQuitShieldThreshold}), ${req.staffName} stayed for the culture! (Next review in 3 mo)`,
+            );
       } else {
         const mustQuit = nextRefusalCount >= 2;
         const quitRoll = mustQuit || Math.random() < 0.35; // 30-40% 离职率，第二次必离职
@@ -607,8 +667,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           }));
           nextMetrics.morale = clampMetric(nextMetrics.morale - 4);
           outcomeNote = mustQuit
-            ? `已连续两次拒绝调薪，${req.staffName} 失望离职（士气 -4）！`
-            : `婉拒加薪触发离职概率，${req.staffName} 递交辞呈离开公司（士气 -4）！`;
+            ? L(
+                `已连续两次拒绝调薪，${req.staffName} 失望离职（士气 -4）！`,
+                `Declined twice in a row — ${req.staffName} resigned in disappointment (Morale -4)!`,
+              )
+            : L(
+                `婉拒加薪触发离职概率，${req.staffName} 递交辞呈离开公司（士气 -4）！`,
+                `Declining the raise triggered a quit roll — ${req.staffName} handed in their resignation (Morale -4)!`,
+              );
         } else {
           newStatus = 'REFUSED_STAYED';
           nextStaff = nextStaff.map((s) =>
@@ -621,7 +687,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 }
               : s,
           );
-          outcomeNote = `${req.staffName} 虽略有失落但暂且留下（3 个月后将再次提出加薪，若再次拒绝将必定离职！）。`;
+          outcomeNote = L(
+            `${req.staffName} 虽略有失落但暂且留下（3 个月后将再次提出加薪，若再次拒绝将必定离职！）。`,
+            `${req.staffName} is disappointed but staying for now (will ask again in 3 mo — a second refusal guarantees resignation!).`,
+          );
         }
       }
     }
@@ -698,14 +767,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       nextMetrics.morale = clampMetric(nextMetrics.morale + 1);
       nextStats.traineesPromotedCount =
         (nextStats.traineesPromotedCount ?? 0) + 1;
-      outcomeNote = `已批准转正！${req.staffName} 晋升正式员工，能力跃升至 ${req.proposedEfficiency}（+35），月薪调整至 ${req.proposedSalary}万/月（团队士气 +1）。`;
+      outcomeNote = L(
+        `已批准转正！${req.staffName} 晋升正式员工，能力跃升至 ${req.proposedEfficiency}（+35），月薪调整至 ${req.proposedSalary}万/月（团队士气 +1）。`,
+        `Promotion approved! ${req.staffName} is now full-time — Eff jumped to ${req.proposedEfficiency} (+35), salary ${formatMoney(req.proposedSalary, 'en')}/mo (Morale +1).`,
+      );
       nextHrEvents.push({
         id: `hr_trainee_promo_${req.staffId}_${report.settledTurn}`,
         staffName: req.staffName,
         role: req.role,
         kind: 'TRAINEE_PROMOTED',
-        title: `🎓 管培生转正：${req.staffName} 晋升正式员工！`,
-        detail: `老板亲自批准转正！能力提升至 ${req.proposedEfficiency}，月薪调整至 ${req.proposedSalary}万/月。`,
+        title: L(
+          `🎓 管培生转正：${req.staffName} 晋升正式员工！`,
+          `🎓 Trainee Promoted: ${req.staffName} Converted to Full-Time!`,
+        ),
+        detail: L(
+          `老板亲自批准转正！能力提升至 ${req.proposedEfficiency}，月薪调整至 ${req.proposedSalary}万/月。`,
+          `Approved by the CEO! Eff raised to ${req.proposedEfficiency}, salary adjusted to ${formatMoney(req.proposedSalary, 'en')}/mo.`,
+        ),
         tone: 'positive',
       });
     } else {
@@ -718,7 +796,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             }
           : s,
       );
-      outcomeNote = `已决定暂不转正，${req.staffName} 继续维持管培生身份与原薪资（${req.currentSalary}万/月）现状。`;
+      outcomeNote = L(
+        `已决定暂不转正，${req.staffName} 继续维持管培生身份与原薪资（${req.currentSalary}万/月）现状。`,
+        `Kept as trainee — ${req.staffName} stays on current trainee terms (${formatMoney(req.currentSalary, 'en')}/mo).`,
+      );
     }
 
     const nextHistory = state.history.map((h, i) =>
@@ -758,7 +839,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     const report = state.pendingReport;
     const dec = report.annualBonusDecision!;
-    const options = buildAnnualBonusOptions(dec.totalPayroll);
+    const options = localizeAnnualBonusOptions(
+      buildAnnualBonusOptions(dec.totalPayroll),
+      getLanguage(),
+    );
     const chosen = options.find((o) => o.id === action.optionId);
     if (!chosen) return state;
 
@@ -787,11 +871,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       prevMonthCash: fs.prevMonthCash,
     });
 
-    const outcomeNote = `已拍板【${chosen.stampText}】：支出 ${chosen.cashCost}万，士气 ${
-      chosen.moraleDelta >= 0 ? '+' : ''
-    }${chosen.moraleDelta}${
-      chosen.reputationDelta > 0 ? `，口碑 +${chosen.reputationDelta}` : ''
-    }`;
+    const outcomeNote = L(
+      `已拍板【${chosen.stampText}】：支出 ${chosen.cashCost}万，士气 ${
+        chosen.moraleDelta >= 0 ? '+' : ''
+      }${chosen.moraleDelta}${
+        chosen.reputationDelta > 0 ? `，口碑 +${chosen.reputationDelta}` : ''
+      }`,
+      `Decided [${chosen.stampText}]: spent ${formatMoney(chosen.cashCost, 'en')}, Morale ${
+        chosen.moraleDelta >= 0 ? '+' : ''
+      }${chosen.moraleDelta}${
+        chosen.reputationDelta > 0 ? `, Rep +${chosen.reputationDelta}` : ''
+      }`,
+    );
 
     const nextHistory = state.history.map((h, i) =>
       i === state.history.length - 1
@@ -899,6 +990,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         );
       }
 
+      const locTarget = localizeMidMonthEvent(target, getLanguage());
       let plantedRisk = false;
       if (
         target.auditRiskTitle &&
@@ -908,8 +1000,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         plantedRisk = true;
         nextRisks.push(
           createAuditRisk(
-            target.auditRiskTitle,
-            `月中抉择《${target.title}》`,
+            locTarget.auditRiskTitle ?? target.auditRiskTitle,
+            L(
+              `月中抉择《${target.title}》`,
+              `Mid-Month Decision "${locTarget.title}"`,
+            ),
             'MEDIUM',
             report.settledTurn,
             14,
@@ -921,23 +1016,41 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const effectSummary =
         target.kind === 'EXTRA_EXPENSE_MORALE'
-          ? `批准福利支出 ${target.cashDelta}万，团队士气 +${target.moraleDelta ?? 0}`
-          : `收下额外收入 +${target.cashDelta}万，审计合规 ${target.complianceDelta ?? 0}${
-              plantedRisk ? '（⚠️ 后台埋入 1 条审计隐患）' : ''
-            }`;
+          ? L(
+              `批准福利支出 ${target.cashDelta}万，团队士气 +${target.moraleDelta ?? 0}`,
+              `Approved welfare spend ${formatMoney(target.cashDelta, 'en')}, team Morale +${target.moraleDelta ?? 0}`,
+            )
+          : L(
+              `收下额外收入 +${target.cashDelta}万，审计合规 ${target.complianceDelta ?? 0}${
+                plantedRisk ? '（⚠️ 后台埋入 1 条审计隐患）' : ''
+              }`,
+              `Pocketed extra income +${formatMoney(target.cashDelta, 'en')}, Compliance ${target.complianceDelta ?? 0}${
+                plantedRisk ? ' (⚠️ 1 audit risk planted)' : ''
+              }`,
+            );
 
       nextLogs.push({
         day: target.day,
-        title: `月中抉择【接受】：${target.title}`,
+        title: L(
+          `月中抉择【接受】：${target.title}`,
+          `Mid-Month [Accepted]: ${locTarget.title}`,
+        ),
         detail: effectSummary,
         tone: target.cashDelta >= 0 ? 'income' : 'expense',
         cashDelta: target.cashDelta,
       });
     } else {
+      const locTarget = localizeMidMonthEvent(target, getLanguage());
       nextLogs.push({
         day: target.day,
-        title: `月中抉择【婉拒】：${target.title}`,
-        detail: '坚持稳健原则婉拒提案，财务与指标无变动',
+        title: L(
+          `月中抉择【婉拒】：${target.title}`,
+          `Mid-Month [Declined]: ${locTarget.title}`,
+        ),
+        detail: L(
+          '坚持稳健原则婉拒提案，财务与指标无变动',
+          'Played it safe and declined — no impact on cash or metrics.',
+        ),
         tone: 'progress',
       });
     }
@@ -1330,6 +1443,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const won = Math.random() * 100 < bid.finalRate;
         if (!won) {
           const bidFee = state.metrics.cash >= 2 ? 2 : 0;
+          const compNameLoc = localizeCompetitorName(
+            opp.competitorName,
+            getLanguage(),
+          );
           return {
             ...state,
             metrics: {
@@ -1341,7 +1458,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 ? {
                     ...o,
                     decision: 'BID_LOST',
-                    lastBidRollNote: `综合中标率 ${bid.finalRate}%，惜败于「${opp.competitorName ?? '强劲对手'}」（损耗标书费 ${bidFee}万）`,
+                    lastBidRollNote: L(
+                      `综合中标率 ${bid.finalRate}%，惜败于「${opp.competitorName ?? '强劲对手'}」（损耗标书费 ${bidFee}万）`,
+                      `Win rate ${bid.finalRate}% — narrowly lost to "${compNameLoc ?? 'a strong rival'}" (bid fee ${formatMoney(bidFee, 'en')})`,
+                    ),
                   }
                 : o,
             ),
@@ -1369,7 +1489,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
 
       const winNote = opp.hasCompetitor
-        ? `综合中标率 ${calculateEffectiveBidWinRate(opp, state.metrics, state.staff, state.unlockedTechIds).finalRate}%，力压「${opp.competitorName ?? '竞对'}」成功中标！`
+        ? (() => {
+            const winRate = calculateEffectiveBidWinRate(
+              opp,
+              state.metrics,
+              state.staff,
+              state.unlockedTechIds,
+            ).finalRate;
+            const compNameLoc = localizeCompetitorName(
+              opp.competitorName,
+              getLanguage(),
+            );
+            return L(
+              `综合中标率 ${winRate}%，力压「${opp.competitorName ?? '竞对'}」成功中标！`,
+              `Win rate ${winRate}% — outbid "${compNameLoc ?? 'the competition'}" to win the contract!`,
+            );
+          })()
         : undefined;
 
       return {
@@ -1894,37 +2029,60 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         state.unlockedTechIds,
       );
 
+      const lang = getLanguage();
+      const locEvent = localizeEventCard(state.currentEvent, lang);
+      const locOption =
+        locEvent.options.find((o) => o.id === option.id) ?? option;
+
       const nextMetrics = applyMetricDelta(state.metrics, effectiveEffects);
       const summaryLines: string[] = [];
 
       if (effectiveEffects.cash) {
         summaryLines.push(
-          `账面现金 ${effectiveEffects.cash > 0 ? '+' : ''}${effectiveEffects.cash}万`,
+          L(
+            `账面现金 ${effectiveEffects.cash > 0 ? '+' : ''}${effectiveEffects.cash}万`,
+            `Cash ${formatMoney(effectiveEffects.cash, 'en', { signed: true })}`,
+          ),
         );
       }
       if (effectiveEffects.kpi) {
         summaryLines.push(
-          `内部考核 ${effectiveEffects.kpi > 0 ? '+' : ''}${effectiveEffects.kpi}`,
+          L(
+            `内部考核 ${effectiveEffects.kpi > 0 ? '+' : ''}${effectiveEffects.kpi}`,
+            `Internal KPI ${effectiveEffects.kpi > 0 ? '+' : ''}${effectiveEffects.kpi}`,
+          ),
         );
       }
       if (effectiveEffects.compliance) {
         summaryLines.push(
-          `审计合规 ${effectiveEffects.compliance > 0 ? '+' : ''}${effectiveEffects.compliance}`,
+          L(
+            `审计合规 ${effectiveEffects.compliance > 0 ? '+' : ''}${effectiveEffects.compliance}`,
+            `Compliance ${effectiveEffects.compliance > 0 ? '+' : ''}${effectiveEffects.compliance}`,
+          ),
         );
       }
       if (effectiveEffects.morale) {
         summaryLines.push(
-          `团队士气 ${effectiveEffects.morale > 0 ? '+' : ''}${effectiveEffects.morale}`,
+          L(
+            `团队士气 ${effectiveEffects.morale > 0 ? '+' : ''}${effectiveEffects.morale}`,
+            `Team Morale ${effectiveEffects.morale > 0 ? '+' : ''}${effectiveEffects.morale}`,
+          ),
         );
       }
       if (effectiveEffects.reputation) {
         summaryLines.push(
-          `市场口碑 ${effectiveEffects.reputation > 0 ? '+' : ''}${effectiveEffects.reputation}`,
+          L(
+            `市场口碑 ${effectiveEffects.reputation > 0 ? '+' : ''}${effectiveEffects.reputation}`,
+            `Reputation ${effectiveEffects.reputation > 0 ? '+' : ''}${effectiveEffects.reputation}`,
+          ),
         );
       }
       if (effectiveEffects.bossHp) {
         summaryLines.push(
-          `领导精力 ${effectiveEffects.bossHp > 0 ? '+' : ''}${effectiveEffects.bossHp} HP`,
+          L(
+            `领导精力 ${effectiveEffects.bossHp > 0 ? '+' : ''}${effectiveEffects.bossHp} HP`,
+            `CEO Stamina ${effectiveEffects.bossHp > 0 ? '+' : ''}${effectiveEffects.bossHp} HP`,
+          ),
         );
       }
 
@@ -1933,12 +2091,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
       const nextInventory = { ...state.buffInventory };
       if (option.grantBuff) {
+        const buffName = getBuffItemLocalized(option.grantBuff, lang).name;
         if (nextInventory[option.grantBuff] < MAX_BUFF_STACK) {
           nextInventory[option.grantBuff] += 1;
-          summaryLines.push(`获得道具【${BUFF_ITEMS[option.grantBuff].name}】×1`);
+          summaryLines.push(
+            L(`获得道具【${buffName}】×1`, `Received Item [${buffName}] ×1`),
+          );
         } else {
           summaryLines.push(
-            `道具【${BUFF_ITEMS[option.grantBuff].name}】库存已满（上限 ${MAX_BUFF_STACK}）`,
+            L(
+              `道具【${buffName}】库存已满（上限 ${MAX_BUFF_STACK}）`,
+              `Item [${buffName}] inventory full (max ${MAX_BUFF_STACK})`,
+            ),
           );
         }
       }
@@ -1955,8 +2119,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         plantedRisk = true;
         nextRisks.push(
           createAuditRisk(
-            option.auditRiskDraft.title,
-            `突发事件《${state.currentEvent.title}》`,
+            locOption.auditRiskDraft?.title ?? option.auditRiskDraft.title,
+            L(
+              `突发事件《${state.currentEvent.title}》`,
+              `Event "${locEvent.title}"`,
+            ),
             option.auditRiskDraft.severity,
             state.turn,
             option.auditRiskDraft.compliancePenalty,
@@ -1964,7 +2131,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             option.auditRiskDraft.kpiPenalty,
           ),
         );
-        summaryLines.push('⚠️ 后台台账似乎多了一条未闭环隐患…');
+        summaryLines.push(
+          L(
+            '⚠️ 后台台账似乎多了一条未闭环隐患…',
+            '⚠️ A new unresolved audit risk quietly appeared on the ledger…',
+          ),
+        );
       }
 
       const nextStats = {
@@ -1994,7 +2166,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
         summaryLines.push(
-          `🚑 领导精力跌破 0！立刻送医救治（支付医药费 -${medFee}万，不扣考核），本回合所有领导行动中止！`,
+          L(
+            `🚑 领导精力跌破 0！立刻送医救治（支付医药费 -${medFee}万，不扣考核），本回合所有领导行动中止！`,
+            `🚑 CEO Stamina dropped below 0! Rushed to the ER (medical bill -${formatMoney(medFee, 'en')}, no KPI hit) — all remaining CEO actions this month forfeited!`,
+          ),
         );
       }
 
@@ -2007,8 +2182,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         bossHospitalizedThisTurn: nextHospitalizedThisTurn,
         selectedEventOptionId: option.id,
         lastEventResult: {
-          optionLabel: option.label,
-          stampText: option.stampText,
+          optionLabel: locOption.label,
+          stampText: locOption.stampText,
           stampTone: option.stampTone,
           summaryLines,
           plantedRisk,
@@ -2093,6 +2268,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             (p) => p.id === action.targetProjectId && p.category !== 'OUTSOURCING',
           );
           if (!target) return state;
+          const tName = isEn()
+            ? localizeProjectDisplay(target, 'en').name
+            : target.name;
           const cost = hpCost(30);
           const gain = mods.firefightProgressBonus;
           rawHpAfterAction = nextMetrics.bossHp - cost;
@@ -2112,9 +2290,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 }
               : p,
           );
-          logTitle = '亲自下场救火';
-          logSummary = `通宵改代码盯现场（-${cost} HP），《${target.name}》进度强行 +${gain}%（本月无视硬门槛卡壳）！`;
-          stampText = '亲自救火';
+          logTitle = L('亲自下场救火', 'Hands-On Firefighting');
+          logSummary = L(
+            `通宵改代码盯现场（-${cost} HP），《${target.name}》进度强行 +${gain}%（本月无视硬门槛卡壳）！`,
+            `Pulled an all-nighter coding on-site (-${cost} HP): "${tName}" progress forced +${gain}% (bypasses hard role gate this month)!`,
+          );
+          stampText = L('亲自救火', 'RESCUED');
           stampTone = 'amber';
           break;
         }
@@ -2128,9 +2309,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             nextMetrics.maxBossHp,
           );
           nextHeadhuntNext = true;
-          logTitle = '市场寻才挖角';
-          logSummary = `约圈内高手喝手冲咖啡画愿景（-${cost} HP）：下回合招聘抽卡增至 3 张，并提升 FDE 金卡出现概率（不保证必出）！`;
-          stampText = '慧眼寻才';
+          logTitle = L('市场寻才挖角', 'Executive Headhunting');
+          logSummary = L(
+            `约圈内高手喝手冲咖啡画愿景（-${cost} HP）：下回合招聘抽卡增至 3 张，并提升 FDE 金卡出现概率（不保证必出）！`,
+            `Pitched the grand vision over pour-over coffee (-${cost} HP): next month's hiring pool expands to 3 cards with boosted FDE Gold-Card odds!`,
+          );
+          stampText = L('慧眼寻才', 'SCOUTED');
           stampTone = 'green';
           break;
         }
@@ -2158,28 +2342,57 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             }
             const isHorse = Math.random() < 0.5;
             logTitle = isHorse
-              ? '商务接待失控 · 跑马地赛马豪赌！'
-              : '商务接待失控 · 维港 KTV 花天酒地！';
-            logSummary = `原本只是普通商务晚宴，结果被供应商拉去${
-              isHorse ? '跑马地包厢看赛马下注' : '高端 KTV 连唱带喝通宵'
-            }！花费 10万${
-              mods.vendorUpgradeNoPenalty
-                ? '（维港赌神护体：免扣合规！）'
-                : `，合规 -${compLoss}`
-            }；下月 100% 免疫“伙伴梦游”且外包项目成本额外 -${outPct}%！`;
-            stampText = isHorse ? '马场豪宴' : 'KTV狂欢';
+              ? L(
+                  '商务接待失控 · 跑马地赛马豪赌！',
+                  'Client Dinner Escalated · Happy Valley VIP Races!',
+                )
+              : L(
+                  '商务接待失控 · 维港 KTV 花天酒地！',
+                  'Client Dinner Escalated · Victoria Harbour KTV Binge!',
+                );
+            logSummary = L(
+              `原本只是普通商务晚宴，结果被供应商拉去${
+                isHorse ? '跑马地包厢看赛马下注' : '高端 KTV 连唱带喝通宵'
+              }！花费 10万${
+                mods.vendorUpgradeNoPenalty
+                  ? '（维港赌神护体：免扣合规！）'
+                  : `，合规 -${compLoss}`
+              }；下月 100% 免疫“伙伴梦游”且外包项目成本额外 -${outPct}%！`,
+              `What started as a routine dinner spiraled into ${
+                isHorse ? 'a Happy Valley VIP box betting spree' : 'an all-night luxury KTV marathon'
+              }! Spent ${formatMoney(10, 'en')}${
+                mods.vendorUpgradeNoPenalty
+                  ? ' (Harbour Gambler shield: 0 compliance hit!)'
+                  : `, Compliance -${compLoss}`
+              }; 100% immunity to partner slip-ups next month & extra -${outPct}% subcontracting cost!`,
+            );
+            stampText = isHorse
+              ? L('马场豪宴', 'VIP RACES')
+              : L('KTV狂欢', 'KTV NIGHT');
             stampTone = 'amber';
             specialModal = {
               title: logTitle,
               description: isHorse
-                ? `饭局喝到兴起，核心供应商老板非拉着你转战跑马地马场 VIP 包厢！账单飙升到 10 万，合作方拍胸脯保证下个月全力兜底、绝不梦游，并给外包单再让利 ${outPct}%！`
-                : `酒过三巡，生态伙伴硬拉着你转场高端 KTV 包房嗨歌到凌晨！账单飙至 10 万，酒桌上兄弟情拉满：下月完全杜绝伙伴梦游，外包成本再降 ${outPct}%！`,
+                ? L(
+                    `饭局喝到兴起，核心供应商老板非拉着你转战跑马地马场 VIP 包厢！账单飙升到 10 万，合作方拍胸脯保证下个月全力兜底、绝不梦游，并给外包单再让利 ${outPct}%！`,
+                    `Halfway through dinner, a key vendor boss dragged you to a Happy Valley VIP race box! The tab hit ${formatMoney(10, 'en')}, and they swore on their honor: zero partner slip-ups next month plus an extra ${outPct}% off subcontracting!`,
+                  )
+                : L(
+                    `酒过三巡，生态伙伴硬拉着你转场高端 KTV 包房嗨歌到凌晨！账单飙至 10 万，酒桌上兄弟情拉满：下月完全杜绝伙伴梦游，外包成本再降 ${outPct}%！`,
+                    `Three rounds in, your ecosystem partner dragged you to an upscale KTV suite until dawn! The bill hit ${formatMoney(10, 'en')}, cementing brotherhood: 0% partner slip-ups next month and -${outPct}% subcontracting cost!`,
+                  ),
               image: isHorse
                 ? 'images/actions/horse_racing.webp'
                 : 'images/actions/ktv_party.webp',
               effectsLine: mods.vendorUpgradeNoPenalty
-                ? `现金 -10万 ｜ 维港赌神免扣合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`
-                : `现金 -10万 ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
+                ? L(
+                    `现金 -10万 ｜ 维港赌神免扣合规 ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
+                    `Cash -${formatMoney(10, 'en')} | Harbour Gambler: 0 Compliance Loss | Next Mo: 100% Partner Shield & -${outPct}% Subcontracting`,
+                  )
+                : L(
+                    `现金 -10万 ｜ 合规 -${compLoss} ｜ 下月 100% 免疫梦游 & 外包成本 -${outPct}%`,
+                    `Cash -${formatMoney(10, 'en')} | Compliance -${compLoss} | Next Mo: 100% Partner Shield & -${outPct}% Subcontracting`,
+                  ),
             };
           } else {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 5);
@@ -2191,8 +2404,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             if (Math.random() < 0.16 * mods.eventRiskChanceMultiplier) {
               nextRisks.push(
                 createAuditRisk(
-                  '商务接待餐饮发票缺少参会人员清单',
-                  '商务接待',
+                  L(
+                    '商务接待餐饮发票缺少参会人员清单',
+                    'Business hospitality dining invoice missing attendee roster',
+                  ),
+                  L('商务接待', 'Client Hospitality'),
                   'LOW',
                   state.turn,
                   9,
@@ -2200,15 +2416,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                   3,
                 ),
               );
-              invoiceWarn = '（⚠️ 餐费发票清单略显潦草，埋入 1 条低危隐患）';
+              invoiceWarn = L(
+                '（⚠️ 餐费发票清单略显潦草，埋入 1 条低危隐患）',
+                ' (⚠️ Sloppy dining receipt planted 1 LOW audit risk)',
+              );
             }
-            logTitle = '商务接待';
-            logSummary = `消费 5万（不扣精力）：${
-              gainedCoupon
-                ? '获得【供应商友情折扣券】×1，'
-                : '（折扣券库存已满 3 张）'
-            }下月伙伴梦游概率大幅下降！${invoiceWarn}`;
-            stampText = '客情升温';
+            logTitle = L('商务接待', 'Client Hospitality');
+            logSummary = L(
+              `消费 5万（不扣精力）：${
+                gainedCoupon
+                  ? '获得【供应商友情折扣券】×1，'
+                  : '（折扣券库存已满 3 张）'
+              }下月伙伴梦游概率大幅下降！${invoiceWarn}`,
+              `Spent ${formatMoney(5, 'en')} (0 HP): ${
+                gainedCoupon
+                  ? 'gained [Vendor Friendship Coupon] ×1; '
+                  : '(Coupon stack full at 3) '
+              }partner slip-up risk sharply reduced next month!${invoiceWarn}`,
+            );
+            stampText = L('客情升温', 'WARM TIES');
             stampTone = 'green';
           }
           break;
@@ -2240,15 +2466,21 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           } else {
             nextMetrics.kpi = clampMetric(nextMetrics.kpi - 3);
           }
-          const flavor =
+          const flavorItem =
             BEGGING_FLAVOR_POOL[
               Math.floor(Math.random() * BEGGING_FLAVOR_POOL.length)
             ];
-          logTitle = '出去化缘';
-          logSummary = `${flavor} 凭借 ${state.metrics.reputation} 市场口碑化缘入账 +${gain}万（上限 ${mods.beggingCap} 万，${
-            hitRep ? '口碑 -2' : '考核 -3'
-          }，-${cost} HP）`;
-          stampText = '化缘成功';
+          const flavor = L(flavorItem.zh, flavorItem.en);
+          logTitle = L('出去化缘', 'Scrounge Bridge Funding');
+          logSummary = L(
+            `${flavor} 凭借 ${state.metrics.reputation} 市场口碑化缘入账 +${gain}万（上限 ${mods.beggingCap} 万，${
+              hitRep ? '口碑 -2' : '考核 -3'
+            }，-${cost} HP）`,
+            `${flavor} Leveraged ${state.metrics.reputation} Reputation to bring in +${formatMoney(gain, 'en')} (cap ${formatMoney(mods.beggingCap, 'en')}; ${
+              hitRep ? 'Rep -2' : 'KPI -3'
+            }, -${cost} HP)`,
+          );
+          stampText = L('化缘成功', 'FUNDED');
           stampTone = 'green';
           break;
         }
@@ -2264,13 +2496,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           const repGain = 3 + Math.floor(Math.random() * 4) + mods.prExtraReputation;
           nextMetrics.reputation = clampMetric(nextMetrics.reputation + repGain);
           nextStats.prCampaignCount = (nextStats.prCampaignCount ?? 0) + 1;
-          const flavor =
+          const flavorItem =
             PR_PROMOTION_FLAVOR_POOL[
               Math.floor(Math.random() * PR_PROMOTION_FLAVOR_POOL.length)
             ];
-          logTitle = '投身活动 · 企业宣传';
-          logSummary = `${flavor} 市场口碑 +${repGain}（消耗 ${cost} HP）`;
-          stampText = '宣传出圈';
+          const flavor = L(flavorItem.zh, flavorItem.en);
+          logTitle = L('投身活动 · 企业宣传', 'Industry PR & Brand Push');
+          logSummary = L(
+            `${flavor} 市场口碑 +${repGain}（消耗 ${cost} HP）`,
+            `${flavor} Market Reputation +${repGain} (-${cost} HP)`,
+          );
+          stampText = L('宣传出圈', 'VIRAL PR');
           stampTone = 'green';
           break;
         }
@@ -2288,16 +2524,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             nextMetrics.cash = roundMoney(nextMetrics.cash - 2);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + 2);
             nextMetrics.morale = clampMetric(nextMetrics.morale + 10);
-            logTitle = '休息变团建 · 全员聚餐！';
-            logSummary = `本想独自休息回血（+${recovered} HP），结果碰上同事下班顺手拉全员吃了顿海鲜大排档！花费 2万，团队士气大涨 +10！`;
-            stampText = '惊喜团建';
+            logTitle = L(
+              '休息变团建 · 全员聚餐！',
+              'Day Off Turned Team Feast!',
+            );
+            logSummary = L(
+              `本想独自休息回血（+${recovered} HP），结果碰上同事下班顺手拉全员吃了顿海鲜大排档！花费 2万，团队士气大涨 +10！`,
+              `Planned a quiet recharge (+${recovered} HP), bumped into the crew after work and treated everyone to a dai pai dong seafood feast! Spent ${formatMoney(2, 'en')}, Morale +10!`,
+            );
+            stampText = L('惊喜团建', 'TEAM FEAST');
             stampTone = 'green';
           } else {
             const moraleGain = 1 + Math.floor(Math.random() * 3);
             nextMetrics.morale = clampMetric(nextMetrics.morale + moraleGain);
-            logTitle = '闭关休息 / 摸鱼回血';
-            logSummary = `偷得浮生半日闲，精力恢复 +${recovered} HP；老板休假大家压力也小了，团队士气 +${moraleGain}！`;
-            stampText = '回血成功';
+            logTitle = L('闭关休息 / 摸鱼回血', 'Rest & Recharge');
+            logSummary = L(
+              `偷得浮生半日闲，精力恢复 +${recovered} HP；老板休假大家压力也小了，团队士气 +${moraleGain}！`,
+              `Took a well-earned breather (+${recovered} HP). With the boss offline, the whole office relaxed — Morale +${moraleGain}!`,
+            );
+            stampText = L('回血成功', 'RECHARGED');
             stampTone = 'green';
           }
           break;
@@ -2323,11 +2568,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             );
             nextMetrics.cash = roundMoney(nextMetrics.cash + inject);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + inject);
-            injectNote = ` 🎉 惊喜！集团领导心情大好，特批母公司专项注资 +${inject}万！`;
+            injectNote = L(
+              ` 🎉 惊喜！集团领导心情大好，特批母公司专项注资 +${inject}万！`,
+              ` 🎉 Bonus! HQ brass was in high spirits and approved a special capital injection of +${formatMoney(inject, 'en')}!`,
+            );
           }
-          logTitle = '和母公司开会疏通关系';
-          logSummary = `赴集团总部逐项汇报内控整改，审计合规 +10、内部考核 +${totalHqKpiGain}（消耗 ${cost} HP）。${injectNote}`;
-          stampText = injectNote ? '喜获注资' : '合规疏通';
+          logTitle = L('和母公司开会疏通关系', 'HQ Alignment & Lobbying');
+          logSummary = L(
+            `赴集团总部逐项汇报内控整改，审计合规 +10、内部考核 +${totalHqKpiGain}（消耗 ${cost} HP）。${injectNote}`,
+            `Briefed HQ on internal controls: Compliance +10, Internal KPI +${totalHqKpiGain} (-${cost} HP).${injectNote}`,
+          );
+          stampText = injectNote
+            ? L('喜获注资', 'HQ FUNDED')
+            : L('合规疏通', 'ALIGNED');
           stampTone = 'green';
           break;
         }
@@ -2350,7 +2603,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           nextLotteryUses += 1;
           nextStats.gamblingCount = (nextStats.gamblingCount ?? 0) + 1;
           const hpCostTag = isUnlimitedLottery
-            ? `公海赌王第 ${nextLotteryUses}/10 局 · 押注 ${stake}万 · 免体力免行动点`
+            ? L(
+                `公海赌王第 ${nextLotteryUses}/10 局 · 押注 ${stake}万 · 免体力免行动点`,
+                `High-Seas Hand ${nextLotteryUses}/10 · Stake ${formatMoney(stake, 'en')} · 0 HP / 0 AP`,
+              )
             : `-${cost} HP`;
           const roll = Math.random();
           // 经典/常规模式回归高风险赌博（0.5% 百倍 / 12% 翻倍 / 28% 保本 / 59.5% 亏光）；公海赌王保留原高爽感概率
@@ -2361,35 +2617,68 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             const jackpot = stake * 100;
             nextMetrics.cash = roundMoney(nextMetrics.cash + jackpot);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + jackpot);
-            logTitle = `挪用公款进入公海赌博（${stake}万注）· 世纪头奖！`;
-            logSummary = `逆天改命！${stake} 万本金在公海赌船狂赢 100 倍超级大满贯 +${jackpot}万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`;
-            stampText = '百倍神话';
+            logTitle = L(
+              `挪用公款进入公海赌博（${stake}万注）· 世纪头奖！`,
+              `Offshore Casino Cruise (${formatMoney(stake, 'en')} Stake) · 100x JACKPOT!`,
+            );
+            logSummary = L(
+              `逆天改命！${stake} 万本金在公海赌船狂赢 100 倍超级大满贯 +${jackpot}万！！财务连夜买断整栋写字楼（${hpCostTag}，合规 -5）！`,
+              `Against all odds! Your ${formatMoney(stake, 'en')} stake hit a 100x grand slam for +${formatMoney(jackpot, 'en')}!! Finance is buying the whole office tower tonight (${hpCostTag}, Compliance -5)!`,
+            );
+            stampText = L('百倍神话', '100x LEGEND');
             stampTone = 'green';
             specialModal = {
-              title: '🎰 世纪神迹！公海赌船 100 倍超级大满贯！',
-              description: `整艘公海豪华赌船今晚为你沸腾！你颤抖着把 ${jackpot.toLocaleString()} 万赢利悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
+              title: L(
+                '🎰 世纪神迹！公海赌船 100 倍超级大满贯！',
+                '🎰 Miracle of the Century! 100x High-Seas Jackpot!',
+              ),
+              description: L(
+                `整艘公海豪华赌船今晚为你沸腾！你颤抖着把 ${jackpot.toLocaleString()} 万赢利悄悄划回公司对公账户，从此全香港金融圈都在猜测这家 IT 公司到底掌握了什么外星科技！`,
+                `The entire offshore casino ship erupted in cheers! Hands shaking, you wired +${formatMoney(jackpot, 'en')} back to the corporate account — leaving all of Central wondering what alien tech your IT firm built!`,
+              ),
               image: 'images/actions/lottery_win.webp',
-              effectsLine: `账面现金 +${jackpot}万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
+              effectsLine: L(
+                `账面现金 +${jackpot}万 ｜ ${hpCostTag} ｜ 审计合规 -5`,
+                `Cash +${formatMoney(jackpot, 'en')} | ${hpCostTag} | Compliance -5`,
+              ),
             };
           } else if (roll < p2) {
             const profit = stake;
             nextMetrics.cash = roundMoney(nextMetrics.cash + profit);
             nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + profit);
-            logTitle = `挪用公款进入公海赌博（${stake}万注）· 翻倍落袋！`;
-            logSummary = `公海牌桌手气爆棚！赢回 ${stake * 2} 万（净赚 +${profit}万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`;
-            stampText = '翻倍落袋';
+            logTitle = L(
+              `挪用公款进入公海赌博（${stake}万注）· 翻倍落袋！`,
+              `Offshore Casino Cruise (${formatMoney(stake, 'en')} Stake) · Doubled Up!`,
+            );
+            logSummary = L(
+              `公海牌桌手气爆棚！赢回 ${stake * 2} 万（净赚 +${profit}万），悄悄归还公款毫发无伤（${hpCostTag}，合规 -5）！`,
+              `Hot streak on the high seas! Walked away with ${formatMoney(stake * 2, 'en')} (net +${formatMoney(profit, 'en')}) and quietly returned the principal (${hpCostTag}, Compliance -5)!`,
+            );
+            stampText = L('翻倍落袋', 'DOUBLED');
             stampTone = 'green';
           } else if (roll < pEven) {
-            logTitle = `挪用公款进入公海赌博（${stake}万注）· 虚惊一场`;
-            logSummary = `有赢有输刚好保本带回 ${stake} 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`;
-            stampText = '保本退场';
+            logTitle = L(
+              `挪用公款进入公海赌博（${stake}万注）· 虚惊一场`,
+              `Offshore Casino Cruise (${formatMoney(stake, 'en')} Stake) · Broke Even`,
+            );
+            logSummary = L(
+              `有赢有输刚好保本带回 ${stake} 万，无事发生净盈亏 0 万，赶紧把钱放回保险柜（${hpCostTag}，合规 -5）。`,
+              `Up and down, walked off dead even with ${formatMoney(stake, 'en')} — rushed it straight back into the vault (${hpCostTag}, Compliance -5).`,
+            );
+            stampText = L('保本退场', 'BREAK EVEN');
             stampTone = 'amber';
           } else {
             nextMetrics.cash = roundMoney(nextMetrics.cash - stake);
             nextStats.totalExpense = roundMoney(nextStats.totalExpense + stake);
-            logTitle = `挪用公款进入公海赌博（${stake}万注）· 血本无归！`;
-            logSummary = `公海赌船满盘皆输！${stake} 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-${stake}万，${hpCostTag}，合规 -5）！`;
-            stampText = '血本无归';
+            logTitle = L(
+              `挪用公款进入公海赌博（${stake}万注）· 血本无归！`,
+              `Offshore Casino Cruise (${formatMoney(stake, 'en')} Stake) · Wiped Out!`,
+            );
+            logSummary = L(
+              `公海赌船满盘皆输！${stake} 万公款彻底打水漂，财务拿着账本站在门口脸色发青（-${stake}万，${hpCostTag}，合规 -5）！`,
+              `Cleaned out on the high seas! ${formatMoney(stake, 'en')} of company funds vanished — Finance is pale at your door (-${formatMoney(stake, 'en')}, ${hpCostTag}, Compliance -5)!`,
+            );
+            stampText = L('血本无归', 'WIPED OUT');
             stampTone = 'red';
           }
           break;
@@ -2413,11 +2702,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
             );
           }
           nextExecLimitNext = 3 + mods.extraExecActionsPerTurn;
-          logTitle = '锻炼身体 · 体能升级';
-          logSummary = `去维多利亚公园跑完十公里加核心力量训练（-${cost} HP）：永久提升精力上限至 ${nextMetrics.maxBossHp} HP（+${mods.workoutMaxHpBonus}）${
-            mods.workoutMoraleBonus > 0 ? `、士气 +${mods.workoutMoraleBonus}` : ''
-          }，且下个月可执行 ${nextExecLimitNext} 次领导行动！`;
-          stampText = '体能突破';
+          logTitle = L('锻炼身体 · 体能升级', 'Executive Fitness & Stamina Boost');
+          logSummary = L(
+            `去维多利亚公园跑完十公里加核心力量训练（-${cost} HP）：永久提升精力上限至 ${nextMetrics.maxBossHp} HP（+${mods.workoutMaxHpBonus}）${
+              mods.workoutMoraleBonus > 0 ? `、士气 +${mods.workoutMoraleBonus}` : ''
+            }，且下个月可执行 ${nextExecLimitNext} 次领导行动！`,
+            `Crushed a 10K run & core session at Victoria Park (-${cost} HP): Max Stamina permanently raised to ${nextMetrics.maxBossHp} HP (+${mods.workoutMaxHpBonus})${
+              mods.workoutMoraleBonus > 0 ? `, Morale +${mods.workoutMoraleBonus}` : ''
+            }, and next month unlocks ${nextExecLimitNext} CEO actions!`,
+          );
+          stampText = L('体能突破', 'LEVEL UP');
           stampTone = 'green';
           break;
         }
@@ -2431,8 +2725,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.bossHp = 0;
         nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
-        logSummary += ` 🚑 精力透支跌破 0 已紧急送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点即刻作废！`;
-        stampText = '过劳送医';
+        logSummary += L(
+          ` 🚑 精力透支跌破 0 已紧急送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点即刻作废！`,
+          ` 🚑 Stamina dropped below 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions this month forfeited!`,
+        );
+        stampText = L('过劳送医', 'ER VISIT');
         stampTone = 'red';
       }
 
@@ -2501,28 +2798,52 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (action.outcome === 'BLACKJACK_WIN') {
         nextMetrics.cash = roundMoney(nextMetrics.cash + 500);
         nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 500);
-        logTitle = '维港赌神 21 点对决 · 天选 21 点暴赢！';
-        logSummary = `你以精准 21 点完胜庄家（${action.playerScore} vs ${action.dealerScore}）！豪取 +500万 奖金入账（-${cost} HP，合规 -5）！`;
-        stampText = '21点赢500万';
+        logTitle = L(
+          '维港赌神 21 点对决 · 天选 21 点暴赢！',
+          'Victoria Harbour Blackjack · Natural 21 Jackpot!',
+        );
+        logSummary = L(
+          `你以精准 21 点完胜庄家（${action.playerScore} vs ${action.dealerScore}）！豪取 +500万 奖金入账（-${cost} HP，合规 -5）！`,
+          `Hit a crisp 21 against the dealer (${action.playerScore} vs ${action.dealerScore})! Swept +${formatMoney(500, 'en')} (-${cost} HP, Compliance -5)!`,
+        );
+        stampText = L('21点赢500万', '21! +HK$5M');
         stampTone = 'green';
       } else if (action.outcome === 'WIN') {
         nextMetrics.cash = roundMoney(nextMetrics.cash + 100);
         nextStats.totalRevenue = roundMoney(nextStats.totalRevenue + 100);
-        logTitle = '维港赌神 21 点对决 · 稳赢庄家！';
-        logSummary = `牌技在线击败庄家（你 ${action.playerScore} 点 vs 庄家 ${action.dealerScore > 21 ? `${action.dealerScore}爆牌` : `${action.dealerScore}点`}）！净赚 +100万（-${cost} HP，合规 -5）！`;
-        stampText = '赢取100万';
+        logTitle = L(
+          '维港赌神 21 点对决 · 稳赢庄家！',
+          'Victoria Harbour Blackjack · Beat the Dealer!',
+        );
+        logSummary = L(
+          `牌技在线击败庄家（你 ${action.playerScore} 点 vs 庄家 ${action.dealerScore > 21 ? `${action.dealerScore}爆牌` : `${action.dealerScore}点`}）！净赚 +100万（-${cost} HP，合规 -5）！`,
+          `Outplayed the house (${action.playerScore} vs dealer ${action.dealerScore > 21 ? `${action.dealerScore} bust` : action.dealerScore})! Won +${formatMoney(100, 'en')} (-${cost} HP, Compliance -5)!`,
+        );
+        stampText = L('赢取100万', '+HK$1M');
         stampTone = 'green';
       } else if (action.outcome === 'PUSH') {
-        logTitle = '维港赌神 21 点对决 · 平局走水';
-        logSummary = `与庄家同为 ${action.playerScore} 点打平，筹码原样退回无事发生（-${cost} HP，合规 -5）。`;
-        stampText = '平局走水';
+        logTitle = L(
+          '维港赌神 21 点对决 · 平局走水',
+          'Victoria Harbour Blackjack · Push',
+        );
+        logSummary = L(
+          `与庄家同为 ${action.playerScore} 点打平，筹码原样退回无事发生（-${cost} HP，合规 -5）。`,
+          `Tied the dealer at ${action.playerScore} — chips returned, no harm done (-${cost} HP, Compliance -5).`,
+        );
+        stampText = L('平局走水', 'PUSH');
         stampTone = 'amber';
       } else {
         nextMetrics.cash = roundMoney(nextMetrics.cash - 50);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + 50);
-        logTitle = '维港赌神 21 点对决 · 惜败赔付';
-        logSummary = `本局落败（你 ${action.playerScore > 21 ? `${action.playerScore}爆牌` : `${action.playerScore}点`} vs 庄家 ${action.dealerScore}点），赔付 -50万（-${cost} HP，合规 -5）。`;
-        stampText = '惜败-50万';
+        logTitle = L(
+          '维港赌神 21 点对决 · 惜败赔付',
+          'Victoria Harbour Blackjack · House Wins',
+        );
+        logSummary = L(
+          `本局落败（你 ${action.playerScore > 21 ? `${action.playerScore}爆牌` : `${action.playerScore}点`} vs 庄家 ${action.dealerScore}点），赔付 -50万（-${cost} HP，合规 -5）。`,
+          `Lost the hand (${action.playerScore > 21 ? `${action.playerScore} bust` : action.playerScore} vs dealer ${action.dealerScore}) — paid -${formatMoney(50, 'en')} (-${cost} HP, Compliance -5).`,
+        );
+        stampText = L('惜败-50万', '-HK$500K');
         stampTone = 'red';
       }
 
@@ -2541,7 +2862,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.bossHp = 0;
         nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
-        newLog.summary += ` 🚑 精力透支送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点作废！`;
+        newLog.summary += L(
+          ` 🚑 精力透支送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点作废！`,
+          ` 🚑 Stamina hit 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions forfeited!`,
+        );
       }
 
       return checkImmediateFailure({
