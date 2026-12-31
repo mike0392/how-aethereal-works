@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export type Language = 'zh' | 'en';
 
@@ -68,12 +68,16 @@ export function useLanguage(): {
   useEffect(() => {
     return subscribeLanguage(() => setLangState(currentLang));
   }, []);
+  const t = useCallback(
+    (zh: string, en: string) => (lang === 'en' ? en : zh),
+    [lang],
+  );
   return {
     lang,
     isEn: lang === 'en',
     setLang: setLanguage,
     toggleLang: toggleLanguage,
-    t: (zh: string, en: string) => (lang === 'en' ? en : zh),
+    t,
   };
 }
 

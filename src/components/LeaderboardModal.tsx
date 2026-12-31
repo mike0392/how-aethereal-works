@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Crown,
@@ -16,7 +16,7 @@ import {
   type AllLeaderboards,
   type LeaderboardMode,
 } from '../engine/leaderboardApi';
-import { formatMoney, useLanguage } from '../i18n';
+import { formatMoney, L, useLanguage } from '../i18n';
 import {
   getLeaderboardModeLocalized,
   getVictoryEndingLocalized,
@@ -82,6 +82,7 @@ export function LeaderboardModal({
   const [boards, setBoards] = useState<AllLeaderboards>(EMPTY_BOARDS);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     if (open) {
@@ -90,21 +91,31 @@ export function LeaderboardModal({
   }, [open, initialMode]);
 
   const loadBoards = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setErrorMsg(null);
     try {
       const data = await fetchAllLeaderboards();
-      setBoards(data);
+      if (seq === reqSeqRef.current) {
+        setBoards(data);
+      }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : t('暂时无法连接到线上排行榜服务器。', 'Unable to connect to the online leaderboard server right now.'),
-      );
+      if (seq === reqSeqRef.current) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : L(
+                '暂时无法连接到线上排行榜服务器。',
+                'Unable to connect to the online leaderboard server right now.',
+              ),
+        );
+      }
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     if (open) {
