@@ -151,7 +151,7 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
   const hpCostOf = (base: number) =>
     getEffectiveExecHpCost(base, state.unlockedTechIds);
   const rescuableProjects = activeProjects.filter(
-    (p) => p.category !== 'OUTSOURCING',
+    (p) => p.category !== 'OUTSOURCING' && p.progress < 100,
   );
   const staffMap = new Map(state.staff.map((s) => [s.id, s]));
   const projectEstimates = new Map(
@@ -163,6 +163,22 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
         p.id,
         estimateMonthlyProgress(
           p,
+          assigned,
+          metrics.morale,
+          state.unlockedTechIds,
+        ),
+      ];
+    }),
+  );
+  const rescuedProjectEstimates = new Map(
+    rescuableProjects.map((p) => {
+      const assigned = p.assignedStaffIds
+        .map((id) => staffMap.get(id))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+      return [
+        p.id,
+        estimateMonthlyProgress(
+          { ...p, bossRescuedThisTurn: true },
           assigned,
           metrics.morale,
           state.unlockedTechIds,
@@ -370,13 +386,14 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
     } else {
       audioEngine.playSfx('stamp');
     }
+    const resolvedFirefightTarget =
+      rescuableProjects.find((p) => p.id === targetProjectId)?.id ??
+      rescuableProjects[0]?.id;
     dispatch({
       type: 'RUN_EXEC_ACTION',
       actionId,
       targetProjectId:
-        actionId === 'FIREFIGHT'
-          ? targetProjectId || rescuableProjects[0]?.id
-          : undefined,
+        actionId === 'FIREFIGHT' ? resolvedFirefightTarget : undefined,
       lotteryStake:
         actionId === 'EMBEZZLE_LOTTERY' && techMods.lotteryMultiStakeMode
           ? lotteryStake
@@ -420,11 +437,11 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
             <p className="mt-0.5 text-xs font-bold text-[#664F3B]">
               {lang === 'en' ? (
                 <>
-                  Stamina <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · Dropping &lt;0 triggers emergency ER admission ({formatMoney(1, 'en')}–{formatMoney(3, 'en')} bill, no KPI penalty)
+                  Stamina <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · Dropping &lt;0 triggers emergency ER admission ({formatMoney(1, 'en')}–{formatMoney(3, 'en')} bill, 45 HP next month &amp; -1 AP)
                 </>
               ) : (
                 <>
-                  精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（医药费 1~3万，不扣考核）
+                  精力 <span className="font-black text-[#2E6B5E]">{metrics.bossHp}/{metrics.maxBossHp} HP</span> · &lt;0 立刻送医（医药费 1~3万，下月出院 45 HP 且行动 -1 次）
                 </>
               )}
             </p>
@@ -708,13 +725,18 @@ export function ExecActionPhase({ state, dispatch }: ExecActionPhaseProps) {
                         rescuableProjects.find((p) => p.id === activeTargetId) ??
                         rescuableProjects[0];
                       const activeEst = projectEstimates.get(activeProj.id);
+                      const rescuedEst = rescuedProjectEstimates.get(activeProj.id);
                       const afterStaffPct = Math.min(
                         100,
                         activeProj.progress + (activeEst?.estimatedGain ?? 0),
                       );
+                      const immediateFirefightPct = Math.min(
+                        100,
+                        activeProj.progress + techMods.firefightProgressBonus,
+                      );
                       const afterRescuePct = Math.min(
                         100,
-                        afterStaffPct + techMods.firefightProgressBonus,
+                        immediateFirefightPct + (rescuedEst?.estimatedGain ?? 0),
                       );
                       return (
                         <div

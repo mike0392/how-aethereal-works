@@ -57,6 +57,7 @@ import {
   getProjectEstimatedProfit,
   isOutsourcedProject,
   isStarterStaff,
+  isVipVoucherDeadlineValid,
   recomputeFinancialStatement,
   roundMoney,
   simulateMonth,
@@ -1741,11 +1742,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       ) {
         return state;
       }
+      if (action.buffId === 'VENDOR_COUPON' && proj.vendorCouponApplied) {
+        return state;
+      }
       const mods = getTechModifiers(state.unlockedTechIds);
       if (action.buffId === 'VIP_GIFT_VOUCHER') {
         if (
           proj.clientType !== 'ENTERPRISE' ||
-          (proj.earlyPaidAmount && proj.earlyPaidAmount > 0)
+          (proj.earlyPaidAmount && proj.earlyPaidAmount > 0) ||
+          proj.earlyPayClawbackTriggered ||
+          !isVipVoucherDeadlineValid(proj, state.turn, state.maxTurns)
         ) {
           return state;
         }
@@ -1876,15 +1882,26 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         if (action.buffId === 'VIP_GIFT_VOUCHER') {
           nextVipBought = false;
         }
+      } else if (
+        action.buffId === 'VIP_GIFT_VOUCHER' &&
+        (nextInventory[action.buffId] ?? 0) >= MAX_BUFF_STACK &&
+        state.vipGiftVoucherBoughtThisTurn
+      ) {
+        // 库存已满 3 张且本回合在道具箱补购过，撤回时直接退还本次补购款，避免 30 万道具被上限静默吞掉
+        nextCash = roundMoney(nextCash + effectivePrice);
+        refundedExpense = effectivePrice;
+        nextVipBought = false;
       } else {
-        nextInventory[action.buffId] = Math.min(
-          MAX_BUFF_STACK,
-          (nextInventory[action.buffId] ?? 0) + 1,
-        );
+        nextInventory[action.buffId] = (nextInventory[action.buffId] ?? 0) + 1;
       }
 
       if (action.buffId === 'VIP_GIFT_VOUCHER' && proj.earlyPaidAmount) {
-        nextCash = roundMoney(nextCash - proj.earlyPaidAmount);
+        const cashAfterReversal = roundMoney(nextCash - proj.earlyPaidAmount);
+        // 防止同回合“贴券拿提前款 → 花掉现金接垫资大单 → 撤回刷负现金”套利漏洞
+        if (cashAfterReversal < 0) {
+          return state;
+        }
+        nextCash = cashAfterReversal;
         reversedRevenue = proj.earlyPaidAmount;
       }
 
@@ -2167,8 +2184,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
         summaryLines.push(
           L(
-            `🚑 领导精力跌破 0！立刻送医救治（支付医药费 -${medFee}万，不扣考核），本回合所有领导行动中止！`,
-            `🚑 CEO Stamina dropped below 0! Rushed to the ER (medical bill -${formatMoney(medFee, 'en')}, no KPI hit) — all remaining CEO actions this month forfeited!`,
+            `🚑 领导精力跌破 0！立刻送医救治（支付医药费 -${medFee}万，不扣考核），本回合所有领导行动中止，下月出院后领导行动次数 -1！`,
+            `🚑 CEO Stamina dropped below 0! Rushed to the ER (medical bill -${formatMoney(medFee, 'en')}, no KPI hit) — remaining actions forfeited and -1 Exec AP next month!`,
           ),
         );
       }
@@ -2265,7 +2282,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       switch (action.actionId) {
         case 'FIREFIGHT': {
           const target = state.activeProjects.find(
-            (p) => p.id === action.targetProjectId && p.category !== 'OUTSOURCING',
+            (p) =>
+              p.id === action.targetProjectId &&
+              p.category !== 'OUTSOURCING' &&
+              p.progress < 100,
           );
           if (!target) return state;
           const tName = isEn()
@@ -2726,8 +2746,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
         logSummary += L(
-          ` 🚑 精力透支跌破 0 已紧急送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点即刻作废！`,
-          ` 🚑 Stamina dropped below 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions this month forfeited!`,
+          ` 🚑 精力透支跌破 0 已紧急送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点即刻作废，下月出院休养行动次数 -1！`,
+          ` 🚑 Stamina dropped below 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions forfeited and -1 Exec AP next month!`,
         );
         stampText = L('过劳送医', 'ER VISIT');
         stampTone = 'red';
@@ -2863,8 +2883,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         nextMetrics.cash = roundMoney(nextMetrics.cash - medFee);
         nextStats.totalExpense = roundMoney(nextStats.totalExpense + medFee);
         newLog.summary += L(
-          ` 🚑 精力透支送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点作废！`,
-          ` 🚑 Stamina hit 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions forfeited!`,
+          ` 🚑 精力透支送医！支付医药费 -${medFee}万（不扣考核），本回合剩余行动点作废，下月出院休养行动次数 -1！`,
+          ` 🚑 Stamina hit 0 — rushed to the ER! Paid -${formatMoney(medFee, 'en')} medical bill (no KPI hit); remaining actions forfeited and -1 Exec AP next month!`,
         );
       }
 

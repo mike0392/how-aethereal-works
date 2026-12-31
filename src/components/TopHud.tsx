@@ -28,6 +28,7 @@ import type { GameAction } from '../engine/gameReducer';
 import {
   estimateMonthlyProgress,
   getBudgetTierMonthlyCost,
+  getProjectEstimatedProfit,
   isOutsourcedProject,
   roundMoney,
 } from '../engine/monthlySimulator';
@@ -282,6 +283,10 @@ export function TopHud({
     );
 
     const staffMap = new Map(state.staff.map((s) => [s.id, s]));
+    const companyFinCount = state.staff.filter(
+      (s) => s.role === 'FIN' && s.activeDebuff?.type !== 'SICK_LEAVE',
+    ).length;
+    const companyFinDiscount = Math.min(0.08, companyFinCount * 0.03);
     const projectPlans = state.activeProjects.map((proj) => {
       const assigned = proj.assignedStaffIds
         .map((id) => staffMap.get(id))
@@ -299,21 +304,41 @@ export function TopHud({
           ? Math.ceil(Math.max(1, 100 - proj.progress) / est.estimatedGain)
           : null;
       const tierCost = getBudgetTierMonthlyCost(proj, state.unlockedTechIds);
-      const rawNet = isOutMgmt
-        ? roundMoney(proj.totalBudget * proj.profitMarginRate)
-        : proj.totalBudget;
+      const estProfit = getProjectEstimatedProfit(proj);
+      const frugalRemainingCap = Math.max(
+        0,
+        roundMoney(estProfit * 0.3 - (proj.frugalSavedTotal ?? 0)),
+      );
+      const estCostRate = isOutMgmt
+        ? Math.max(
+            0.35,
+            roundMoney(
+              1 -
+                proj.profitMarginRate -
+                companyFinDiscount -
+                techMods.outsourceCostExtraDiscount,
+            ),
+          )
+        : 0;
+      // 政府外包管理单当月先收合同额 90% 同时需付全额分包成本，非政府单收全额扣分包成本
       const expectedFinishInflow = proj.earlyPaidAmount
         ? 0
-        : proj.clientType === 'GOVERNMENT'
-          ? roundMoney(rawNet * 0.9)
-          : rawNet;
+        : isOutMgmt
+          ? proj.clientType === 'GOVERNMENT'
+            ? roundMoney(proj.totalBudget * (0.9 - estCostRate))
+            : roundMoney(proj.totalBudget * (1 - estCostRate))
+          : proj.clientType === 'GOVERNMENT'
+            ? roundMoney(proj.totalBudget * 0.9)
+            : proj.totalBudget;
       return {
         proj,
         est,
         isOutStaff,
         isOutMgmt,
+        estCostRate,
         monthsToFinish,
         tierCost,
+        frugalRemainingCap,
         expectedFinishInflow,
       };
     });
@@ -332,6 +357,9 @@ export function TopHud({
     }[] = [];
 
     let runningCash = metrics.cash;
+    const frugalCapLeft = new Map(
+      projectPlans.map((p) => [p.proj.id, p.frugalRemainingCap]),
+    );
     for (let m = 1; m <= 3; m++) {
       const targetTurn = startTurn + m - 1;
       if (targetTurn > maxTurns) break;
@@ -354,17 +382,31 @@ export function TopHud({
             plan.est.estimatedGain > 0 &&
             plan.proj.elapsedMonths + m <= plan.proj.durationMonths
           ) {
+            const isFinalMonth =
+              plan.proj.elapsedMonths + m === plan.proj.durationMonths;
+            const grossFactor =
+              plan.proj.clientType === 'GOVERNMENT' && isFinalMonth ? 0.9 : 1.0;
             const monthlyNet = plan.isOutMgmt
               ? roundMoney(
-                  plan.proj.monthlyPayout * plan.proj.profitMarginRate,
+                  plan.proj.monthlyPayout * (grossFactor - plan.estCostRate),
                 )
-              : plan.proj.monthlyPayout;
+              : roundMoney(plan.proj.monthlyPayout * grossFactor);
             projectIn = roundMoney(projectIn + monthlyNet);
           }
         } else {
           if (plan.monthsToFinish !== null && m <= plan.monthsToFinish) {
             if (!isOutsourcedProject(plan.proj)) {
-              projectTierDelta = roundMoney(projectTierDelta - plan.tierCost);
+              if (plan.tierCost < 0) {
+                const capLeft = frugalCapLeft.get(plan.proj.id) ?? 0;
+                const actualSave = Math.min(Math.abs(plan.tierCost), capLeft);
+                frugalCapLeft.set(
+                  plan.proj.id,
+                  Math.max(0, roundMoney(capLeft - actualSave)),
+                );
+                projectTierDelta = roundMoney(projectTierDelta + actualSave);
+              } else if (plan.tierCost > 0) {
+                projectTierDelta = roundMoney(projectTierDelta - plan.tierCost);
+              }
             }
           }
           if (plan.monthsToFinish === m) {

@@ -35,9 +35,11 @@ import {
   evaluateProjectRoleSlots,
   getBudgetTierMonthlyCost,
   getProjectEstimatedProfit,
+  getProjectTraitComplianceShield,
   getStaffEffectivePower,
   isOutsourcedProject,
   isStaffLockingProject,
+  isVipVoucherDeadlineValid,
   roundMoney,
 } from '../engine/monthlySimulator';
 import { formatMoney, useLanguage } from '../i18n';
@@ -159,13 +161,13 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
             <span
               className="rounded-full border-2 border-[#322318] bg-[#DCECF0] px-3 py-1.5 text-xs font-black text-[#1E4A59]"
               title={t(
-                '每交付 3 个自研项目，自动获得 1~2 次【自研产品化资产包】（同类库存上限 3）',
-                'Every 3 delivered In-House projects automatically yield 1–2 [In-House Product Asset Kits] (stack cap 3)',
+                `每交付 ${techMods.productizationThreshold} 个自研项目，自动获得 1~2 次【自研产品化资产包】（同类库存上限 ${MAX_BUFF_STACK}）`,
+                `Every ${techMods.productizationThreshold} delivered In-House projects automatically yield 1–2 [In-House Product Asset Kits] (stack cap ${MAX_BUFF_STACK})`,
               )}
             >
               {t(
-                `🧩 产品化进度：${state.inHouseProductCounter}/3 单自研`,
-                `🧩 Productization: ${state.inHouseProductCounter}/3 In-House`,
+                `🧩 产品化进度：${state.inHouseProductCounter}/${techMods.productizationThreshold} 单自研`,
+                `🧩 Productization: ${state.inHouseProductCounter}/${techMods.productizationThreshold} In-House`,
               )}
             </span>
             <button
@@ -1039,11 +1041,46 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                         )}
                       </span>
                       <span>·</span>
-                      <span className="flex items-center gap-1">
-                        <Shield className="h-3.5 w-3.5" />
-                        {t('合规', 'Comp')}≥{proj.complianceRequirement}
-                        {proj.complianceShield > 0 && ` (+${proj.complianceShield})`}
-                      </span>
+                      {(() => {
+                        const traitShield = getProjectTraitComplianceShield(assignedStaff);
+                        const totalShield =
+                          proj.complianceShield +
+                          techMods.baseComplianceShield +
+                          traitShield;
+                        return (
+                          <span
+                            className="flex items-center gap-1"
+                            title={
+                              totalShield > 0
+                                ? t(
+                                    `项目护盾 +${proj.complianceShield}${
+                                      techMods.baseComplianceShield > 0
+                                        ? ` / 天赋 +${techMods.baseComplianceShield}`
+                                        : ''
+                                    }${
+                                      traitShield > 0
+                                        ? ` / 在岗员工词条 +${traitShield}`
+                                        : ''
+                                    }`,
+                                    `Item Shield +${proj.complianceShield}${
+                                      techMods.baseComplianceShield > 0
+                                        ? ` / Talent +${techMods.baseComplianceShield}`
+                                        : ''
+                                    }${
+                                      traitShield > 0
+                                        ? ` / Staff Traits +${traitShield}`
+                                        : ''
+                                    }`,
+                                  )
+                                : undefined
+                            }
+                          >
+                            <Shield className="h-3.5 w-3.5" />
+                            {t('合规', 'Comp')}≥{proj.complianceRequirement}
+                            {totalShield > 0 && ` (+${totalShield})`}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1571,6 +1608,19 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                   proj.scaleTier,
                                   estProfit,
                                 );
+                                const willRefundCashOnUndo =
+                                  wasBought ||
+                                  (bId === 'VIP_GIFT_VOUCHER' &&
+                                    (buffInventory[bId] ?? 0) >= MAX_BUFF_STACK &&
+                                    state.vipGiftVoucherBoughtThisTurn);
+                                const canUndoBuff =
+                                  bId !== 'VIP_GIFT_VOUCHER' ||
+                                  !proj.earlyPaidAmount ||
+                                  roundMoney(
+                                    metrics.cash +
+                                      (willRefundCashOnUndo ? refundPrice : 0) -
+                                      proj.earlyPaidAmount,
+                                  ) >= 0;
                                 return (
                                   <span
                                     key={bId}
@@ -1580,6 +1630,7 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                     {locBuff.name}
                                     <button
                                       type="button"
+                                      disabled={!canUndoBuff}
                                       onClick={() => {
                                         audioEngine.playSfx('click');
                                         dispatch({
@@ -1588,17 +1639,26 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                           buffId: bId,
                                         });
                                       }}
-                                      className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#322318]/15 px-1.5 py-0.5 text-[9px] text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white"
+                                      className={`ml-0.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] ${
+                                        canUndoBuff
+                                          ? 'bg-[#322318]/15 text-[#9B2C2C] hover:bg-[#9B2C2C] hover:text-white'
+                                          : 'cursor-not-allowed bg-[#322318]/10 text-[#8B7D6B]'
+                                      }`}
                                       title={
-                                        wasBought
+                                        !canUndoBuff
                                           ? t(
-                                              `撤回并原价退款 +${refundPrice}万`,
-                                              `Remove & refund +${formatMoney(refundPrice, 'en')}`,
+                                              '提前收款已被用于其他支出，当前账面现金不足以退还，无法撤回',
+                                              'Early payout was spent elsewhere — insufficient cash to reverse',
                                             )
-                                          : t(
-                                              '撤回并退回公司道具箱库存 +1',
-                                              'Remove & return +1 to Company Toolbox',
-                                            )
+                                          : willRefundCashOnUndo
+                                            ? t(
+                                                `撤回并原价退款 +${refundPrice}万`,
+                                                `Remove & refund +${formatMoney(refundPrice, 'en')}`,
+                                              )
+                                            : t(
+                                                '撤回并退回公司道具箱库存 +1',
+                                                'Remove & return +1 to Company Toolbox',
+                                              )
                                       }
                                     >
                                       <X className="h-2.5 w-2.5" />
@@ -1658,14 +1718,51 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                   proj.earlyPaidAmount &&
                                     proj.earlyPaidAmount > 0,
                                 );
+                              const vendorAlreadyApplied =
+                                item.id === 'VENDOR_COUPON' &&
+                                !active &&
+                                Boolean(proj.vendorCouponApplied);
+                              const vipClawedBack =
+                                item.id === 'VIP_GIFT_VOUCHER' &&
+                                !active &&
+                                Boolean(proj.earlyPayClawbackTriggered);
+                              const vipDeadlineInvalid =
+                                item.id === 'VIP_GIFT_VOUCHER' &&
+                                !active &&
+                                !isVipVoucherDeadlineValid(
+                                  proj,
+                                  state.turn,
+                                  state.maxTurns,
+                                );
+                              const vipBlocked =
+                                alreadyEarlyPaid ||
+                                vipClawedBack ||
+                                vipDeadlineInvalid;
                               const vipLimitReached =
                                 item.id === 'VIP_GIFT_VOUCHER' &&
                                 state.vipGiftVoucherBoughtThisTurn;
+                              const willRefundOnUndo =
+                                wasBought ||
+                                (item.id === 'VIP_GIFT_VOUCHER' &&
+                                  owned >= MAX_BUFF_STACK &&
+                                  state.vipGiftVoucherBoughtThisTurn);
+                              const canUndoThis =
+                                !active ||
+                                item.id !== 'VIP_GIFT_VOUCHER' ||
+                                !proj.earlyPaidAmount ||
+                                roundMoney(
+                                  metrics.cash +
+                                    (willRefundOnUndo ? effPrice : 0) -
+                                    proj.earlyPaidAmount,
+                                ) >= 0;
                               const canUseFromBag =
-                                owned > 0 && !alreadyEarlyPaid;
+                                owned > 0 &&
+                                !vipBlocked &&
+                                !vendorAlreadyApplied;
                               const canBuyNow =
                                 !canUseFromBag &&
-                                !alreadyEarlyPaid &&
+                                !vipBlocked &&
+                                !vendorAlreadyApplied &&
                                 !vipLimitReached &&
                                 item.purchasable &&
                                 !proj.purchasedBuffThisTurn &&
@@ -1675,9 +1772,14 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                 <button
                                   key={item.id}
                                   type="button"
-                                  disabled={!active && !canUseFromBag && !canBuyNow}
+                                  disabled={
+                                    active
+                                      ? !canUndoThis
+                                      : !canUseFromBag && !canBuyNow
+                                  }
                                   onClick={() => {
                                     if (active) {
+                                      if (!canUndoThis) return;
                                       audioEngine.playSfx('click');
                                       dispatch({
                                         type: 'REMOVE_BUFF_FROM_PROJECT',
@@ -1709,8 +1811,16 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       {locItem.name}
                                     </span>
                                     {active ? (
-                                      <span className="shrink-0 rounded-full bg-[#9B2C2C] px-1.5 py-0.5 text-[9px] text-white">
-                                        {t('点此撤回', 'Undo')}
+                                      <span
+                                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] text-white ${
+                                          canUndoThis
+                                            ? 'bg-[#9B2C2C]'
+                                            : 'bg-[#8B7D6B]'
+                                        }`}
+                                      >
+                                        {canUndoThis
+                                          ? t('点此撤回', 'Undo')
+                                          : t('余额不足退还', 'Locked')}
                                       </span>
                                     ) : (
                                       <Plus className="h-3 w-3 shrink-0" />
@@ -1732,25 +1842,39 @@ export function ProjectPhase({ state, dispatch }: ProjectPhaseProps) {
                                       }`}
                                     >
                                       {active
-                                        ? wasBought
-                                          ? t(
-                                              `已现购 -${effPrice}万（撤回退款）`,
-                                              `Bought -${formatMoney(effPrice, 'en')} (Refundable)`,
-                                            )
-                                          : t('已用库存（撤回退箱）', 'From Stock (Returnable)')
-                                        : canUseFromBag
-                                          ? t('免费用库存', 'Use Stock (Free)')
-                                          : !item.purchasable
-                                            ? t('非卖品', 'Not For Sale')
-                                            : proj.purchasedBuffThisTurn
-                                              ? t(
-                                                  `需 ${effPrice}万(本月已购1款)`,
-                                                  `${formatMoney(effPrice, 'en')} (1/mo limit)`,
-                                                )
-                                              : t(
-                                                  `现买 -${effPrice}万`,
-                                                  `Buy -${formatMoney(effPrice, 'en')}`,
-                                                )}
+                                        ? !canUndoThis
+                                          ? t('提前款已花出（不可撤回）', 'Early cash spent (locked)')
+                                          : willRefundOnUndo
+                                            ? t(
+                                                `已现购 -${effPrice}万（撤回退款）`,
+                                                `Bought -${formatMoney(effPrice, 'en')} (Refundable)`,
+                                              )
+                                            : t('已用库存（撤回退箱）', 'From Stock (Returnable)')
+                                        : vendorAlreadyApplied
+                                          ? t('本项目已享折扣', 'Already Discounted')
+                                          : alreadyEarlyPaid
+                                            ? t('本项目已提前收款', 'Already Pre-Paid')
+                                            : vipClawedBack
+                                              ? t('已违约不可再用', 'Clawed Back')
+                                              : vipDeadlineInvalid
+                                                ? proj.elapsedMonths >= proj.durationMonths
+                                                  ? t('项目已逾期不可用', 'Already Overdue')
+                                                  : t('原工期跨24月终局', 'Deadline > M24')
+                                                : canUseFromBag
+                                                  ? t('免费用库存', 'Use Stock (Free)')
+                                                  : !item.purchasable
+                                                    ? t('非卖品', 'Not For Sale')
+                                                    : vipLimitReached
+                                                      ? t('本月限购 1 张已用完', 'Monthly Limit (1) Used')
+                                                      : proj.purchasedBuffThisTurn
+                                                        ? t(
+                                                            `需 ${effPrice}万(本月已购1款)`,
+                                                            `${formatMoney(effPrice, 'en')} (1/mo limit)`,
+                                                          )
+                                                        : t(
+                                                            `现买 -${effPrice}万`,
+                                                            `Buy -${formatMoney(effPrice, 'en')}`,
+                                                          )}
                                     </span>
                                   </div>
 

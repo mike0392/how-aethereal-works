@@ -177,14 +177,14 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({ open, onClose })
                     <li>• <strong>Cash Flow Bankruptcy</strong>: Cash on hand stays <strong>below HK$0 for 3 consecutive months</strong>.</li>
                     <li>• <strong>Audit Meltdown</strong>: Audit Compliance stays <strong>below 20 / 100 for 2 consecutive months</strong>, triggering an immediate operational freeze.</li>
                     <li>• <strong>Annual KPI Dismissal</strong>: At fiscal year-end (Month 12 / 24), Group KPI <strong>&lt; 60</strong> (lowered to <strong>40</strong> with Shadow Merchant&apos;s [Off-Book Capital Pool Arbitrage]) means immediate sacking (failing Month 24 still counts as elimination). After clearing FY1, Group KPI resets to <strong>60</strong> at the start of FY2.</li>
-                    <li>• <strong>Overwork Hospitalization</strong>: Dropping Boss HP <strong>below 0</strong> sends you straight to A&amp;E for <strong>HK$10K–HK$30K</strong> in medical bills (no KPI penalty) and forfeits any remaining Executive AP for the turn!</li>
+                    <li>• <strong>Overwork Hospitalization</strong>: Dropping Boss HP <strong>below 0</strong> sends you straight to A&amp;E for <strong>HK$10K–HK$30K</strong> in medical bills (no KPI penalty), forfeits remaining AP this turn, and discharges you at strictly <strong>45 HP</strong> (no passive regen) with <strong>-1 Executive AP next month</strong>!</li>
                   </ul>
                 ) : (
                   <ul className="space-y-1.5 text-xs leading-relaxed text-[#54211D]">
                     <li>• <strong>资金链断裂破产</strong>：账面现金 <strong>连续 3 个回合 &lt; 0 万</strong>。</li>
                     <li>• <strong>审计熔断出局</strong>：审计合规值 <strong>连续 2 个回合不满 20 / 100</strong>，触发停业调查。</li>
                     <li>• <strong>年度考核免职</strong>：每年 12 月末（第 12 / 24 月）内部考核分 <strong>&lt; 60 分</strong>（解锁暗黑商人【体外资金池套利】后降至 <strong>40 分</strong>）即刻免职出局（第 24 月不达标亦不算通关）；第 1 财年过关后，第 2 财年开始时内部考核分重置为初始值 <strong>60 分</strong>。</li>
-                    <li>• <strong>过劳送医警告</strong>：领导精力 <strong>&lt; 0</strong> 时立刻送医救治，支付 <strong>1–3 万元医药费</strong>（不扣考核分），且本回合即使仍有剩余行动点也无法继续使用！</li>
+                    <li>• <strong>过劳送医警告</strong>：领导精力 <strong>&lt; 0</strong> 时立刻送医救治，支付 <strong>1–3 万元医药费</strong>（不扣考核分）并作废当回合剩余行动点；下月出院严格恢复至 <strong>45 HP</strong>（不叠加自然回血），且因休养<strong>可用领导行动次数 -1</strong>！</li>
                   </ul>
                 )}
               </section>

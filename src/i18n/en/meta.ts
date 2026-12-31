@@ -78,7 +78,7 @@ export const EN_BUFF_ITEMS: Record<
     effectSummary:
       'Enterprise deals only: collect payment immediately this month +10% fulfillment bonus & +10% progress',
     warningText:
-      '⚠️ If still unfinished past the original deadline, the client claws back 100% of the advance!',
+      '⚠️ On-time enterprise deals with deadline ≤ M24 only; client claws back 100% if unfinished past deadline!',
   },
 };
 

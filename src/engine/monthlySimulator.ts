@@ -134,6 +134,39 @@ export function isStaffLockingProject(
 }
 
 /**
+ * 校验项目是否处于【大客户的礼品券】允许的 24 月履约窗口内：
+ * - 项目尚未逾期（elapsedMonths < durationMonths）
+ * - 且原交付截止月（currentTurn + (durationMonths - elapsedMonths) - 1）不超过终局回合 maxTurns，
+ *   彻底杜绝第 22–24 月接超大单套现 110% 却永不触发逾期违约扣款的漏洞。
+ */
+export function isVipVoucherDeadlineValid(
+  project: Pick<Project, 'durationMonths' | 'elapsedMonths'>,
+  currentTurn: number,
+  maxTurns: number,
+): boolean {
+  const remainingOriginalMonths = project.durationMonths - project.elapsedMonths;
+  if (remainingOriginalMonths <= 0) return false;
+  const deadlineTurn = currentTurn + remainingOriginalMonths - 1;
+  return deadlineTurn <= maxTurns;
+}
+
+/** 计算在岗（非病假）项目成员词条提供的风控护盾总点数（空闲人员不触发） */
+export function getProjectTraitRiskShieldPoints(assignedStaff: Staff[]): number {
+  return assignedStaff
+    .filter((s) => s.activeDebuff?.type !== 'SICK_LEAVE')
+    .reduce(
+      (sum, s) =>
+        sum + s.traits.reduce((tSum, t) => tSum + (t.riskShield ?? 0), 0),
+      0,
+    );
+}
+
+/** 将在岗项目成员词条风控点数折算为验收合规护盾加成（每点 +2，单项目上限 +8） */
+export function getProjectTraitComplianceShield(assignedStaff: Staff[]): number {
+  return Math.min(8, getProjectTraitRiskShieldPoints(assignedStaff) * 2);
+}
+
+/**
  * 预算档位单月金额变动：
  * 砸钱加速：额外花费 = 项目利润的 10%（进度 +10%）
  * 抠门省钱：节省费用 = 项目利润的 5%（进度 -20%，30% 埋合规隐患）
@@ -403,62 +436,128 @@ export function estimateMonthlyProgress(
   const neededCount = Math.max(1, project.requiredRoles.length);
 
   // 1) 计算每名出勤员工的有效战力（FDE ×1.3，培养中 ×0.5，摸鱼 ×0.7，创始元老低士气<20 ×0.5）
+  //    并采用全局最优槽位分配算法（对口/FDE/外聘专才按边际贡献共同竞选核心槽位），
+  //    从数学上严格保证：增派任意可出勤员工或贴上【外聘专才】永远不会导致进度倒退！
   const staffPowers = workingStaff.map((member) => ({
     member,
-    eff: getStaffEffectivePower(member, morale),
+    power: getStaffEffectivePower(member, morale) / 100,
   }));
+  staffPowers.sort((a, b) => b.power - a.power);
 
-  // 按战力从高到低排，确保最强对口员工优先填满核心槽位，绝不会被低战力新人稀释！
-  staffPowers.sort((a, b) => b.eff - a.eff);
+  const crossRate = mods.crossRoleEfficiency;
+  const extraRate = mods.extraSupportEfficiency;
+
+  interface SlottedUnit {
+    power: number;
+    contrib: number; // 放入核心槽位时的直接贡献（1.0*p 或 crossRate*p）
+    gainOverOverflow: number; // 相对溢出席位的净增边际贡献（(1-e)*p 或 (c-e)*p）
+    isWildcard: boolean;
+  }
 
   const remainingNeeded = [...project.requiredRoles];
-  let primarySlotPower = 0; // 填满核心岗位时的累计战力（以 100 效率 = 1.0 槽位计）
-  let extraSupportPower = 0; // 溢出人手或跨岗人手的纯正向边际加成
+  const slotted: SlottedUnit[] = [];
+  const pool: { power: number; isWildcard: boolean }[] = [];
+  const wildcards: { power: number }[] = [];
 
-  // 先匹配精准对口岗位
-  const unmatched: typeof staffPowers = [];
+  // Step A: 非 FDE 对口员工优先按战力从高到低抢占各自对口槽位，其余进入候选池
   for (const item of staffPowers) {
+    if (item.member.role === 'FDE') {
+      wildcards.push({ power: item.power });
+      continue;
+    }
     const exactIdx = remainingNeeded.indexOf(item.member.role);
     if (exactIdx !== -1) {
       remainingNeeded.splice(exactIdx, 1);
-      primarySlotPower += item.eff / 100;
+      slotted.push({
+        power: item.power,
+        contrib: item.power,
+        gainOverOverflow: (1 - extraRate) * item.power,
+        isWildcard: false,
+      });
     } else {
-      unmatched.push(item);
+      pool.push({ power: item.power, isWildcard: false });
     }
   }
 
-  // 再用 FDE 补位剩余需求槽位
-  const stillUnmatched: typeof staffPowers = [];
-  for (const item of unmatched) {
-    if (item.member.role === 'FDE' && remainingNeeded.length > 0) {
-      remainingNeeded.shift();
-      primarySlotPower += item.eff / 100;
-    } else {
-      stillUnmatched.push(item);
-    }
-  }
-
-  // 若使用【购买必要项目人才】，补齐 1 个剩余岗位槽位（外聘专才按 85% 效率计）
+  // 【购买必要项目人才】作为 0.85 战力的万能补位者与 FDE 一同参与最优竞选
   if (hasTempPermit) {
-    if (remainingNeeded.length > 0) {
-      remainingNeeded.shift();
-      primarySlotPower += 0.85;
+    wildcards.push({ power: 0.85 });
+  }
+  wildcards.sort((a, b) => b.power - a.power);
+
+  const findWeakestSlottedIdx = (): number => {
+    let minIdx = -1;
+    let minGain = Infinity;
+    for (let i = 0; i < slotted.length; i += 1) {
+      if (slotted[i].gainOverOverflow < minGain) {
+        minGain = slotted[i].gainOverOverflow;
+        minIdx = i;
+      }
+    }
+    return minIdx;
+  };
+
+  // Step B: 万能补位者（FDE / 外聘专才）优先填空槽；槽满时若战力高于槽内最弱者，则顶替其核心槽并将弱者转入支援池
+  for (const wc of wildcards) {
+    const wcGain = (1 - extraRate) * wc.power;
+    if (slotted.length < neededCount) {
+      slotted.push({
+        power: wc.power,
+        contrib: wc.power,
+        gainOverOverflow: wcGain,
+        isWildcard: true,
+      });
     } else {
-      extraSupportPower += 0.85 * mods.extraSupportEfficiency;
+      const minIdx = findWeakestSlottedIdx();
+      if (minIdx !== -1 && wcGain > slotted[minIdx].gainOverOverflow) {
+        const displaced = slotted[minIdx];
+        slotted[minIdx] = {
+          power: wc.power,
+          contrib: wc.power,
+          gainOverOverflow: wcGain,
+          isWildcard: true,
+        };
+        pool.push({ power: displaced.power, isWildcard: displaced.isWildcard });
+      } else {
+        pool.push({ power: wc.power, isWildcard: true });
+      }
     }
   }
 
-  // 剩余未匹配或溢出人手：严格正向贡献（绝不拉低均值！）
-  for (const item of stillUnmatched) {
-    if (remainingNeeded.length > 0) {
-      // 跨岗顶班：默认 40%（王道 L2A 升至 55%）
-      remainingNeeded.shift();
-      primarySlotPower += (item.eff / 100) * mods.crossRoleEfficiency;
+  // Step C: 剩余候选池按战力降序填空槽（跨岗顶班 crossRate）或转入超编支援（extraRate）
+  pool.sort((a, b) => b.power - a.power);
+  let extraSupportPower = 0;
+  for (const item of pool) {
+    if (slotted.length < neededCount) {
+      slotted.push({
+        power: item.power,
+        contrib: item.power * crossRate,
+        gainOverOverflow: (crossRate - extraRate) * item.power,
+        isWildcard: item.isWildcard,
+      });
     } else {
-      // 满编后的额外支援：默认 20%（王道 L2A 升至 28%）
-      extraSupportPower += (item.eff / 100) * mods.extraSupportEfficiency;
+      const crossGain = (crossRate - extraRate) * item.power;
+      const minIdx = findWeakestSlottedIdx();
+      if (
+        !item.isWildcard &&
+        minIdx !== -1 &&
+        crossGain > slotted[minIdx].gainOverOverflow
+      ) {
+        const displaced = slotted[minIdx];
+        slotted[minIdx] = {
+          power: item.power,
+          contrib: item.power * crossRate,
+          gainOverOverflow: crossGain,
+          isWildcard: false,
+        };
+        extraSupportPower += displaced.power * extraRate;
+      } else {
+        extraSupportPower += item.power * extraRate;
+      }
     }
   }
+
+  const primarySlotPower = slotted.reduce((sum, s) => sum + s.contrib, 0);
 
   // 自研交付项目的核心岗位基准战力要求更高（默认 120/槽，王道 L1→110 / L3A→100；外包管理维持 100）
   const corePowerFactor =
@@ -762,21 +861,22 @@ export function simulateMonth(state: GameState): {
     });
   }
 
-  // === Day 3: 上月送医出院恢复（送医当回合已支付医药费并中止行动） ===
+  // === Day 3: 上月送医出院恢复（送医当回合已支付医药费并中止行动；出院严格 45 HP 不叠加自然回血，且下月领导行动 -1 次） ===
   let hospitalizedNotice: string | undefined;
   let bossHospitalizedThisTurn = false;
   if (state.bossHospitalizedThisTurn || state.bossHospitalizedNextTurn) {
+    bossHospitalizedThisTurn = true;
     bossHp = Math.max(bossHp, Math.min(maxBossHp, 45));
     hospitalizedNotice = L(
-      '上月因精力透支跌破 0 被紧急送医（已支付医药费并中止当月行动），本月初出院休整，精力恢复至 45 HP！',
-      'Last month your stamina dropped below 0 and you were rushed to the ER (medical bill paid, remaining actions forfeited). Discharged this month with stamina restored to 45 HP!',
+      '上月因精力透支跌破 0 被紧急送医（已支付医药费并中止当月行动），本月初出院精力恢复至 45 HP（不叠加自然回血），且因遵医嘱休养，本月可用领导行动次数 -1！',
+      'Last month your stamina dropped below 0 and you were rushed to the ER (medical bill paid, remaining actions forfeited). Discharged at 45 HP (no passive regen) with -1 Executive AP this month for recovery!',
     );
     dailyLogs.push({
       day: 3,
       title: L('领导住院观察后顺利出院', 'CEO Discharged from Hospital'),
       detail: L(
-        '出院后精力恢复至 45 HP，请注意合理安排休息避免再次透支送医',
-        'Stamina restored to 45 HP upon discharge. Pace yourself to avoid another burnout ER trip.',
+        '出院后精力恢复至 45 HP（不叠加月度自然回血），且因病后休养本月领导行动次数 -1（最低保留 1 次）',
+        'Discharged at 45 HP (no passive monthly regen), and recovery reduces this month’s Executive AP by -1 (min 1)',
       ),
       tone: 'warning',
     });
@@ -822,7 +922,11 @@ export function simulateMonth(state: GameState): {
   }
 
   // === Day 4-28: 在建项目推进、道具效果、外包成本扣减与验收 ===
+  // 统一快照本月结算启动时的士气作为所有在建项目推进基准，避免【加班命令】/【传闲话】或前序项目完工导致同月进度与预览失真
+  const projectWorkMorale = state.metrics.morale;
   const staffMap = new Map(staffList.map((s) => [s.id, s]));
+  let traitMoraleRawDelta = 0;
+  const traitMoraleContributors: string[] = [];
 
   state.activeProjects.forEach((rawProj, index) => {
     const proj: Project = {
@@ -841,6 +945,23 @@ export function simulateMonth(state: GameState): {
     const workingStaff = assignedStaff.filter(
       (s) => s.activeDebuff?.type !== 'SICK_LEAVE',
     );
+    // 仅在岗出勤项目成员触发词条士气与风控护盾效果（空闲员工绝不触发）
+    const traitRiskShieldPoints = getProjectTraitRiskShieldPoints(workingStaff);
+    const traitComplianceShield = getProjectTraitComplianceShield(workingStaff);
+    const traitRiskReductionFactor = Math.max(
+      0.5,
+      1 - traitRiskShieldPoints * 0.08,
+    );
+    for (const member of workingStaff) {
+      for (const tr of member.traits) {
+        if (tr.moraleDelta && tr.moraleDelta !== 0) {
+          traitMoraleRawDelta += tr.moraleDelta;
+          traitMoraleContributors.push(
+            `${member.name}(${tr.moraleDelta > 0 ? '+' : ''}${tr.moraleDelta})`,
+          );
+        }
+      }
+    }
 
     const progressBefore = proj.progress;
     const stepDayBase = Math.min(21, 5 + index * 3);
@@ -981,7 +1102,7 @@ export function simulateMonth(state: GameState): {
           tone: 'warning',
         });
       }
-      if (Math.random() < 0.15) {
+      if (Math.random() < 0.15 * traitRiskReductionFactor) {
         risks.push(
           createAuditRisk(
             L(
@@ -1014,7 +1135,7 @@ export function simulateMonth(state: GameState): {
           ),
           tone: 'progress',
         });
-        if (!mods.aiBoostNoRisk && Math.random() < 0.18) {
+        if (!mods.aiBoostNoRisk && Math.random() < 0.18 * traitRiskReductionFactor) {
           risks.push(
             createAuditRisk(
               L(
@@ -1107,8 +1228,8 @@ export function simulateMonth(state: GameState): {
             `"${pName}" — [Temp Specialist Contractor] Deployed`,
           ),
           detail: L(
-            '外部急聘专才本月到岗，临时补齐 1 个岗位缺口（按 50 效率出力）',
-            'External specialist onboarded for the month, plugging 1 missing role slot',
+            '外部急聘专才本月到岗，临时补齐 1 个岗位缺口（按 85% 效率出力）',
+            'External specialist onboarded for the month, plugging 1 missing role slot (at 85% efficiency)',
           ),
           tone: 'progress',
         });
@@ -1133,8 +1254,13 @@ export function simulateMonth(state: GameState): {
       }
     }
 
-    // 3) 计算本月推进
-    const est = estimateMonthlyProgress(proj, assignedStaff, morale, unlockedTechIds);
+    // 3) 计算本月推进（统一采用当月快照士气 projectWorkMorale，确保与预览口径一致且不受项目顺序干扰）
+    const est = estimateMonthlyProgress(
+      proj,
+      assignedStaff,
+      projectWorkMorale,
+      unlockedTechIds,
+    );
     let actualGain = est.estimatedGain;
 
     const hasFde = workingStaff.some((s) => s.role === 'FDE');
@@ -1143,7 +1269,10 @@ export function simulateMonth(state: GameState): {
         sum + s.traits.reduce((tSum, t) => tSum + (t.riskChanceDelta ?? 0), 0),
       0,
     );
-    if (riskChanceExtra > 0 && Math.random() < riskChanceExtra) {
+    if (
+      riskChanceExtra > 0 &&
+      Math.random() < riskChanceExtra * traitRiskReductionFactor
+    ) {
       risks.push(
         createAuditRisk(
           L(
@@ -1382,7 +1511,10 @@ export function simulateMonth(state: GameState): {
       if (completed) {
         proj.progress = 100;
         const effectiveCompliance =
-          compliance + proj.complianceShield + mods.baseComplianceShield;
+          compliance +
+          proj.complianceShield +
+          mods.baseComplianceShield +
+          traitComplianceShield;
         const complianceGap = proj.complianceRequirement - effectiveCompliance;
         let compPenaltyNote = '';
         kpiDelta = Math.min(mods.projectKpiCap, proj.kpiReward);
@@ -1554,7 +1686,10 @@ export function simulateMonth(state: GameState): {
 
     if (completed) {
       const effectiveCompliance =
-        compliance + proj.complianceShield + mods.baseComplianceShield;
+        compliance +
+        proj.complianceShield +
+        mods.baseComplianceShield +
+        traitComplianceShield;
       const complianceGap = proj.complianceRequirement - effectiveCompliance;
       const acceptDay = 26 + (index % 2);
       completedTemplateSet.add(proj.templateId);
@@ -2028,20 +2163,21 @@ export function simulateMonth(state: GameState): {
         }
 
         if (hasFdeComplianceGuardian) {
-          compliance = clampMetric(compliance + 1);
+          compliance = clampMetric(compliance + 2);
           fdePassiveTriggers.push(
             L(
-              `【规范代码洁癖】《${proj.name}》验收合规 +1`,
-              `[Clean-Code Guardian] "${pName}" sign-off Compliance +1`,
+              `【规范代码洁癖】《${proj.name}》验收合规 +2`,
+              `[Clean-Code Guardian] "${pName}" sign-off Compliance +2`,
             ),
           );
         }
         if (hasFdeClientCharmer) {
           reputation = clampMetric(reputation + 1);
+          kpi = clampMetric(kpi + 1);
           fdePassiveTriggers.push(
             L(
-              `【甲方定心丸】《${proj.name}》验收口碑 +1`,
-              `[Client Whisperer] "${pName}" sign-off Reputation +1`,
+              `【甲方定心丸】《${proj.name}》验收口碑 +1、考核 +1`,
+              `[Client Whisperer] "${pName}" sign-off Reputation +1, KPI +1`,
             ),
           );
         }
@@ -2263,6 +2399,24 @@ export function simulateMonth(state: GameState): {
       statusStamp,
     });
   });
+
+  // 统一结算在岗项目员工词条带来的月度士气影响（全公司单月封顶 [-2, +3]）
+  const clampedTraitMorale = Math.max(-2, Math.min(3, traitMoraleRawDelta));
+  if (clampedTraitMorale !== 0) {
+    morale = clampMetric(morale + clampedTraitMorale);
+    dailyLogs.push({
+      day: 14,
+      title:
+        clampedTraitMorale > 0
+          ? L('项目组骨干词条提振团队氛围', 'Active Staff Traits Boosted Team Morale')
+          : L('项目组高强度内卷略微拉低士气', 'Intense Crunch Trait Weighed on Morale'),
+      detail: L(
+        `在岗项目成员词条生效（${traitMoraleContributors.join('、')}），团队士气 ${clampedTraitMorale > 0 ? '+' : ''}${clampedTraitMorale}`,
+        `Active project staff traits (${traitMoraleContributors.join(', ')}): Team Morale ${clampedTraitMorale > 0 ? '+' : ''}${clampedTraitMorale}`,
+      ),
+      tone: clampedTraitMorale > 0 ? 'milestone' : 'warning',
+    });
+  }
 
   // === Day 15: 发薪日 ===
   const basePayroll = roundMoney(
@@ -2981,18 +3135,55 @@ export function simulateMonth(state: GameState): {
     );
   }
 
-  // === 第 24 月终局未完工项目按比例结算（进度 > 80% 才按比例结算项目利润，≤ 80% 不算） ===
+  // === 第 24 月终局未完工项目按比例结算（进度 > 80% 才按比例结算项目利润，≤ 80% 不算；若曾使用礼品券提前收款且终局未完工则扣回未履约部分） ===
   if (settledTurn >= state.maxTurns && nextProjects.length > 0) {
     for (const unfinished of nextProjects) {
       if (unfinished.category === 'OUTSOURCING') continue;
-      if (unfinished.earlyPaidAmount && unfinished.earlyPaidAmount > 0) continue;
+      const uName = isEn()
+        ? localizeProjectDisplay(unfinished, 'en').name
+        : unfinished.name;
+      if (
+        unfinished.earlyPaidAmount &&
+        unfinished.earlyPaidAmount > 0 &&
+        !unfinished.earlyPayClawbackTriggered
+      ) {
+        const clawbackAmt =
+          unfinished.progress > 80
+            ? roundMoney(
+                unfinished.earlyPaidAmount * (1 - unfinished.progress / 100),
+              )
+            : unfinished.earlyPaidAmount;
+        unfinished.earlyPayClawbackTriggered = true;
+        unfinished.earlyPaidAmount = 0;
+        if (clawbackAmt > 0) {
+          fineAndAuditExpense = roundMoney(fineAndAuditExpense + clawbackAmt);
+          stats.totalOverdueFines = roundMoney(
+            stats.totalOverdueFines + clawbackAmt,
+          );
+          addExpense(
+            clawbackAmt,
+            30,
+            L(
+              `⚠️《${unfinished.name}》终局未交付 · 礼品券提前款扣回`,
+              `⚠️ "${uName}" — Finale Unfinished · VIP Voucher Clawback`,
+            ),
+            unfinished.progress > 80
+              ? L(
+                  `第 24 月终局进度 ${unfinished.progress}%（未达 100%），甲方按未完成比例扣回提前款 -${clawbackAmt}万！`,
+                  `Reached ${unfinished.progress}% (<100%) by Month 24 finale — client clawed back unfulfilled portion -${formatMoney(clawbackAmt, 'en')}!`,
+                )
+              : L(
+                  `第 24 月终局进度仅 ${unfinished.progress}%（≤80%），【大客户的礼品券】提前收款全额扣回 -${clawbackAmt}万！`,
+                  `Only ${unfinished.progress}% (≤80%) by Month 24 finale — full [VIP Gift Voucher] early payout clawed back -${formatMoney(clawbackAmt, 'en')}!`,
+                ),
+          );
+        }
+        continue;
+      }
       if (unfinished.progress > 80 && unfinished.progress < 100) {
         const baseProfit = getProjectEstimatedProfit(unfinished);
         const proRataProfit = roundMoney(baseProfit * (unfinished.progress / 100));
         if (proRataProfit > 0) {
-          const uName = isEn()
-            ? localizeProjectDisplay(unfinished, 'en').name
-            : unfinished.name;
           if (unfinished.deliveryMode === 'OUTSOURCED_MGMT') {
             outsourcedMgmtRevenue = roundMoney(
               outsourcedMgmtRevenue + proRataProfit,
@@ -3142,11 +3333,15 @@ export function simulateMonth(state: GameState): {
   let endingReason: string | null = null;
 
   const baseNextExecLimit = 2 + finalMods.extraExecActionsPerTurn;
-  const carriedExecLimit = Math.max(
+  let carriedExecLimit = Math.max(
     baseNextExecLimit,
     state.execActionsLimitNextTurn +
       (finalMods.extraExecActionsPerTurn > mods.extraExecActionsPerTurn ? 1 : 0),
   );
+  // 过劳送医强制休养代价：出院当月领导行动次数 -1（最低保留 1 次），彻底堵住“卡最后一动送医免费回血”套利
+  if (bossHospitalizedThisTurn) {
+    carriedExecLimit = Math.max(1, carriedExecLimit - 1);
+  }
 
   if (nextLowComplianceStreak >= 2 && !finalMods.immuneAuditMeltdown) {
     ending = 'AUDIT_MELTDOWN';

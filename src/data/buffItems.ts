@@ -79,7 +79,7 @@ export const BUFF_ITEMS: Record<BuffItemId, BuffItemConfig> = {
     badge: '资本运作',
     description: '【运营大师 L5B 专属 · 每月限购 1 张】向企业大客户提前兑现回款对赌协议，并附带履约奖金与提速！',
     effectSummary: '仅限企业单：当月立即提前收款 +10% 履约奖金，且本月项目进度 +10%',
-    warningText: '⚠️ 若原交付周期过后仍未完工，甲方将全额扣回提前付款！',
+    warningText: '⚠️ 仅限未逾期且原工期≤第24月的企业单；若原交付周期过后仍未完工，甲方将全额扣回提前付款！',
   },
 };
 
